@@ -118,6 +118,8 @@ export default function PlayerCardBack({
             compare={compare}
           />
 
+          {player.forecast && <ForecastSection forecast={player.forecast} />}
+
           {ratings && (
             <SimilarSection
               player={player}
@@ -389,6 +391,51 @@ function ValueStrip({ value }) {
         Runs per full season against an average hitter. Overall adds them up, with the bat counted 1.1 times.
       </p>
     </div>
+  );
+}
+
+/* Next season's wRC+ from server/forecast.py: his bat over the last three
+   seasons and his career, and his age. The range is the middle 80% of where a
+   full season would land, so a wide one is honest, not broken: one season of
+   wRC+ swings about 17 points on luck alone. A season already played shows
+   what he actually did beside it. */
+function ForecastSection({ forecast }) {
+  if (forecast.wrcPlus == null) {
+    return <Section label={`Projection · ${forecast.season}`} note={forecast.note}>{null}</Section>;
+  }
+  const [lo, hi] = forecast.band;
+  const actual = forecast.actual;
+  return (
+    <Section label={`Projection · ${forecast.season}`}>
+      <div
+        className="valuestrip valuestrip--forecast"
+        data-parts={actual ? 3 : 2}
+        aria-label={`Projected ${forecast.season} wRC+`}>
+        <div className="valuestrip__part" data-sign={forecast.wrcPlus >= 100 ? 'up' : 'down'}>
+          <span className="valuestrip__label">wRC+</span>
+          <span className="valuestrip__runs">{forecast.wrcPlus}</span>
+          <span className="valuestrip__note">100 is league average</span>
+        </div>
+        <div className="valuestrip__part">
+          <span className="valuestrip__label">Likely range</span>
+          <span className="valuestrip__runs valuestrip__runs--range">
+            {lo}–{hi}
+          </span>
+          <span className="valuestrip__note">{forecast.bandLevel}% of full seasons</span>
+        </div>
+        {actual && (
+          <div className="valuestrip__part" data-sign={actual.wrcPlus >= 100 ? 'up' : 'down'}>
+            <span className="valuestrip__label">Actual</span>
+            <span className="valuestrip__runs">{actual.wrcPlus}</span>
+            <span className="valuestrip__note">in {actual.pa} PA</span>
+          </div>
+        )}
+        <p className="valuestrip__foot">
+          From his bat over the last three seasons and his career, and his age ({forecast.age} in{' '}
+          {forecast.season}). No park factor: wRC+ already adjusts for it.
+        </p>
+      </div>
+    </Section>
   );
 }
 

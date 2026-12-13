@@ -1822,6 +1822,44 @@ offers who is at the plate in live games (the scoreboard now carries the batter
 and pitcher ids from the line score) and recently viewed cards; a live badge
 jumps to the game.
 
+### The wRC+ projection
+
+`server/forecast.py` projects a hitter's wRC+ for the season after the one on
+his card, shown in a Projection section on the card's back. It uses **the bat
+only**: each of his last three seasons' bat (xwOBA plus the direction
+adjustment, put on the wRC+ scale with that season's own wOBA → wRC+ line),
+pulled toward 100 by PA / (PA + 200); his career bat since 2015, pooled with
+400 PA of average; and his age on 30 June, in three pieces (to 27, after 27,
+after 32). The weights are fitted by `scripts/build_forecast.py`, which writes
+`server/models/forecast_hitting.json` and `src/data/forecastReport.json`; rerun
+it after a season ends.
+
+The fit (2018–2026 targets, 2020 skipped, every hitter with 100+ PA weighted by
+PA, 3,291 hitter-seasons): last season 0.40, the two before 0.07 and 0.05,
+career 0.52; −1.35 wRC+ a year after 27 and −0.46 more after 32. Backtested
+season by season on weights fitted only on earlier seasons, the typical miss is
+21.65 wRC+ points, against 22.33 for a three-season projection on actual wRC+
+and 22.02 for MLB.com's preseason projection (21.52 once MLB.com's steady
+overestimate of about 5 points is removed — a tie within noise). The two rank
+hitters equally well (r 0.52), and their average beats either (21.13). Luck
+alone puts the floor near 17.
+
+The band is the middle 80% of where a full season (600 PA) would land: a fixed
+part plus luck that shrinks with PA, fitted on the backtest's misses. It holds
+80% overall and for every career length up to 3,000 PA, 76% beyond.
+
+Choices that could change:
+
+* **Actual wRC+ is left out on purpose.** The user wanted the projection to
+  rest on the bat. Adding past actual wRC+ improves the typical miss only from
+  about 21.8 to 21.7: it carries speed (infield hits) and hit-by-pitches that
+  the bat does not. Inputs of their own for those are the cleaner way back in.
+* **No park factors.** The target is park-adjusted and xwOBA does not depend on
+  the park, so a factor would count the park twice. Left open: a pull hitter's
+  side of his home park (pulled air by handedness and park).
+* **Not yet:** rookies (no MLB plate appearances in three seasons gets "no
+  projection"), playing time, and from there batting runs and WAR.
+
 ### Where the numbers come from
 
 Every board is fetched down to a single PA / inning / throw — small samples

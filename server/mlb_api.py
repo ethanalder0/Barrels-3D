@@ -130,6 +130,38 @@ def get_sabermetrics(group: str, sort_stat: str, season: int, limit: int = 10) -
     return (stats[0].get("splits") if stats else []) or []
 
 
+def get_season_stats_all(stats: str, season: int, group: str = "hitting") -> list[dict]:
+    """Every player's line of one stat type for a season, not just the qualified.
+
+    `playerPool=All` is what lifts the qualified-only cut that get_sabermetrics
+    lives with: with it, `stats=sabermetrics` returns wRC+, batting runs and WAR
+    for everyone who batted (about 750 hitters a season since 2022, 1,250 before
+    the universal DH), and `stats=projected` returns the preseason projections
+    MLB.com publishes (2022 on with wRC+). Checked against the live API.
+    """
+    url = f"{BASE}/v1/stats"
+    params = {"stats": stats, "group": group, "season": season, "sportId": 1,
+              "limit": 6000, "playerPool": "All"}
+    resp = session().get(url, params=params, timeout=90)
+    resp.raise_for_status()
+    blocks = resp.json().get("stats") or []
+    return (blocks[0].get("splits") if blocks else []) or []
+
+
+def get_birth_dates(person_ids: list) -> dict[str, str]:
+    """personId -> birth date (YYYY-MM-DD), 150 people a request."""
+    ids = [str(p) for p in person_ids]
+    out: dict[str, str] = {}
+    for i in range(0, len(ids), 150):
+        resp = session().get(f"{BASE}/v1/people", params={"personIds": ",".join(ids[i:i + 150])},
+                             timeout=TIMEOUT)
+        resp.raise_for_status()
+        for person in resp.json().get("people") or []:
+            if person.get("birthDate"):
+                out[str(person["id"])] = person["birthDate"]
+    return out
+
+
 def get_teams(season: int | None = None) -> dict:
     """Team id -> team record. The stats splits name a team but omit its
     abbreviation, which is what the UI keys logos and colours off."""

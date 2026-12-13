@@ -4076,6 +4076,20 @@
   color: var(--card-label);
 }
 
+/* The projection reuses the strip; two parts, or three with the actual season. */
+.valuestrip--forecast {
+  margin-top: 0;
+}
+
+.valuestrip--forecast[data-parts='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.valuestrip__runs--range {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
 .valuestrip__foot {
   grid-column: 1 / -1;
   margin: 0;

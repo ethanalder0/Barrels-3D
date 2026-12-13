@@ -45,6 +45,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import forecast as forecast_mod
 import game_statcast
 import leaders as leaders_mod
 import mlb_api
@@ -401,9 +402,11 @@ def _build_player_board(season: int) -> dict:
 
 
 def _warm(season: int) -> None:
-    """Have everything ready before the first visitor asks: card ratings, then the page."""
+    """Have everything ready before the first visitor asks: card ratings, then
+    the page, then the seasons behind the wRC+ projection."""
     ratings_mod.warm(season)
     BOARD.get(season)
+    forecast_mod.warm(season)
 
 
 def _player(person_id: int, season: int) -> dict | None:
@@ -423,6 +426,9 @@ def _player(person_id: int, season: int) -> dict | None:
     # request failing.
     card.update(ratings_mod.profile(person_id, card["isPitcher"], season))
     card["sabermetrics"] = _sabermetrics(season).get(str(person_id))
+    # Next season's wRC+, for hitters. Like profile(), never raises.
+    card["forecast"] = (None if card["isPitcher"]
+                        else forecast_mod.forecast(person_id, person.get("birthDate"), season))
     _remember(_player_cache, key, card)
     return card
 
