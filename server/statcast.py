@@ -617,13 +617,20 @@ def _load_batted_ball(sc: SeasonStatcast) -> None:
     direction, so a fly ball pulled down the line and one lifted to the deep
     part of centre count the same. A ball's direction is the hitter's, not the
     park's, so this measures an approach rather than an outcome.
+
+    Pulled grounders and ground-ball rate come along for the bat's direction
+    adjustment in ratings.py (see DIRECTION_WOBA). Each rate is a share of all
+    his batted balls.
     """
     rows = _rows("batted-ball", {"type": "batter", "year": sc.season, "min": 1})
+    pct = lambda v: None if v is None else round(v * 100, 2)
     for row in rows:
         pid = _pid(row, "id")
         rate, bbe = _num(row, "pull_air_rate"), _num(row, "bbe")
         if pid and rate is not None:
-            sc.battedBall[pid] = {"pullAirPct": round(rate * 100, 2), "bbe": bbe}
+            sc.battedBall[pid] = {"pullAirPct": pct(rate), "bbe": bbe,
+                                  "pullGbPct": pct(_num(row, "pull_gb_rate")),
+                                  "gbPct": pct(_num(row, "gb_rate"))}
 
 
 _LOADERS = (

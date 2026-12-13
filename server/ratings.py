@@ -69,7 +69,8 @@ its infield/outfield group.
 
 OVERALL IS THE VALUE LAYER, NOT THE AVERAGE OF THE SLICES. A hitter's is Bat +
 Defense + Legs in runs over a full season, added up the way WAR adds its parts
-and ranked only as a total: Bat from xwOBA, Defense from Statcast's fielding
+and ranked only as a total: Bat from xwOBA plus a batted-ball direction
+adjustment (see DIRECTION_WOBA), Defense from Statcast's fielding
 run value (framing included) plus the standard positional adjustment (see
 POSITION_RUNS), and Legs from sprint speed and baserunning. A pitcher's is
 anchored on xERA plus the skills that drive it. Velocity and
@@ -424,6 +425,10 @@ HITTER_INPUTS = {i.key: i for i in (
     Input("barrel", "Barrel%", _field("batting", "barrelPct", "bip"), _hitter_pool),
     Input("xiso", "xISO", _field("batting", "xiso", "pa"), _hitter_pool),
     Input("pullAir", "Pulled air%", _field("battedBall", "pullAirPct", "bbe"), _hitter_pool),
+    # The other two inputs of the bat's direction adjustment (DIRECTION_WOBA).
+    # Neither feeds an attribute.
+    Input("pullGB", "Pulled grounder%", _field("battedBall", "pullGbPct", "bbe"), _hitter_pool),
+    Input("gbRate", "Ground-ball%", _field("battedBall", "gbPct", "bbe"), _hitter_pool),
     Input("xwobacon", "xwOBAcon", _field("batting", "xwobacon", "bip"), _hitter_pool),
     Input("squaredUp", "Squared-up%", _field("batTracking", "squaredUpPerContact", "contacts"),
           _min("batTracking", "swings", statcast.BAT_TRACKING_MIN_SWINGS)),
@@ -605,6 +610,26 @@ CATCHER_GAMES = 125
 WOBA_SCALE = 1.24
 # Used only when the xwOBA spread cannot be measured (no prior seasons).
 DEFAULT_BAT_RUNS_SD = 15.0
+# THE BAT'S DIRECTION ADJUSTMENT. xwOBA judges a ball on exit velocity and
+# launch angle, never on where it went, and direction matters: a pulled fly
+# ball leaves the park more often than the same ball to centre, and a pulled
+# grounder goes where the infield stands. So the bat is xwOBA plus, for each
+# rate, these wOBA points per percentage point he sits above the league:
+#
+#     pulled air      +1.25   pulled fly balls and liners beat their xwOBA
+#     pulled ground   -0.68   pulled grounders fall short of theirs
+#     ground balls    +0.79   ground-ball hitters as a group beat theirs
+#
+# Each rate is a share of all his batted balls. Fitted together on 2023-26
+# (1,123 hitter-seasons of 300+ PA): wOBA minus xwOBA against the three rates
+# and xwOBA. They have to be fitted together. Pulled air and ground-ball rate
+# move almost in lockstep (r = -0.8), so pulled air fitted alone comes out at
+# about half its value, having soaked up the ground-ball bonus a fly-ball
+# hitter misses. Pulled air is the steady one: +1.25 over 2015-22 as well,
+# and between +0.7 and +1.8 in every season. Pulled grounders follow the shift:
+# -1.3 before the 2023 ban, nearly 0 in 2023-24, about -1.2 again in 2025-26.
+# Typical effect is under 2 runs; the extremes are about -5 to +6 (Paredes).
+DIRECTION_WOBA = {"pullAir": 0.00125, "pullGB": -0.00068, "gbRate": 0.00079}
 # Pitcher OVERALL leans on the outcome: preventing runs is the job.
 # Stuff gets a modest share: it overlaps Bat-Missing, but it is the one input
 # that knows next season as well as this season's results do.
@@ -904,13 +929,26 @@ class Model:
         if anchor is None or drawn.get("xwoba") is None:
             return None
         parts = self.value_parts(pid, drawn.get("xwoba"), drawn.get("fieldRuns"),
-                                 _blend(attr_pcts, RUNNING_WEIGHTS))
+                                 _blend(attr_pcts, RUNNING_WEIGHTS), self.direction_woba(drawn))
         return BAT_WEIGHT * parts["bat"] + parts["defense"] + parts["legs"]
 
-    def value_parts(self, pid, xwoba, field_rate, running_pct) -> dict:
+    def direction_woba(self, values) -> float:
+        """The bat's direction adjustment in wOBA, from one set of values: each
+        rate's distance from this season's league average times its weight in
+        DIRECTION_WOBA. A rate he has no number for adds nothing, so a hitter
+        with no batted-ball data is judged on xwOBA alone."""
+        total = 0.0
+        for key, weight in DIRECTION_WOBA.items():
+            v, mu = values.get(key), (self.mu.get(key) or {}).get(None)
+            if v is not None and mu is not None:
+                total += weight * (v - mu)
+        return total
+
+    def value_parts(self, pid, xwoba, field_rate, running_pct, direction=0.0) -> dict:
         """His three parts in runs per full season, from one set of values.
 
-        BAT: xwOBA above the league's, over a full season's plate appearances.
+        BAT: xwOBA plus the direction adjustment (DIRECTION_WOBA, in wOBA),
+        above the league's xwOBA, over a full season's plate appearances.
         DEFENSE: fielding run value per out over a full season's outs, plus the
         positional adjustment. No fielding data (a DH) is an average glove at 0,
         and the DH adjustment is what charges him for it, as in WAR. A small
@@ -918,7 +956,8 @@ class Model:
         LEGS: his running percentile as standard deviations from average.
         """
         mu = (self.mu.get("xwoba") or {}).get(None) or 0.0
-        bat = (xwoba - mu) * SEASON_PA / WOBA_SCALE
+        direction_runs = direction * SEASON_PA / WOBA_SCALE
+        bat = (xwoba - mu) * SEASON_PA / WOBA_SCALE + direction_runs
         position, share, catching = self._position(pid)
         # Only the part of his season he spent in the field: a DH who played a
         # few games in right is not charged a full season of his right field.
@@ -926,8 +965,8 @@ class Model:
         workload = 1.0 - catching * (1.0 - CATCHER_GAMES / 162)
         fielding = (field_rate or 0.0) / 1000.0 * SEASON_OUTS * share * workload
         legs = self._bat_runs_sd * LEGS_SHARE * _z(running_pct)
-        return {"bat": bat, "fielding": fielding, "position": position,
-                "defense": fielding + position, "legs": legs}
+        return {"bat": bat, "direction": direction_runs, "fielding": fielding,
+                "position": position, "defense": fielding + position, "legs": legs}
 
     def position_runs(self, pid) -> float:
         """His positional adjustment in runs per full season, prorated by where he played."""
@@ -1062,7 +1101,7 @@ class Model:
         overall["pool"] = len(self.overall) // POOL_DRAWS
         overall["basis"] = ("xERA, bat-missing, command, stuff, contact management, chase"
                             if self.kind == "pitcher"
-                            else "bat (xwOBA), defense (fielding run value and position), legs")
+                            else "bat (xwOBA and batted-ball direction), defense (fielding run value and position), legs")
 
         # Where a hitter's overall comes from, in runs per full season, at his
         # best estimate of each input. The card prints it under the wheel.
@@ -1070,8 +1109,9 @@ class Model:
         if self.kind == "hitter" and anchor is not None and overall.get("pct") is not None:
             field = self.post["fieldRuns"].get(pid)
             pcts = {x["key"]: x["pct"] for x in attributes if x.get("pct") is not None}
+            means = {k: p.mean for k in DIRECTION_WOBA if (p := self.post[k].get(pid))}
             parts = self.value_parts(pid, anchor.mean, field.mean if field else None,
-                                     _blend(pcts, RUNNING_WEIGHTS))
+                                     _blend(pcts, RUNNING_WEIGHTS), self.direction_woba(means))
             value = {k: round(v, 1) for k, v in parts.items()}
 
         present = {x["key"] for x in attributes}

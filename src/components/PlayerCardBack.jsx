@@ -350,13 +350,24 @@ export default function PlayerCardBack({
    player; the rows are for the exact numbers and for screen readers. */
 /* Where a hitter's overall comes from: his bat, his defence and his legs in runs
    over a full season against an average hitter. These three, added, are what
-   the overall ranks. Defence is two things -- how well he fields his position,
+   the overall ranks. The bat is two things -- xwOBA, and the direction of his
+   batted balls, which xwOBA does not see -- so it shows both. Defence is two things -- how well he fields his position,
    and the standard credit for the position itself -- so it shows both. */
 const runs = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
 
 function ValueStrip({ value }) {
   const parts = [
-    { key: 'bat', label: 'Bat', runs: value.bat, note: 'from xwOBA' },
+    {
+      key: 'bat',
+      label: 'Bat',
+      runs: value.bat,
+      // xwOBA, then where he hits it: pulled fly balls beat their xwOBA,
+      // pulled grounders fall short of theirs.
+      note:
+        value.direction == null
+          ? 'from xwOBA'
+          : `xwOBA ${runs(value.bat - value.direction)} · direction ${runs(value.direction)}`,
+    },
     {
       key: 'defense',
       label: 'Defense',

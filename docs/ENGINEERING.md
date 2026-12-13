@@ -1703,7 +1703,11 @@ per attribute underneath carrying the exact number and its band.
 
 Pull and fly-ball / ground-ball rates are **tags** ("Pull hitter"), not
 ratings — neither end is better. Overall is the **value layer**, not the
-average of the slices: a hitter's is xwOBA .70, fielding .20, baserunning .10;
+average of the slices: a hitter's is Bat + Defense + Legs in runs over a full
+season (bat counted 1.1 times), where Bat is xwOBA plus a batted-ball direction
+adjustment — +1.25 wOBA points per point of pulled air above the league, −0.68
+per point of pulled grounders, +0.79 per point of ground balls, fitted together
+on 2023–26 (`DIRECTION_WOBA`) — because xwOBA never sees where a ball went;
 a pitcher's is xERA .40, bat-missing .20, command .15, contact management .10,
 stuff .10, chase .05. Velocity and depth are left out of the pitcher's because
 they are ingredients of the whiffs and weak contact already in it; Stuff is in

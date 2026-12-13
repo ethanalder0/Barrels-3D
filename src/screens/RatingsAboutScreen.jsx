@@ -136,7 +136,8 @@ export default function RatingsAboutScreen() {
             </thead>
             <tbody>
               <PartRow name="Bat" part={parts.bat} strong>
-                xwOBA above the league, over 688 plate appearances, at 1.24 runs per point of wOBA
+                xwOBA above the league, plus the direction adjustment below, over 688 plate appearances, at 1.24
+                runs per point of wOBA
               </PartRow>
               <PartRow name="Defense" part={parts.defense} strong>
                 Glove plus position
@@ -191,6 +192,16 @@ export default function RatingsAboutScreen() {
         <p className="about__text">
           The hitting attributes on the card, such as Raw Power, Contact Quality and Bat-to-Ball, describe how a player
           hits. xwOBA measures what that is worth, so it is the one that goes into Overall.
+        </p>
+        <p className="about__text">
+          xwOBA judges every ball by how hard and how high it was hit, never by where it went, and direction matters.
+          A pulled fly ball leaves the park more often than the same ball hit to center, since the foul lines are always
+          shorter. A pulled grounder goes where the infield stands. So the bat adds, for every point of a hitter’s batted
+          balls above the league average, +1.25 points of wOBA for pulled fly balls and line drives, −0.68 for pulled
+          grounders and +0.79 for ground balls of any kind. The three were fitted together on 2023–26, from how far
+          hitters’ real wOBA beat or fell short of their xwOBA. Pulled air is the steady one, worth about the same in
+          every season since 2015. For most hitters the adjustment is worth a run or two; the extreme pull hitters gain
+          about five.
         </p>
 
         <h3 className="about__h3">Pitchers: a weighted blend</h3>

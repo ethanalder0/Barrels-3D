@@ -113,7 +113,9 @@ def season(year, pa_of=None, skip=()):
             "flyBallPct": 25 + 5 * rng.gauss(0, 1),
             "groundBallPct": 43 + 6 * rng.gauss(0, 1),
         }
-        sc.battedBall[pid] = {"bbe": bip, "pullAirPct": obs(rng, 17, 4, z, bip, 300)}
+        sc.battedBall[pid] = {"bbe": bip, "pullAirPct": obs(rng, 17, 4, z, bip, 300),
+                              "pullGbPct": 21 + 3 * rng.gauss(0, 1),
+                              "gbPct": 43 + 6 * rng.gauss(0, 1)}
         sc.batTracking[pid] = {"swings": swings, "contacts": swings * 0.76,
                                "batSpeed": obs(rng, 72, 2.5, z, swings, 50),
                                "squaredUpPerContact": obs(rng, .25, .04, z, swings, 290)}
@@ -579,6 +581,28 @@ v = model.value_parts("ss", 0.341, 15 / ratings.SEASON_OUTS * 1000, None)
 assert near(raw, ratings.BAT_WEIGHT * v["bat"] + v["defense"] + v["legs"]), (raw, v)
 assert ratings.BAT_WEIGHT > 1, "the bat leans a little: it is the more reliable skill"
 print("overall is bat + defense + legs in runs, with no ceiling on the bat OK")
+
+# --- the bat's direction adjustment -------------------------------------------
+model.mu = {"xwoba": {None: 0.310}, "pullAir": {None: 18.5}, "pullGB": {None: 21.0}, "gbRate": {None: 42.5}}
+league = {"pullAir": 18.5, "pullGB": 21.0, "gbRate": 42.5}
+assert near(model.direction_woba(league), 0), "a league-average hitter gets nothing"
+assert near(model.direction_woba({}), 0), "no batted-ball data: xwOBA alone"
+puller = model.direction_woba({**league, "pullAir": 28.5})
+assert near(puller, 10 * ratings.DIRECTION_WOBA["pullAir"]) and puller > 0, puller
+assert near(model.direction_woba({"pullAir": 28.5}), puller), "a missing rate adds nothing"
+assert model.direction_woba({**league, "pullGB": 26.0}) < 0, "pulled grounders cost"
+# Ten more points of pulled air usually comes with fewer grounders; that hitter
+# still gains, by less, since he gives up the ground-ball hitter's edge.
+flyball = model.direction_woba({**league, "pullAir": 28.5, "gbRate": 32.5})
+assert 0 < flyball < puller, (flyball, puller)
+v = model.value_parts("dh", 0.310, None, 50, puller)
+assert near(v["direction"], puller * ratings.SEASON_PA / ratings.WOBA_SCALE), v
+assert near(v["bat"], v["direction"]), "an average xwOBA: the bat is the direction alone"
+drawn = {"xwoba": 0.341, "fieldRuns": 15 / ratings.SEASON_OUTS * 1000, **league, "pullAir": 28.5}
+raw = model._overall_raw("ss", {}, 50.0, drawn)
+v = model.value_parts("ss", 0.341, 15 / ratings.SEASON_OUTS * 1000, None, puller)
+assert near(raw, ratings.BAT_WEIGHT * v["bat"] + v["defense"] + v["legs"]), (raw, v)
+print("the bat's direction adjustment: pulled air, pulled grounders, ground balls OK")
 
 # --- team numbers: plain arithmetic on hand-made rows ------------------------
 attrs = {"hitter": [{"key": "speed"}, {"key": "range"}], "pitcher": [{"key": "stuff"}]}
