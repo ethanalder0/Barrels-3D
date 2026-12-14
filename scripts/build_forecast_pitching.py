@@ -12,11 +12,14 @@ loaders and features, then:
      before it only (past-only, the strict version). Innings are fitted from
      2018 on only, the first season with three seasons of innings behind it.
        FIP-:    pitchers with MIN_TARGET_BF or more, weighted by batters faced.
-       Innings: everyone who pitched in either of the two seasons before; one
-                who did not pitch counts as 0 innings and 0 WAR, so injuries
-                and releases are in the misses, not quietly left out. 2021 is
+       Innings: a HEALTHY season -- fitted only on seasons the pitcher spent
+                off the injured list (MLB's transactions, March to October).
+                Everyone who pitched in either of the two seasons before is in
+                the pool, and one who did not pitch counts as 0, so releases
+                and demotions stay in. Scored on healthy seasons and on all. 2021 is
                 skipped here too: its innings came after a 60-game season.
-       WAR:     the innings pool, from projected FIP- and projected innings.
+       WAR:     the innings pool, from projected FIP- and projected innings;
+                its band comes from every season, injured ones included.
      A simple projection is scored beside each: past FIP- weighted by batters
      faced, and past WAR, both calibrated like the rest.
   3. FIT the final weights on every season, the FIP- band (squared misses
@@ -181,6 +184,12 @@ def main() -> None:
     ids = sorted({p for s in seasons.values() for p, r in s.rows.items() if r.get("ip")})
     births = mlb_api.get_birth_dates(ids)
     rate, inn = build_examples(seasons, births, through)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        injured = dict(zip(years, pool.map(mlb_api.get_injured_list, years)))
+    for e in inn:
+        e["healthy"] = e["pid"] not in injured[e["target"]]
+    print("injured list:", {y: len(v) for y, v in injured.items()},
+          f"healthy share {sum(e['healthy'] for e in inn) / len(inn):.2f}", flush=True)
     print(f"{len(rate)} FIP- examples, {len(inn)} innings examples", flush=True)
 
     war_model, war_r, war_rmse = fit_war(seasons)
@@ -191,6 +200,7 @@ def main() -> None:
         return wls([e["x"] for e in exs], [e["y"] for e in exs], [e["bf"] for e in exs])
 
     def fit_inn(exs):
+        exs = [e for e in exs if e["healthy"]]
         return wls([e["x"] for e in exs], [e["y"] for e in exs], [1.0] * len(exs))
 
     targets = sorted({e["target"] for e in rate} | {e["target"] for e in inn})
@@ -231,6 +241,7 @@ def main() -> None:
 
     scored_rate = [e for e in rate if e["target"] >= FIRST_SCORED]
     scored_inn = [e for e in inn if e["target"] >= FIRST_SCORED]
+    healthy_inn = [e for e in scored_inn if e["healthy"]]
 
     def score(subset, key, y="y", w=None):
         pairs = [(e[y], e[key], e[w] if w else 1.0) for e in subset if e.get(key) is not None]
@@ -326,10 +337,12 @@ def main() -> None:
                          "all": {k: score(scored_rate, k, w="bf") for k in ("past", "loo", "simpleProj")}},
             "innings": {**{str(t): {k: score([e for e in scored_inn if e["target"] == t], k)
                                     for k in ("past", "loo")} for t in by_year(scored_inn)},
-                        "all": {k: score(scored_inn, k) for k in ("past", "loo")}},
+                        "all": {k: score(scored_inn, k) for k in ("past", "loo")},
+                        "healthy": {k: score(healthy_inn, k) for k in ("past", "loo")}},
             "war": {**{str(t): {k: score([e for e in scored_inn if e["target"] == t], k, y="war")
                                 for k in ("war_past", "war_loo", "war_simple")} for t in by_year(scored_inn)},
-                    "all": {k: score(scored_inn, k, y="war") for k in ("war_past", "war_loo", "war_simple")}},
+                    "all": {k: score(scored_inn, k, y="war") for k in ("war_past", "war_loo", "war_simple")},
+                    "healthy": {k: score(healthy_inn, k, y="war") for k in ("war_past", "war_loo", "war_simple")}},
         },
         "comparison": {
             "fipMinus": {**{str(t): {k: score([e for e in common if e["target"] == t], k, w="bf")
@@ -337,10 +350,13 @@ def main() -> None:
                          "all": {k: score(common, k, w="bf") for k in ("past", "mlb", "mlbFixed", "simpleProj")},
                          "zips": {k: score(zips_rate, k, w="bf") for k in ("past", "zips")}},
             "innings": {"all": {k: score(common_inn, k) for k in ("past", "mlb_ip")},
+                        "healthy": {k: score([e for e in common_inn if e["healthy"]], k) for k in ("past", "mlb_ip")},
                         "zips": {k: score(zips_inn, k) for k in ("past", "zips_ip")}},
             "war": {**{str(t): {k: score([e for e in common_inn if e["target"] == t], k, y="war")
                                 for k in ("war_past", "mlb_war", "war_simple")} for t in by_year(common_inn)},
                     "all": {k: score(common_inn, k, y="war") for k in ("war_past", "mlb_war", "war_simple")},
+                    "healthy": {k: score([e for e in common_inn if e["healthy"]], k, y="war")
+                                for k in ("war_past", "mlb_war", "war_simple")},
                     "zips": {k: score(zips_inn, k, y="war") for k in ("war_past", "zips_war")}},
         },
         "mseGapOursMinus": {
@@ -367,10 +383,13 @@ def main() -> None:
           f"| WAR band coverage {war_cover:.1%}", war_band, f"| BF/IP {bf_per_ip:.3f}")
     for name, block in report["backtest"].items():
         print(f"\nbacktest {name}:", json.dumps(block["all"]))
+        if "healthy" in block:
+            print("  healthy seasons:", json.dumps(block["healthy"]))
     for name, block in report["comparison"].items():
         print(f"\ncomparison {name}:")
-        for key in ("all", "zips"):
-            print(f"  {key}:", json.dumps(block[key]))
+        for key in ("all", "healthy", "zips"):
+            if key in block:
+                print(f"  {key}:", json.dumps(block[key]))
     print("\nMSE gap, ours minus (negative = ours better):", json.dumps(report["mseGapOursMinus"]))
     print(f"\nwrote {fp.MODEL_PATH.relative_to(ROOT)} and {REPORT.relative_to(ROOT)}")
 

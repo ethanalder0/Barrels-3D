@@ -9,8 +9,12 @@ Three projections, each a small fitted model, made one after another:
      pitches thrown, with PITCH_SHRINK pitches of league average blended in.
      Age (three straight pieces, as for hitters) and how much he has started
      rather than relieved come in beside them.
-  2. INNINGS, the standard way: his last three seasons of innings (2020's
-     stretched to a full season), whether he starts, and age.
+  2. INNINGS FOR A HEALTHY SEASON: his last three seasons of innings (2020's
+     stretched to a full season), whether he starts, and age, fitted only on
+     seasons a pitcher spent off the injured list. A card is about one
+     pitcher, and for one pitcher a full season is the likely outcome; an
+     average with every injury in it (a 180-inning starter projected near
+     140) describes nobody. The injury risk lives in the WAR band instead.
   3. WAR, from the two: innings times a rate per nine set by his FIP- and his
      role, fitted on MLB's own WAR (FanGraphs' FIP-based version), so the
      scale is theirs.
@@ -32,16 +36,15 @@ on the park (barrels are judged off the bat, not by where the ball landed).
 
 WHAT IS NOT IN IT. Leverage: a closer's WAR here is a middle reliever's at the
 same FIP- and innings. Rookies: nobody without an MLB pitch in the last three
-seasons is projected. Innings know nothing of injuries until they show up in
-the innings.
+seasons is projected. Roles: a starter who loses his rotation spot over the
+winter is still projected as a starter.
 
 THE BANDS. FIP- carries the middle 80% of where it would land over his
 projected innings (fewer innings, more luck, a wider band). WAR carries the
-middle 80% of how past projections with as many innings turned out, read
-off the backtest rather than assumed symmetric. The projected innings are an
-expectation with the chance of injury in it -- a 200-inning starter projects
-nearer 150 -- so a healthy season beats the projection, and the band reaches
-further above it than below.
+middle 80% of how past projections with as many innings turned out, over
+every season, injured ones included, read off the backtest rather than
+assumed symmetric. The projection is a healthy season, so the band reaches
+much further below it than above: that is where the injuries are.
 """
 
 from __future__ import annotations
@@ -75,7 +78,7 @@ MIN_BAND_BF = 100              # the FIP- model is fitted on 100+ batters faced
 INPUTS = {"k": "kPct", "bb": "bbPct", "gb": "groundBallPct", "barrel": "barrelPct",
           "zoneContact": "zoneContactPct", "stuff": None}
 RATE_FEATURES = (*INPUTS, "young", "older", "decline", "starter")
-INNINGS_FEATURES = ("ip1", "ip2", "ip3", "starter", "aging")
+INNINGS_FEATURES = ("ip1", "ip2", "ip3", "starter", "aging", "ip1Starter")
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "forecast_pitching.json"
 
 PAST_TTL = 7 * 24 * 3600.0
@@ -265,7 +268,9 @@ def innings_features(seasons: dict, pid: str, target: int, age: int):
     if not (ips[0] or ips[1]):
         return None
     starter = starter_share(seasons, pid, target)
-    return [*ips, 0.0 if starter is None else starter, max(age, INNINGS_AGE) - INNINGS_AGE]
+    starter = 0.0 if starter is None else starter
+    # ip1Starter: a starter's last season carries further than a reliever's.
+    return [*ips, starter, max(age, INNINGS_AGE) - INNINGS_AGE, ips[0] * starter]
 
 
 def predict(coef: dict, names, values) -> float:

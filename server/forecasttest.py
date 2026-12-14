@@ -126,7 +126,8 @@ short = {2020: arms(2020, {"p": {**ace, "ip": 60.0}}), 2021: arms(2021, {"p": {*
          2022: arms(2022, {})}
 ix = fp.innings_features(short, "p", 2023, 31)
 assert near(ix[2], 162.0), "2020's innings are stretched to a full season"
-assert ix[0] == 0 and near(ix[1], 150) and ix[3] == 1.0 and ix[4] == 1
+assert ix[0] == 0 and near(ix[1], 150) and ix[3] == 1.0 and ix[4] == 1 and ix[5] == 0, \
+    "ip1Starter is last season's innings times starter share"
 assert fp.innings_features({2021: arms(2021, {"p": ace}), 2022: arms(2022, {}), 2023: arms(2023, {})},
                            "p", 2024, 30) is None, "pitched in neither of the last two seasons"
 print("innings inputs: last three seasons, 2020 scaled up, role, age past 30 OK")
@@ -142,7 +143,9 @@ assert 90 < r["const"] < 110
 i = model["innings"]
 assert i["ip1"] > 0.4 and i["ip1"] > max(i["ip2"], i["ip3"]) + 0.3, "last season's innings say the most"
 assert abs(i["ip2"]) < 0.15 and abs(i["ip3"]) < 0.15, "older seasons add little once last season is known"
-assert i["starter"] > 0 and i["aging"] < 0
+assert i["starter"] > 0 and i["aging"] < 0 and i["ip1Starter"] > 0, "a starter's workload carries further"
+workhorse = fp.predict(i, fp.INNINGS_FEATURES, [190, 190, 190, 1.0, 0, 190])
+assert 165 < workhorse < 200, f"a healthy 190-inning starter projects a full season, not {workhorse:.0f}"
 w = model["war"]
 assert w["base"] > 0 and w["fipMinus"] < 0, "an average arm is above replacement; a lower FIP- is worth more"
 assert near(fp.war_of(model, 0, 80, 1), 0), "no innings, no WAR"

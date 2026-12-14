@@ -148,6 +148,24 @@ def get_season_stats_all(stats: str, season: int, group: str = "hitting") -> lis
     return (blocks[0].get("splits") if blocks else []) or []
 
 
+def get_injured_list(season: int) -> set[str]:
+    """Everyone placed on (or moved between) MLB injured lists from March to
+    October: one request a month. Before 2019 it was the disabled list; the
+    minor leagues' 7-day list is left out."""
+    end = {3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31}
+    out: set[str] = set()
+    for month, last in end.items():
+        resp = session().get(f"{BASE}/v1/transactions", timeout=60, params={
+            "sportId": 1, "startDate": f"{season}-{month:02d}-01", "endDate": f"{season}-{month:02d}-{last}"})
+        resp.raise_for_status()
+        for t in resp.json().get("transactions") or []:
+            text = (t.get("description") or "").lower()
+            if (("injured list" in text or "disabled list" in text) and ("placed" in text or "transferred" in text)
+                    and "7-day" not in text and (t.get("person") or {}).get("id")):
+                out.add(str(t["person"]["id"]))
+    return out
+
+
 def get_birth_dates(person_ids: list) -> dict[str, str]:
     """personId -> birth date (YYYY-MM-DD), 150 people a request."""
     ids = [str(p) for p in person_ids]
