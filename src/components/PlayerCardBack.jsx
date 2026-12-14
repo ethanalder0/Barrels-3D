@@ -400,6 +400,7 @@ function ValueStrip({ value }) {
    wRC+ swings about 17 points on luck alone. A season already played shows
    what he actually did beside it. */
 function ForecastSection({ forecast }) {
+  if (forecast.kind === 'pitcher') return <PitcherForecastSection forecast={forecast} />;
   if (forecast.wrcPlus == null) {
     return <Section label={`Projection · ${forecast.season}`} note={forecast.note}>{null}</Section>;
   }
@@ -433,6 +434,71 @@ function ForecastSection({ forecast }) {
         <p className="valuestrip__foot">
           From his bat over the last three seasons and his career, and his age ({forecast.age} in{' '}
           {forecast.season}). No park factor: wRC+ already adjusts for it.
+        </p>
+      </div>
+    </Section>
+  );
+}
+
+/* FIP-, innings and WAR, with the season's actual line beneath once it has
+   been played. FIP- reads like ERA-: lower is better, 100 is average. */
+function PitcherForecastSection({ forecast }) {
+  const label = `Projection · ${forecast.season}`;
+  if (forecast.fipMinus == null) {
+    return <Section label={label} note={forecast.note}>{null}</Section>;
+  }
+  const actual = forecast.actual;
+  const [lo, hi] = forecast.band;
+  const [warLo, warHi] = forecast.warBand;
+  const war = (v) => (v == null ? '—' : v.toFixed(1));
+  return (
+    <Section label={label}>
+      <div
+        className="valuestrip valuestrip--forecast valuestrip--pitcher"
+        aria-label={`Projected ${forecast.season} FIP-, innings and WAR`}>
+        <div className="valuestrip__part" data-sign={forecast.fipMinus <= 100 ? 'up' : 'down'}>
+          <span className="valuestrip__label">FIP-</span>
+          <span className="valuestrip__runs">{forecast.fipMinus}</span>
+          <span className="valuestrip__note">
+            likely {lo}–{hi} · lower is better
+          </span>
+        </div>
+        <div className="valuestrip__part">
+          <span className="valuestrip__label">Innings</span>
+          <span className="valuestrip__runs">{forecast.ip}</span>
+          <span className="valuestrip__note">
+            {forecast.role === 'starter' ? 'as a starter' : 'in relief'}
+          </span>
+        </div>
+        <div className="valuestrip__part">
+          <span className="valuestrip__label">WAR</span>
+          <span className="valuestrip__runs">{war(forecast.war)}</span>
+          <span className="valuestrip__note">
+            likely {war(warLo)} to {war(warHi)}
+          </span>
+        </div>
+        {actual && (
+          <>
+            <div
+              className="valuestrip__part"
+              data-sign={actual.fipMinus == null || actual.fipMinus <= 100 ? 'up' : 'down'}>
+              <span className="valuestrip__label">Actual FIP-</span>
+              <span className="valuestrip__runs">{actual.fipMinus ?? '—'}</span>
+            </div>
+            <div className="valuestrip__part">
+              <span className="valuestrip__label">Actual innings</span>
+              <span className="valuestrip__runs">{actual.ip}</span>
+            </div>
+            <div className="valuestrip__part">
+              <span className="valuestrip__label">Actual WAR</span>
+              <span className="valuestrip__runs">{war(actual.war)}</span>
+            </div>
+          </>
+        )}
+        <p className="valuestrip__foot">
+          FIP- from his strikeouts, walks, grounders, barrels, zone contact and Stuff over the last
+          three seasons, and his age ({forecast.age} in {forecast.season}); innings from his last three
+          seasons; WAR from both. Ranges hold {forecast.bandLevel}% of past projections.
         </p>
       </div>
     </Section>

@@ -1860,6 +1860,64 @@ Choices that could change:
 * **Not yet:** rookies (no MLB plate appearances in three seasons gets "no
   projection"), playing time, and from there batting runs and WAR.
 
+### The pitcher projection
+
+`server/forecast_pitching.py` gives a pitcher's card the same Projection
+section with three numbers for the season after the card's: **FIP-**,
+**innings** and **WAR**. `scripts/build_forecast_pitching.py` fits all three and
+writes `server/models/forecast_pitching.json` and
+`src/data/forecastPitchingReport.json`; rerun it after a season ends. It
+loads only the pitching and pitch-movement boards (`LIGHT`), while the server
+reuses the seasons the card's ratings already hold.
+
+* **FIP-, from ability only**, the pitcher's version of bat-only: K%, BB%,
+  ground-ball%, barrel%, zone contact% and Stuff, each against its own
+  season's league, pooled over three seasons weighted 1 / .5 / .25 and by
+  pitches, with 1,000 pitches of average blended in; plus age (as for hitters)
+  and starter share. Fitted on 100+ batters faced, weighted by batters faced.
+  Past FIP- is not an input. In the backtest a projection from past FIP- misses
+  by more (20.1 vs 19.3), and adding it to the inputs gains nothing. xERA added
+  nothing; xwOBAcon gained 0.05 but took a wrong-signed weight beside barrel%,
+  so both are out.
+* **Innings, the standard way:** the last three seasons' innings (2020 scaled
+  to 162 games), starter share, and age past 30. Anyone who pitched in either
+  of the last two seasons is in the fit, and one who did not pitch the next
+  year counts as 0, so injuries and releases are in it. The fit leans almost
+  entirely on last season (0.60 of it, plus 18 for a starter, −1.9 a year past
+  30), so a 200-inning starter projects near 150 — an expectation with the
+  chance of injury in it.
+* **WAR = innings / 9 × (0.047 + 0.073 × starter share − 0.0042 × (FIP- − 100))**,
+  fitted on MLB's own (FanGraphs-scale) WAR, where it matches at r 0.99. No
+  leverage: a closer is valued like a middle reliever with his innings.
+
+Backtest, 2018–2026 (2020 skipped; innings also skip 2021, after the short
+season), weights fitted only on earlier seasons:
+
+| | Ours | Simple | MLB.com (2022–26) | ZiPS (2026) |
+|---|---|---|---|---|
+| FIP-, typical miss | 19.3 | 20.1 (past FIP-) | 20.5 vs ours 19.1 | 19.9 vs ours 18.8 |
+| Innings | 35.9 | | 33.4 vs ours 36.1 | 54.0 vs ours 37.2 |
+| WAR | 0.74 | 0.77 (past WAR) | 0.70 vs ours 0.73 | 0.87 vs ours 0.81 |
+
+FIP- beats both published systems clearly (and ranks pitchers better: r 0.42
+against 0.37 and 0.34); MLB.com's FIP- runs 14 too high in one season
+(2022) and 6 too low in the next, so removing an average offset does not
+help it; it does win 2025 (18.5 vs 19.1). Innings are where MLB.com wins,
+and with them WAR, narrowly: a preseason projection knows the winter's news
+(rotation spots, injuries, signings) that three seasons of innings cannot.
+ZiPS publishes innings as if everyone stays healthy, 35 too many on average.
+
+Bands, both 80%: FIP- over his projected innings (about 4.26 batters an
+inning), a fixed part plus luck fitted on squared misses against 1 / batters
+faced, **weighted by batters faced** — unweighted, the many short relief
+seasons set it and a full-time starter's band held only 71%. Now 78–82% in
+every workload bucket. WAR's band is read off the backtest's misses by
+projected innings (under 40, 40–80, 80–130, more), not assumed symmetric; for
+starters it reaches further above the projection than below.
+
+Choices that could change: leverage for relievers; an innings model that
+knows roles from depth charts (where MLB.com's lead comes from); rookies.
+
 ### Where the numbers come from
 
 Every board is fetched down to a single PA / inning / throw — small samples

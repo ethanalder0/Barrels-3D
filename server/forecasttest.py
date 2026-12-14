@@ -84,4 +84,76 @@ sd600, sd200 = forecast.band_sd(model), forecast.band_sd(model, 200)
 assert 10 < sd600 < 25 and sd200 > sd600, "fewer plate appearances, more luck, a wider band"
 print("the fitted model: weights point the right way, the band narrows with playing time OK")
 
+# === pitchers: forecast_pitching.py ===================================================
+
+import forecast_pitching as fp
+
+assert near(fp.innings("123.1"), 123 + 1 / 3) and near(fp.innings("7.2"), 7 + 2 / 3)
+assert fp.innings("60") == 60 and fp.innings(None) is None and fp.innings("x") is None
+print("\ninnings read '123.1' as 123 and one out OK")
+
+LEAGUE = {"k": 22.0, "bb": 8.0, "gb": 43.0, "barrel": 8.0, "zoneContact": 82.0, "stuff": 0.0}
+
+
+def arms(year, rows):
+    """A SeasonArms whose league is exactly LEAGUE, from 20 filler pitchers."""
+    filler = {f"f{i}": {"pitches": 1500, **LEAGUE} for i in range(20)}
+    return fp.SeasonArms(year, {**filler, **rows})
+
+
+s = arms(2025, {"tiny": {"pitches": 100, "k": 60.0}})
+assert near(s.mu["k"], 22.0), "under MU_MIN_PITCHES, he does not move the league average"
+assert near(s.dev("tiny", "k"), 38.0) and s.dev("tiny", "bb") is None and s.dev("nobody", "k") is None
+print("a season's inputs are measured against its own league OK")
+
+ace = {"pitches": 2000, **LEAGUE, "k": 30.0, "ip": 180.0, "g": 30, "gs": 30}
+seasons = {2023: arms(2023, {"p": ace}), 2024: arms(2024, {}), 2025: arms(2025, {"p": ace})}
+values, pitches = fp.rate_features(seasons, "p", 2026, 30)
+# 2,000 pitches count toward his own league: 22.5, so he is 7.5 above it.
+gap = seasons[2025].dev("p", "k")
+assert near(gap, 7.5), gap
+want = (1.0 * 2000 * gap + 0.25 * 2000 * gap) / (1.0 * 2000 + 0.25 * 2000 + fp.PITCH_SHRINK)
+assert near(values[0], want, 1e-9), "K% pooled 1 / .5 / .25 by pitches, with league pitches blended in"
+assert near(values[1], 0) and near(pitches, 2500)
+assert values[6:9] == [0, 3, 0] and values[9] == 1.0, "age pieces as for hitters; a full-time starter"
+assert fp.rate_features(seasons, "nobody", 2026, 30) is None, "no pitch in three seasons: no projection"
+reliever = {**ace, "g": 60, "gs": 0, "ip": 60.0}
+mixed = {2024: arms(2024, {"p": ace}), 2025: arms(2025, {"p": reliever})}
+assert fp.starter_share(mixed, "p", 2026) == 0.0, "role is his latest season's"
+print("FIP- inputs: three seasons pooled by recency and pitches, age and role OK")
+
+short = {2020: arms(2020, {"p": {**ace, "ip": 60.0}}), 2021: arms(2021, {"p": {**ace, "ip": 150.0}}),
+         2022: arms(2022, {})}
+ix = fp.innings_features(short, "p", 2023, 31)
+assert near(ix[2], 162.0), "2020's innings are stretched to a full season"
+assert ix[0] == 0 and near(ix[1], 150) and ix[3] == 1.0 and ix[4] == 1
+assert fp.innings_features({2021: arms(2021, {"p": ace}), 2022: arms(2022, {}), 2023: arms(2023, {})},
+                           "p", 2024, 30) is None, "pitched in neither of the last two seasons"
+print("innings inputs: last three seasons, 2020 scaled up, role, age past 30 OK")
+
+model = json.loads(fp.MODEL_PATH.read_text(encoding="utf-8"))
+assert set(model["rate"]) == {"const", *fp.RATE_FEATURES}
+assert set(model["innings"]) == {"const", *fp.INNINGS_FEATURES}
+r = model["rate"]
+assert r["k"] < 0 and r["bb"] > 0 and r["gb"] < 0 and r["barrel"] > 0 and r["stuff"] > 0, \
+    "strikeouts and grounders lower FIP-; walks, barrels and hittable stuff raise it"
+assert r["older"] > 0, "past the peak, FIP- creeps up"
+assert 90 < r["const"] < 110
+i = model["innings"]
+assert i["ip1"] > 0.4 and i["ip1"] > max(i["ip2"], i["ip3"]) + 0.3, "last season's innings say the most"
+assert abs(i["ip2"]) < 0.15 and abs(i["ip3"]) < 0.15, "older seasons add little once last season is known"
+assert i["starter"] > 0 and i["aging"] < 0
+w = model["war"]
+assert w["base"] > 0 and w["fipMinus"] < 0, "an average arm is above replacement; a lower FIP- is worth more"
+assert near(fp.war_of(model, 0, 80, 1), 0), "no innings, no WAR"
+assert fp.war_of(model, 180, 80, 1) > fp.war_of(model, 180, 100, 1) > fp.war_of(model, 60, 100, 0)
+assert fp.fip_sd(model, 150) > fp.fip_sd(model, 700), "fewer batters, more luck, a wider band"
+assert fp.fip_sd(model, 10) == fp.fip_sd(model, fp.MIN_BAND_BF), "no narrower than the fitted range allows"
+lo, hi = fp.war_band(model, 180, 4.0)
+assert lo < 4.0 < hi and hi - lo > 2, "a starter's WAR band is wide: innings are the hard part"
+assert fp.war_band(model, 20, 0.3)[1] - fp.war_band(model, 20, 0.3)[0] < hi - lo, "fewer innings, less at stake"
+got = fp.project(model, seasons, "p", 2026, 30)
+assert got["fipMinus"] < r["const"] and got["ip"] > 100 and got["war"] > 0, got
+print("the fitted pitcher model: weights point the right way, WAR from innings and FIP- OK")
+
 print("\nAll assertions passed.")

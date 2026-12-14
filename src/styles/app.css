@@ -4085,6 +4085,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* A pitcher's: FIP-, innings, WAR, and the actual season as a second row. */
+.valuestrip--pitcher .valuestrip__part:nth-child(4) {
+  border-left: 0;
+}
+
+.valuestrip--pitcher .valuestrip__part:nth-child(n + 4) {
+  border-top: 1px solid var(--card-rule-dot);
+}
+
 .valuestrip__runs--range {
   font-size: 18px;
   line-height: 1.2;
