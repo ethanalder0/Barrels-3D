@@ -33,6 +33,7 @@ const PATHS = {
   games: '/games',
   players: '/players',
   ratings: '/ratings',
+  projections: '/projections',
   settings: '/settings',
   leaderboard: '/leaders',
 };

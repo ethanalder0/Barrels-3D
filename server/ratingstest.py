@@ -683,39 +683,34 @@ def _settle(board, season):
     raise AssertionError("the build never finished")
 
 
-original_build = app._build_player_board
-app._build_player_board = _slow_build
-try:
-    board = app.PlayerBoard()
-    assert board.get(2026) is None, "the first request is told to come back, not made to wait"
-    assert board.get(2026) is None and not board.failed(2026)
-    release.set()
-    _settle(board, 2026)
-    assert builds == [2026], "two requests, one build"
-    plain, packed = board.get(2026)
-    assert json.loads(plain) == {"season": 2026, "players": ["é"]}
-    assert gzip.decompress(packed) == plain
+board = app.PlayerBoard(_slow_build, "test")
+assert board.get(2026) is None, "the first request is told to come back, not made to wait"
+assert board.get(2026) is None and not board.failed(2026)
+release.set()
+_settle(board, 2026)
+assert builds == [2026], "two requests, one build"
+plain, packed = board.get(2026)
+assert json.loads(plain) == {"season": 2026, "players": ["é"]}
+assert gzip.decompress(packed) == plain
 
-    # Past its time, the old copy is served while a new one is built. When that
-    # build fails, the old copy stays: a Savant outage must not empty the page.
-    with board._lock:
-        at, *rest = board._built[2026]
-        board._built[2026] = (at - app.BOARD_TTL - 1, *rest)
-    release.clear()
-    assert board.get(2026) == (plain, packed)
-    release.set()
-    _settle(board, 2026)
-    assert builds == [2026, 2026]
-    assert board.get(2026) == (plain, packed) and not board.failed(2026)
+# Past its time, the old copy is served while a new one is built. When that
+# build fails, the old copy stays: a Savant outage must not empty the page.
+with board._lock:
+    at, *rest = board._built[2026]
+    board._built[2026] = (at - app.BOARD_TTL - 1, *rest)
+release.clear()
+assert board.get(2026) == (plain, packed)
+release.set()
+_settle(board, 2026)
+assert builds == [2026, 2026]
+assert board.get(2026) == (plain, packed) and not board.failed(2026)
 
-    # Nothing to fall back on: say so, and do not retry on every request.
-    builds[:] = [2025]
-    assert board.get(2025) is None
-    _settle(board, 2025)
-    assert board.failed(2025)
-    assert board.get(2025) is None and builds == [2025, 2025], "waits before trying again"
-finally:
-    app._build_player_board = original_build
+# Nothing to fall back on: say so, and do not retry on every request.
+builds[:] = [2025]
+assert board.get(2025) is None
+_settle(board, 2025)
+assert board.failed(2025)
+assert board.get(2025) is None and builds == [2025, 2025], "waits before trying again"
 print("the Players page builds in the background and keeps its last good copy OK")
 
 print("\nAll assertions passed.")

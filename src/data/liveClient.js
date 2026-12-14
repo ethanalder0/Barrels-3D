@@ -129,14 +129,16 @@ const BOARD_POLL_MS = 3000;
 const BOARD_POLLS = 60;
 let playerBoard = null;
 
-async function pollPlayerBoard() {
+async function pollBoard(path, what) {
   for (let i = 0; i < BOARD_POLLS; i += 1) {
-    const payload = await getJSON('/players/ratings');
+    const payload = await getJSON(path);
     if (!payload.building) return payload;
     await new Promise((resolve) => setTimeout(resolve, BOARD_POLL_MS));
   }
-  throw new Error('the ratings are taking too long');
+  throw new Error(`the ${what} are taking too long`);
 }
+
+const pollPlayerBoard = () => pollBoard('/players/ratings', 'ratings');
 
 export function loadPlayerBoard() {
   if (!playerBoard) {
@@ -146,6 +148,23 @@ export function loadPlayerBoard() {
     });
   }
   return playerBoard;
+}
+
+/**
+ * Next season's projection for everyone on a roster, for the Projections page:
+ * `{ season, target, hitters: [...], pitchers: [...] }`. Built in the
+ * background like the ratings, so it may answer `{ building: true }` first.
+ */
+let forecastBoard = null;
+
+export function loadForecastBoard() {
+  if (!forecastBoard) {
+    forecastBoard = pollBoard('/projections', 'projections').catch((err) => {
+      forecastBoard = null;
+      throw err;
+    });
+  }
+  return forecastBoard;
 }
 
 /** One player card for someone outside the current game (e.g. a league leader). */

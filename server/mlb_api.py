@@ -193,7 +193,8 @@ def get_teams(season: int | None = None) -> dict:
 
 
 def get_players(season: int) -> list[dict]:
-    """Everyone on an MLB roster this season, for player search. About 1,560 people.
+    """Everyone on an MLB roster this season, for player search and the league
+    pages (birthDate is for the Projections page's ages). About 1,560 people.
 
     `fields` trims the response from 1.5 MB to about 200 KB.
     """
@@ -201,7 +202,7 @@ def get_players(season: int) -> list[dict]:
     params = {
         "season": season,
         "fields": "people,id,fullName,primaryNumber,currentTeam,primaryPosition,abbreviation,"
-                  "batSide,pitchHand,code",
+                  "batSide,pitchHand,code,birthDate",
     }
     resp = session().get(url, params=params, timeout=TIMEOUT)
     resp.raise_for_status()

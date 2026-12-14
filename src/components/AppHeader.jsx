@@ -15,7 +15,7 @@ const NAV = [
 // Screens reached from another screen rather than from the nav. They keep
 // their parent's tab lit, so the header still says where you are instead of
 // going blank on a page that has no tab of its own.
-const NAV_PARENT = { leaderboard: 'home', ratings: 'players' };
+const NAV_PARENT = { leaderboard: 'home', ratings: 'players', projections: 'players' };
 
 /* Feed tone → chip variant. Live is the red fill; anything still waiting on
    the feed gets the amber dot; settled states (final, pre-game) are a plain

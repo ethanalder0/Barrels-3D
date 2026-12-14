@@ -159,4 +159,31 @@ got = fp.project(model, seasons, "p", 2026, 30)
 assert got["fipMinus"] < r["const"] and got["ip"] > 100 and got["war"] > 0, got
 print("the fitted pitcher model: weights point the right way, WAR from innings and FIP- OK")
 
+# === the Projections page: forecast_board.py ============================================
+
+import forecast_board
+
+real = forecast.forecast, fp.forecast
+forecast.forecast = lambda pid, birth, year: (
+    {"season": year + 1, "wrcPlus": None, "note": "no PA"} if pid == "new"
+    else {"season": year + 1, "wrcPlus": {"h1": 120, "h2": 140, "two": 110}[pid], "band": [90, 150],
+          "age": 28, "careerPA": 1500})
+fp.forecast = lambda pid, birth, year: {
+    "kind": "pitcher", "season": year + 1, "fipMinus": 80, "band": [60, 100], "ip": 150,
+    "war": {"p1": 2.0, "p2": 4.5, "two": 1.0}[pid], "warBand": [1, 5], "role": "starter", "age": 29}
+try:
+    rows = [{"id": "h1", "name": "A", "team": "NYY", "pos": "RF"}, {"id": "h2", "name": "B", "team": "BOS", "pos": "C"},
+            {"id": "new", "name": "C", "team": "BOS", "pos": "SS"}, {"id": "p1", "name": "D", "team": "NYM", "pos": "P"},
+            {"id": "p2", "name": "E", "team": "NYM", "pos": "P"}, {"id": "two", "name": "F", "team": "LAD", "pos": "TWP"},
+            {"id": "nobirth", "name": "G", "team": "LAD", "pos": "P"}]
+    births = {r["id"]: "1998-01-01" for r in rows if r["id"] != "nobirth"}
+    out = forecast_board.build(rows, births, 2026)
+finally:
+    forecast.forecast, fp.forecast = real
+assert out["season"] == 2026 and out["target"] == 2027
+assert [h["id"] for h in out["hitters"]] == ["h2", "h1", "two"], "hitters by wRC+; no projection, no row"
+assert [p["id"] for p in out["pitchers"]] == ["p2", "p1", "two"], "pitchers by WAR; a two-way player on both"
+assert all(p["id"] != "nobirth" for p in out["pitchers"]), "no birth date, no age, no projection"
+print("\nthe Projections page: everyone the cards would project, on the right lists OK")
+
 print("\nAll assertions passed.")

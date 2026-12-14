@@ -1,0 +1,277 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useAppState } from '../state/AppState.jsx';
+import { useLiveData } from '../state/LiveDataProvider.jsx';
+import { loadForecastBoard } from '../data/liveClient.js';
+import PlayerHeadshot from '../components/PlayerHeadshot.jsx';
+import TeamLogo from '../components/TeamLogo.jsx';
+
+/* ---------------------------------------------------------------------------
+   Projections: next season for everyone on a roster, in one sortable table.
+
+   The numbers are the ones on each card's Projection section (server/
+   forecast.py and forecast_pitching.py), gathered by server/forecast_board.py.
+   Hitters rank by wRC+; pitchers by WAR, with FIP- and innings beside it.
+   Ranges are the cards' own: the middle 80% of how past projections landed.
+--------------------------------------------------------------------------- */
+
+const PAGE = 50;
+
+const COLUMNS = {
+  hitters: [
+    { key: 'age', label: 'Age', title: 'Age on 30 June of the projected season' },
+    { key: 'wrcPlus', label: 'wRC+', title: 'Projected wRC+: 100 is league average', head: true },
+    { key: 'band', label: 'Likely', title: 'Middle 80% over a full season', range: true },
+  ],
+  pitchers: [
+    { key: 'age', label: 'Age', title: 'Age on 30 June of the projected season' },
+    { key: 'war', label: 'WAR', title: 'Projected wins above replacement', head: true, decimal: true },
+    { key: 'warBand', label: 'Likely WAR', title: 'Middle 80% of past projections', range: true, decimal: true },
+    { key: 'fipMinus', label: 'FIP-', title: 'Projected FIP-: 100 is average, lower is better' },
+    { key: 'band', label: 'Likely FIP-', title: 'Middle 80% over his projected innings', range: true },
+    { key: 'ip', label: 'IP', title: 'Projected innings' },
+  ],
+};
+
+// Lower is better for these, so they sort ascending first.
+const ASCENDING = new Set(['fipMinus', 'age', 'name']);
+
+const DEFAULT_SORT = { hitters: 'wrcPlus', pitchers: 'war' };
+
+const show = (value, decimal) => (value == null ? '—' : decimal ? value.toFixed(1) : String(value));
+
+export default function ProjectionsScreen() {
+  const { mode } = useLiveData();
+  const [board, setBoard] = useState(null);
+  const [error, setError] = useState(null);
+  const [pool, setPool] = useState('hitters');
+  const [role, setRole] = useState('all');
+  const [team, setTeam] = useState('');
+  const [sort, setSort] = useState({ key: DEFAULT_SORT.hitters, dir: -1 });
+  const [shown, setShown] = useState(PAGE);
+
+  useEffect(() => {
+    if (mode === 'demo') return undefined;
+    let cancelled = false;
+    loadForecastBoard()
+      .then((payload) => !cancelled && setBoard(payload))
+      .catch((err) => !cancelled && setError(err.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
+
+  const pickPool = (next) => {
+    setPool(next);
+    setSort({ key: DEFAULT_SORT[next], dir: -1 });
+    setShown(PAGE);
+  };
+
+  const onSort = (key) => {
+    setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: ASCENDING.has(key) ? 1 : -1 }));
+    setShown(PAGE);
+  };
+
+  const all = board?.[pool] ?? [];
+  const teams = useMemo(() => [...new Set(all.map((r) => r.team).filter(Boolean))].sort(), [all]);
+  const rows = useMemo(() => {
+    const kept = all.filter(
+      (r) => (!team || r.team === team) && (pool === 'hitters' || role === 'all' || r.role === role),
+    );
+    const value = (r) => (sort.key === 'name' ? r.name : r[sort.key]);
+    return [...kept].sort((a, b) => {
+      const va = value(a);
+      const vb = value(b);
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir;
+    });
+  }, [all, team, role, pool, sort]);
+
+  const columns = COLUMNS[pool];
+
+  return (
+    <div className="players projections">
+      <div className="page-head">
+        <div>
+          <h1>Projections</h1>
+          <p className="page-head__deck">
+            {board ? `Every big leaguer’s ${board.target}, ` : 'Next season, '}
+            projected from what he can do.
+          </p>
+        </div>
+        <div className="page-head__aside players__aside">
+          {board && <span className="players__season">From the {board.season} season</span>}
+          <div className="segmented" role="group" aria-label="Hitters or pitchers">
+            <button type="button" aria-pressed={pool === 'hitters'} onClick={() => pickPool('hitters')}>
+              Hitters
+            </button>
+            <button type="button" aria-pressed={pool === 'pitchers'} onClick={() => pickPool('pitchers')}>
+              Pitchers
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {mode === 'demo' && <p className="atbats__empty">Projections need the live backend.</p>}
+      {mode !== 'demo' && error && (
+        <p className="notice">
+          Couldn’t load the projections: <code>{error}</code>
+        </p>
+      )}
+      {mode !== 'demo' && !error && !board && <p className="atbats__empty">Projecting the league…</p>}
+
+      {board && (
+        <>
+          <div className="projections__filters">
+            {pool === 'pitchers' && (
+              <div className="segmented" role="group" aria-label="Role">
+                {[
+                  ['all', 'All'],
+                  ['starter', 'Starters'],
+                  ['reliever', 'Relievers'],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={role === id}
+                    onClick={() => {
+                      setRole(id);
+                      setShown(PAGE);
+                    }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="projections__team">
+              <span>Team</span>
+              <select
+                value={team}
+                onChange={(e) => {
+                  setTeam(e.target.value);
+                  setShown(PAGE);
+                }}>
+                <option value="">All teams</option>
+                {teams.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="projections__count">
+              {rows.length} {pool}
+            </span>
+          </div>
+
+          <ProjectionTable rows={rows.slice(0, shown)} columns={columns} pool={pool} sort={sort} onSort={onSort} />
+
+          {rows.length > shown && (
+            <button type="button" className="btn btn--ghost projections__more" onClick={() => setShown((n) => n + PAGE)}>
+              Show {Math.min(PAGE, rows.length - shown)} more
+            </button>
+          )}
+
+          <p className="projections__foot">
+            {pool === 'hitters'
+              ? 'wRC+ from his bat over the last three seasons and his career, and his age. '
+              : 'FIP- from his strikeouts, walks, grounders, barrels, zone contact and Stuff over the last three ' +
+                'seasons, and his age; innings from his last three seasons; WAR from both. '}
+            Ranges hold {board.bandLevel}% of past projections. Players with no big-league{' '}
+            {pool === 'hitters' ? 'plate appearances' : 'pitches'} in the last three seasons are not projected.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ProjectionTable({ rows, columns, pool, sort, onSort }) {
+  const { actions } = useAppState();
+
+  const Header = ({ col }) => {
+    const sorted = sort.key === col.key;
+    return (
+      <th
+        scope="col"
+        className={`ptable__th${col.key === 'name' ? ' ptable__th--who' : ''}`}
+        data-sorted={sorted}
+        aria-sort={sorted ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}>
+        {col.range ? (
+          <span className="projections__thlabel" title={col.title}>
+            {col.label}
+          </span>
+        ) : (
+          <button type="button" title={col.title} onClick={() => onSort(col.key)}>
+            <span>
+              {col.label}
+              {sorted && (
+                <span className="ptable__arrow" aria-hidden="true">
+                  {sort.dir < 0 ? ' ▼' : ' ▲'}
+                </span>
+              )}
+            </span>
+          </button>
+        )}
+      </th>
+    );
+  };
+
+  const keyline = (r) =>
+    pool === 'hitters'
+      ? `Likely ${r.band[0]}–${r.band[1]} · age ${r.age}`
+      : `FIP- ${r.fipMinus} · ${r.ip} IP`;
+
+  return (
+    <div className="ptable-wrap">
+      <table className="ptable projections__table" data-narrow="true">
+        <thead>
+          <tr>
+            <th scope="col" className="ptable__th projections__rank">
+              <span className="projections__thlabel">#</span>
+            </th>
+            <Header col={{ key: 'name', label: 'Player', title: 'Player name' }} />
+            {columns.map((col) => (
+              <Header key={col.key} col={col} />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.id} className="ptable__row" onClick={() => actions.openPlayer(r.id)}>
+              <td className="projections__rank">{i + 1}</td>
+              <td className="ptable__who">
+                <PlayerHeadshot playerId={r.id} name={r.name} teamAbbr={r.team} size={36} variant="spot" />
+                <span className="ptable__id">
+                  <button type="button" className="ptable__name">
+                    {r.name}
+                  </button>
+                  <span className="ptable__meta">
+                    {r.team && <TeamLogo abbr={r.team} size={14} />}
+                    {[r.team, pool === 'pitchers' ? r.role : r.pos].filter(Boolean).join(' · ')}
+                  </span>
+                  <span className="ptable__keyline">{keyline(r)}</span>
+                </span>
+              </td>
+              {columns.map((col) => {
+                const v = r[col.key];
+                if (col.range) {
+                  return (
+                    <td key={col.key} className="ptable__score projections__range">
+                      {v ? `${show(v[0], col.decimal)} – ${show(v[1], col.decimal)}` : '—'}
+                    </td>
+                  );
+                }
+                return (
+                  <td key={col.key} className={col.head ? 'ptable__ovr' : 'ptable__score'}>
+                    {show(v, col.decimal)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

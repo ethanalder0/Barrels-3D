@@ -11,6 +11,7 @@ backend stays `python server/app.py` with no extra install.
     GET /api/players/ratings            every player's ratings and every club's
                                         numbers, for the Players page. 202 while
                                         it is still being worked out.
+    GET /api/projections?season=YYYY    next season's projection for everyone on a roster
     GET /api/player/<personId>          one player card: bio, season line,
                                         percentile ability ratings, season
                                         Statcast, and a pitcher's arsenal
@@ -46,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import forecast as forecast_mod
+import forecast_board as forecast_board_mod
 import forecast_pitching as forecast_pitching_mod
 import game_statcast
 import leaders as leaders_mod
@@ -326,7 +328,8 @@ def _player_summaries(ids: list[str], season: int) -> dict:
 
 
 class PlayerBoard:
-    """The Players page's data for one season, built off the request thread.
+    """A whole-league page's data for one season, built off the request thread:
+    the Players page's ratings, and the Projections page.
 
     Rating everyone takes about 20 s of CPU, far too long for a request to wait
     on and more than one copy should ever be doing, so at most one build runs at
@@ -335,7 +338,8 @@ class PlayerBoard:
     to everyone.
     """
 
-    def __init__(self):
+    def __init__(self, make, name: str):
+        self._make, self._name = make, name
         self._lock = threading.Lock()
         self._built: dict[int, tuple[float, bytes, bytes]] = {}
         self._running: set[int] = set()
@@ -350,7 +354,7 @@ class PlayerBoard:
             if due and now - self._failed.get(season, -BOARD_RETRY) >= BOARD_RETRY:
                 self._running.add(season)
                 threading.Thread(target=self.build, args=(season,),
-                                 name="player-board", daemon=True).start()
+                                 name=f"{self._name}-board", daemon=True).start()
         return (hit[1], hit[2]) if hit else None
 
     def failed(self, season: int) -> bool:
@@ -361,14 +365,14 @@ class PlayerBoard:
 
     def build(self, season: int) -> None:
         try:
-            payload = _build_player_board(season)
+            payload = self._make(season)
             body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             packed = gzip.compress(body, compresslevel=6)
             with self._lock:
                 self._built[season] = (time.monotonic(), body, packed)
                 self._failed.pop(season, None)
         except Exception as exc:
-            sys.stderr.write(f"[players] board for {season} failed: {type(exc).__name__}: {exc}\n")
+            sys.stderr.write(f"[{self._name}] board for {season} failed: {type(exc).__name__}: {exc}\n")
             with self._lock:
                 self._failed[season] = time.monotonic()
         finally:
@@ -376,10 +380,8 @@ class PlayerBoard:
                 self._running.discard(season)
 
 
-BOARD = PlayerBoard()
-
-
-def _build_player_board(season: int) -> dict:
+def _board_rows(season: int) -> list[dict]:
+    """Everyone on a roster, on the club his card shows."""
     people = _roster_people(season)
     try:
         clubs = mlb_api.get_current_teams([p.get("id") for p in people if p.get("id")])
@@ -387,7 +389,23 @@ def _build_player_board(season: int) -> dict:
         sys.stderr.write(f"[players] current teams failed ({type(exc).__name__}); "
                          "using the season list\n")
         clubs = None
-    rows = projection.board_rows(people, _teams(season), clubs)
+    return projection.board_rows(people, _teams(season), clubs)
+
+
+def _build_forecast_board(season: int) -> dict:
+    """Next season's projection for everyone on a roster. Over the winter the
+    new season has rosters but no games, so it projects from the last one
+    played, as the Players page rates it."""
+    base = season
+    played = forecast_mod.season(season)
+    if (played is None or len(played.rows) < 100) and season > FIRST_SEASON:
+        base = season - 1
+    births = {str(p["id"]): p.get("birthDate") for p in _roster_people(season) if p.get("id")}
+    return forecast_board_mod.build(_board_rows(season), births, base)
+
+
+def _build_player_board(season: int) -> dict:
+    rows = _board_rows(season)
     board = ratings_mod.player_board(rows, season)
     # Over the winter the new season has rosters but nothing to rate them on.
     if not any(row["r"] for row in board["players"]) and season > FIRST_SEASON:
@@ -409,6 +427,7 @@ def _warm(season: int) -> None:
     BOARD.get(season)
     forecast_mod.warm(season)
     forecast_pitching_mod.warm(season)
+    FORECASTS.get(season)
 
 
 def _player(person_id: int, season: int) -> dict | None:
@@ -434,6 +453,10 @@ def _player(person_id: int, season: int) -> dict | None:
     card["forecast"] = project.forecast(person_id, person.get("birthDate"), season)
     _remember(_player_cache, key, card)
     return card
+
+
+BOARD = PlayerBoard(_build_player_board, "players")
+FORECASTS = PlayerBoard(_build_forecast_board, "projections")
 
 
 def _snapshot(game_pk: int) -> dict:
@@ -573,6 +596,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._encoded_json(*ready)
                 if BOARD.failed(season):
                     return self._json({"error": "ratings are unavailable right now"}, status=503,
+                                      headers={"Retry-After": "60"})
+                return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            if path == "/api/projections":
+                season = _season(query)
+                ready = FORECASTS.get(season)
+                if ready:
+                    return self._encoded_json(*ready)
+                if FORECASTS.failed(season):
+                    return self._json({"error": "projections are unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
 

@@ -7212,6 +7212,105 @@ button.psentence__term:hover {
   color: var(--c-red);
 }
 
+.players__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+/* --- Projections --------------------------------------------------------------
+   The Players page's table, with a headshot instead of the wheel and ranges
+   beside the numbers. */
+
+.projections__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 0;
+}
+
+.projections__team {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.projections__team select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--c-ink);
+  background: var(--c-paper);
+  color: var(--c-ink);
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.projections__count {
+  margin-left: auto;
+  font-family: var(--font-num);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.projections__thlabel {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 52px;
+  padding: 4px 3px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.projections__rank {
+  width: 36px;
+  padding-right: 6px;
+  font-family: var(--font-num);
+  font-size: 13px;
+  text-align: right;
+  color: var(--c-muted);
+}
+
+.projections__table .ptable__who {
+  min-width: 220px;
+  padding-left: 6px;
+}
+
+.projections__range {
+  white-space: nowrap;
+  color: var(--c-muted);
+}
+
+.projections__table .ptable__score.projections__range {
+  width: 96px;
+  font-size: 13px;
+}
+
+.projections__more {
+  display: block;
+  margin: 20px auto 0;
+}
+
+.projections__foot {
+  max-width: 68ch;
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
 .about {
   max-width: 880px;
   padding-bottom: 24px;

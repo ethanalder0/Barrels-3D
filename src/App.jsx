@@ -6,6 +6,7 @@ import LiveGameScreen from './screens/LiveGameScreen.jsx';
 import GameListScreen from './screens/GameListScreen.jsx';
 import LeaderboardScreen from './screens/LeaderboardScreen.jsx';
 import PlayersScreen from './screens/PlayersScreen.jsx';
+import ProjectionsScreen from './screens/ProjectionsScreen.jsx';
 import RatingsAboutScreen from './screens/RatingsAboutScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import AppHeader from './components/AppHeader.jsx';
@@ -18,6 +19,7 @@ const SCREENS = {
   games: GameListScreen,
   leaderboard: LeaderboardScreen,
   players: PlayersScreen,
+  projections: ProjectionsScreen,
   ratings: RatingsAboutScreen,
   settings: SettingsScreen,
 };

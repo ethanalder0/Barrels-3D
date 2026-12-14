@@ -19,7 +19,7 @@ import { INITIAL_VIEW } from '../data/playerBoard.js';
 const fromAddress = typeof window === 'undefined' ? {} : readUrl(window.location.pathname, window.location.search);
 
 const initialState = {
-  screen: fromAddress.screen ?? 'home', // 'home' | 'live' | 'games' | 'players' | 'ratings' | 'settings' | 'leaderboard'
+  screen: fromAddress.screen ?? 'home', // 'home' | 'live' | 'games' | 'players' | 'ratings' | 'projections' | 'settings' | 'leaderboard'
   entered: fromAddress.entered ?? false, // past the splash; nothing is fetched until then
   selectedGameId: fromAddress.selectedGameId ?? defaultGameId,
   selectedAtBatId: atBats[0].id,

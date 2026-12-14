@@ -1929,6 +1929,18 @@ reaches further below the healthy projection (−2.0 WAR) than above (+1.7).
 Choices that could change: leverage for relievers; an innings model that
 knows roles from depth charts (where MLB.com's lead comes from); rookies.
 
+### The Projections page
+
+`/projections` (linked from the Players page) ranks next season's projections
+for everyone on a roster: hitters by wRC+, pitchers by WAR with FIP- and
+innings beside it, sortable, with a team filter and starters/relievers for
+pitchers. `server/forecast_board.py` gathers the cards' own projections, so
+the page and a card never disagree, and `GET /api/projections` serves it built
+in the background like the Players page's ratings (`PlayerBoard`, now given
+its builder). Over the winter it projects from the last season played. Only
+players a card would project are listed: no MLB plate appearances (or pitches)
+in three seasons, no row. Two-way players are on both lists.
+
 ### Where the numbers come from
 
 Every board is fetched down to a single PA / inning / throw — small samples
