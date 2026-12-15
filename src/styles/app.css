@@ -3552,6 +3552,79 @@
   color: rgba(242, 220, 174, 0.45);
 }
 
+.pcard__ovr[tabindex] {
+  cursor: help;
+}
+
+.pcard__ovr:focus-visible {
+  outline: 2px solid var(--card-gold-pale);
+  outline-offset: 3px;
+}
+
+/* The key to the overall: hidden until the number is hovered, focused or
+   tapped, then dropped just below the diamond. */
+.pcard__ovrkey {
+  position: absolute;
+  right: 10px;
+  top: 78px;
+  z-index: 5;
+  width: 178px;
+  padding: 9px 11px 8px;
+  background: rgba(16, 33, 56, 0.96);
+  border: 1px solid rgba(217, 164, 65, 0.7);
+  box-shadow: 0 6px 18px rgba(8, 10, 14, 0.55);
+  color: var(--card-gold-pale);
+  font-family: var(--font-card-label);
+  font-size: 11px;
+  line-height: 1.25;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+  pointer-events: none;
+}
+
+.pcard__ovr:hover + .pcard__ovrkey,
+.pcard__ovr:focus + .pcard__ovrkey {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s;
+}
+
+.pcard__ovrkeyhead {
+  margin: 0 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(217, 164, 65, 0.35);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.pcard__ovrkey ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pcard__ovrkey li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 5px;
+  margin: 0 -5px;
+  color: rgba(242, 220, 174, 0.72);
+}
+
+.pcard__ovrkey li > span:first-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.pcard__ovrkey li[data-here] {
+  background: rgba(217, 164, 65, 0.22);
+  color: var(--card-gold-pale);
+  font-weight: 700;
+}
+
 .pcard__year {
   position: absolute;
   right: 12px;
@@ -6514,7 +6587,7 @@ button.psentence__term:hover {
 
 .pscores {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 8px;
   border: 2px solid var(--c-ink);
 }
@@ -7315,6 +7388,202 @@ button.psentence__term:hover {
   font-size: 13px;
   line-height: 1.5;
   color: var(--c-muted);
+}
+
+/* Projected standings: six division tables, and one club's breakdown. */
+.pstand {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px 28px;
+  padding-top: 16px;
+}
+
+.pstand__table,
+.pclub__parts,
+.pclub__players {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-num);
+  font-size: 14px;
+}
+
+.pstand__table thead th {
+  padding: 6px 6px 6px 0;
+  border-bottom: 2px solid var(--c-ink);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: right;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.pstand__table thead th.pstand__club {
+  color: var(--c-red);
+  text-align: left;
+}
+
+.pstand__table td,
+.pstand__table tbody th {
+  padding: 6px 6px 6px 0;
+  border-bottom: 1px solid var(--c-hair);
+  text-align: right;
+}
+
+.pstand__table tbody th.pstand__club {
+  width: 60%;
+  text-align: left;
+  font-weight: 400;
+}
+
+.pstand__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  text-align: left;
+  color: var(--c-ink);
+}
+
+.pstand__name:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pstand__w {
+  font-weight: 700;
+}
+
+.pstand [data-sign='up'],
+.pclub [data-sign='up'] {
+  color: var(--c-good);
+}
+
+.pstand [data-sign='down'],
+.pclub [data-sign='down'] {
+  color: var(--c-red);
+}
+
+.pclub__back {
+  margin: 16px 0 12px;
+}
+
+.pclub .pmast__row {
+  align-items: center;
+}
+
+.pclub__record {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  text-align: right;
+}
+
+.pclub__wl {
+  font-family: var(--font-num);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.pclub__sub {
+  margin-top: 4px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.pclub__parts th,
+.pclub__parts td,
+.pclub__players th,
+.pclub__players td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--c-hair);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pclub__parts thead th,
+.pclub__players thead th {
+  border-bottom: 2px solid var(--c-ink);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+
+.pclub__parts th:first-child,
+.pclub__players th:first-child {
+  text-align: left;
+}
+
+.pclub__parts tbody th {
+  font-weight: 600;
+  white-space: normal;
+}
+
+.pclub__note {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.pclub__runs {
+  font-weight: 700;
+}
+
+.pclub__parts tfoot th,
+.pclub__parts tfoot td {
+  border-top: 2px solid var(--c-ink);
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.pclub__players tbody tr {
+  cursor: pointer;
+}
+
+.pclub__players tbody tr:hover {
+  background: var(--c-paper-2);
+}
+
+.pclub__players tbody th {
+  font-weight: 400;
+}
+
+.pclub__time {
+  max-width: 72ch;
+  margin-bottom: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pclub .psection__title {
+  margin-top: 28px;
+}
+
+@media (max-width: 640px) {
+  .pstand {
+    grid-template-columns: 1fr;
+  }
+
+  .pclub__wl {
+    font-size: 30px;
+  }
+
+  .pclub__note {
+    display: none;
+  }
+
+  .pclub .pmast__row {
+    flex-wrap: wrap;
+  }
 }
 
 .about {

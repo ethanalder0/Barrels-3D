@@ -60,7 +60,9 @@ function readPlayersView(params, teamsView) {
   const team = TEAM.test(params.get('team') ?? '') ? params.get('team') : null;
 
   if (teamsView) {
-    return { ...INITIAL_VIEW, view: 'teams', cat: params.get('cat') || 'overall', team };
+    // Pitching was one team number until it split into Starters and Relievers.
+    const cat = params.get('cat') === 'pitching' ? 'starters' : params.get('cat') || 'overall';
+    return { ...INITIAL_VIEW, view: 'teams', cat, team };
   }
 
   const preset = PRESETS.find((p) => p.id === params.get('preset'));

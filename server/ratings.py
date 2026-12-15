@@ -1505,6 +1505,19 @@ def _time_played(sc) -> dict[str, float]:
     return out
 
 
+def fielding_runs(season_year: int):
+    """person id -> his Defense + Legs in runs per full season, or None: the
+    part of a hitter's value his wRC+ projection does not carry, for the team
+    projection. Raises if the season's Statcast is unavailable."""
+    sc, _ = statcast.season(season_year)
+    hitters, _ = _models_for(sc, statcast.history(season_year - 1), statcast.history(season_year - 2))
+
+    def of(pid):
+        value = (hitters.rate(str(pid)) or {}).get("value")
+        return None if not value else value["defense"] + value["legs"]
+    return of
+
+
 def summaries(people: dict[str, bool], season_year: int) -> dict[str, dict | None]:
     """{id: is_pitcher} -> the few numbers a search result shows, for each.
 
@@ -1585,14 +1598,28 @@ def _weighted_pair(pairs: list[tuple[list, float]]) -> list | None:
     return None if pct is None else [pct, _weighted([(v[1], w) for v, w in pairs])]
 
 
+# Team Overall weighs Hitting, Starters and Relievers by the runs a point of
+# each is worth to a club over a season, so the total is runs above average:
+#   Hitting    1.4 runs a point per hitter's full season (688 PA), times the
+#              ~6,100 PA a club bats                               ~12.4 runs
+#   Starters   1.3 points of FIP- a point, times the league's ~4.6 runs per 9,
+#              times the ~830 innings a rotation throws                ~5.4
+#   Relievers  the same over the bullpen's ~630 innings                ~4.0
+# Measured on every season 2016-2026 (not 2020); each share moved by about a
+# point from year to year. A point of Team Overall is about 22 runs, two wins.
+# Fielding counts once, in Hitting: pitcher Overall leaves balls in play out.
+TEAM_WEIGHTS = {"hitting": 0.57, "starters": 0.25, "relievers": 0.18}
+RUNS_PER_TEAM_POINT = 22
+
+
 def team_numbers(rows: list[dict], played: dict, attributes: dict) -> dict:
-    """{club: its Overall, Hitting, Pitching and every rating}, from board rows.
+    """{club: its Overall, Hitting, Starters, Relievers and every rating}, from board rows.
 
     Hitting is the average Overall of a club's rated hitters, weighted by plate
-    appearances, and Pitching the same for its pitchers by batters faced. A
-    plain average counts a September call-up the same as an everyday starter,
-    which put the 2026 Phillies 11th when weighting has them 2nd. Team Overall
-    is the plain average of those two halves.
+    appearances; Starters and Relievers the same for its pitchers in each role,
+    by batters faced. A plain average counts a September call-up the same as an
+    everyday starter. Team Overall is the three, weighted by TEAM_WEIGHTS;
+    Pitching, kept for the report, is Starters and Relievers the same way.
 
     Anyone who has not played this season carries no weight, so he is not
     counted. Someone with no club is in no club's numbers.
@@ -1602,27 +1629,31 @@ def team_numbers(rows: list[dict], played: dict, attributes: dict) -> dict:
         weight = played.get(row["id"]) or 0
         if not row.get("team") or weight <= 0:
             continue
-        club = clubs.setdefault(row["team"], {"hitter": [], "pitcher": [], "ratings": {}})
+        club = clubs.setdefault(row["team"], {"hitting": [], "starters": [], "relievers": [], "ratings": {}})
         if row.get("ovr"):
-            club[row["kind"]].append((row["ovr"], weight))
+            part = "hitting" if row["kind"] == "hitter" else "starters" if row.get("role") == "SP" else "relievers"
+            club[part].append((row["ovr"], weight))
         for attr, score in zip(attributes[row["kind"]], row["r"]):
             if score:
                 club["ratings"].setdefault(attr["key"], []).append((score, weight))
 
+    def blend(parts: dict, keys) -> list | None:
+        if any(parts[k] is None for k in keys):
+            return None
+        total = sum(TEAM_WEIGHTS[k] for k in keys)
+        return [round(50 + sum(TEAM_WEIGHTS[k] * (parts[k][i] - 50) for k in keys) / total, 1) for i in (0, 1)]
+
     out = {}
     for team, club in clubs.items():
-        hitting = _weighted_pair(club["hitter"])
-        pitching = _weighted_pair(club["pitcher"])
-        overall = None
-        if hitting and pitching:
-            overall = [round((hitting[0] + pitching[0]) / 2, 1),
-                       round((hitting[1] + pitching[1]) / 2, 1)]
+        parts = {k: _weighted_pair(club[k]) for k in TEAM_WEIGHTS}
         out[team] = {
-            "overall": overall,
-            "hitting": hitting,
-            "pitching": pitching,
-            "hitters": len(club["hitter"]),
-            "pitchers": len(club["pitcher"]),
+            "overall": blend(parts, TEAM_WEIGHTS),
+            **parts,
+            "pitching": blend(parts, ("starters", "relievers")),
+            "hitters": len(club["hitting"]),
+            "starterCount": len(club["starters"]),
+            "relieverCount": len(club["relievers"]),
+            "pitchers": len(club["starters"]) + len(club["relievers"]),
             "ratings": {key: [*_weighted_pair(pairs), len(pairs)]
                         for key, pairs in club["ratings"].items()
                         if _weighted_pair(pairs)},

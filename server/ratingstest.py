@@ -647,8 +647,8 @@ print("the bat's direction adjustment: pulled air, pulled grounders, ground ball
 attrs = {"hitter": [{"key": "speed"}, {"key": "range"}], "pitcher": [{"key": "stuff"}]}
 
 
-def _row(pid, team, kind, ovr, r):
-    return {"id": pid, "team": team, "kind": kind, "ovr": ovr, "r": r}
+def _row(pid, team, kind, ovr, r, role=None):
+    return {"id": pid, "team": team, "kind": kind, "ovr": ovr, "r": r, "role": role}
 
 
 rows = [
@@ -656,8 +656,8 @@ rows = [
     _row("2", "SEA", "hitter", [40, 45], [[50, 50], [70, 55]]),
     _row("3", "SEA", "hitter", [99, 80], [[99, 80], [99, 80]]),  # never played: no weight
     _row("4", "SEA", "hitter", None, [[10, 30], 0]),          # no overall, still has a Speed
-    _row("5", "SEA", "pitcher", [60, 55], [[70, 55]]),
-    _row("6", "SEA", "pitcher", [20, 40], [[30, 45]]),
+    _row("5", "SEA", "pitcher", [60, 55], [[70, 55]], "SP"),
+    _row("6", "SEA", "pitcher", [20, 40], [[30, 45]], "RP"),
     _row("7", None, "hitter", [99, 80], [[99, 80], 0]),       # no club: in nobody's numbers
     _row("8", "TEX", "hitter", [50, 50], [[50, 50], 0]),      # no pitchers: no Overall
 ]
@@ -666,15 +666,20 @@ got = ratings.team_numbers(rows, played, attrs)
 assert set(got) == {"SEA", "TEX"}, got
 sea = got["SEA"]
 assert sea["hitting"] == [70.0, 56.2], sea["hitting"]    # (80*300 + 40*100) / 400
-assert sea["pitching"] == [50.0, 51.2], sea["pitching"]  # (60*150 + 20*50) / 200
-assert sea["overall"] == [60.0, 53.7], sea["overall"]    # the two halves, evenly
+assert sea["starters"] == [60.0, 55.0] and sea["relievers"] == [20.0, 40.0], sea
+# 50 + 0.57 x (70 - 50) + 0.25 x (60 - 50) + 0.18 x (20 - 50), and the same on grades
+assert sea["overall"] == [58.5, 53.0], sea["overall"]
+# Starters and relievers alone, by their two weights: 50 + (0.25 x 10 - 0.18 x 30) / 0.43
+assert sea["pitching"] == [43.3, 48.7], sea["pitching"]
+assert sum(ratings.TEAM_WEIGHTS.values()) == 1
 assert sea["hitters"] == 2 and sea["pitchers"] == 2, "only rated players who have played"
+assert sea["starterCount"] == 1 and sea["relieverCount"] == 1
 # Speed: (90*300 + 50*100 + 10*100) / 500. Range: only the one who has it showing.
 assert sea["ratings"]["speed"] == [66.0, 55.0, 3], sea["ratings"]["speed"]
 assert sea["ratings"]["range"] == [70.0, 55.0, 1], sea["ratings"]["range"]
 assert sea["ratings"]["stuff"] == [60.0, 52.5, 2], sea["ratings"]["stuff"]
 assert got["TEX"]["hitting"] == [50.0, 50.0] and got["TEX"]["overall"] is None
-print("team numbers are weighted by playing time and average the two halves OK")
+print("team numbers are weighted by playing time and by the runs a point is worth OK")
 
 # --- who plays for whom ------------------------------------------------------
 teams = {136: {"abbreviation": "SEA"}, 147: {"abbreviation": "NYY"}}

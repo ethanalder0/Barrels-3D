@@ -186,4 +186,53 @@ assert [p["id"] for p in out["pitchers"]] == ["p2", "p1", "two"], "pitchers by W
 assert all(p["id"] != "nobirth" for p in out["pitchers"]), "no birth date, no age, no projection"
 print("\nthe Projections page: everyone the cards would project, on the right lists OK")
 
+# === playing time and the projected standings ============================================
+
+import playing_time  # noqa: E402
+import team_projection as tp  # noqa: E402
+
+pt_model = playing_time.load_model()
+assert pt_model and set(pt_model["hitters"]) == {"const", *playing_time.HITTER_FEATURES}
+assert set(pt_model["pitchers"]) == {"const", *playing_time.PITCHER_FEATURES}
+regular = playing_time.hitter_features({2026: forecast.SeasonBat(2026, {"r": {"pa": 650}}, {}),
+                                        2025: forecast.SeasonBat(2025, {"r": {"pa": 640}}, {})}, "r", 2027, 28, False)
+bench = playing_time.hitter_features({2026: forecast.SeasonBat(2026, {"b": {"pa": 150}}, {})}, "b", 2027, 28, False)
+old = playing_time.hitter_features({2026: forecast.SeasonBat(2026, {"o": {"pa": 650}}, {}),
+                                    2025: forecast.SeasonBat(2025, {"o": {"pa": 640}}, {})}, "o", 2027, 37, False)
+assert playing_time.hitter_features({}, "none", 2027, 28, False) is None, "no PA in two seasons, no projection"
+pa_regular, pa_bench, pa_old = (playing_time.expected_pa(pt_model, x) for x in (regular, bench, old))
+assert 450 < pa_regular < 650, pa_regular            # below what he got: injuries and benchings are in
+assert pa_bench < pa_regular and pa_old < pa_regular, (pa_bench, pa_old)
+print("\nexpected playing time: a regular below his last season, a bench player and a 37-year-old below him OK")
+
+league = {"runsPerPA": 0.12, "ra9": 4.5, "paPerClub": 6000.0, "ipPerClub": 1440.0, "runsPerClub": 720.0}
+over = tp.club_parts([{"id": "a", "wrcPlus": 150, "pa": 4000, "fielding": 10.0},
+                      {"id": "b", "wrcPlus": 100, "pa": 4000, "fielding": None}],
+                     [{"id": "s", "fipMinus": 80, "ip": 1000, "starter": True},
+                      {"id": "r", "fipMinus": 120, "ip": 440, "starter": False}], league)
+assert over["pa"]["used"] == 6000 and over["hitters"][0]["pa"] == 3000, "over the budget: everyone scaled down"
+assert abs(over["raw"]["offense"] - 0.5 * 0.12 * 3000) < 1e-9
+assert abs(over["raw"]["fielding"] - 10 * 3000 / 688) < 1e-9, "no fielding rating counts as average"
+assert abs(over["raw"]["starters"] - 0.2 * 4.5 * 1000 / 9) < 1e-9 and over["raw"]["relievers"] < 0
+assert over["raw"]["replPA"] == 0 and over["raw"]["replIP"] == 0
+thin = tp.club_parts([{"id": "a", "wrcPlus": 100, "pa": 3000, "fielding": 0.0}], [], league)
+assert abs(thin["raw"]["replPA"] - 3000 / 688) < 1e-9 and abs(thin["raw"]["replIP"] - 160) < 1e-9
+
+model = {"weights": {"offense": 1.0, "fielding": 2.0, "starters": 2.0, "relievers": 3.0, "replPA": -30.0,
+                     "replIP": -1.0}, "runsPerWin": 10.0}
+clubs = {f"T{i}": tp.club_parts([{"id": "h", "wrcPlus": 80 + 5 * i, "pa": 5000 + 100 * i, "fielding": i - 2.0}],
+                                [{"id": "p", "fipMinus": 110 - 3 * i, "ip": 1000 + 50 * i, "starter": True}], league)
+         for i in range(7)}
+table = tp.standings(clubs, model, league, games=162)
+assert sum(c["w"] for c in table.values()) == sum(c["l"] for c in table.values()) == 81 * 7, "wins equal losses"
+assert abs(sum(c["runDiff"] for c in table.values())) < 1e-9, "run differential sums to zero"
+assert abs(sum(c["rs"] for c in table.values()) - sum(c["ra"] for c in table.values())) < 1e-9
+assert [c["w"] for c in table.values()] == sorted(c["w"] for c in table.values()), "the better club wins more"
+assert all(abs(c["w"] - c["winsExact"]) < 1 for c in table.values())
+assert tp.round_wins({"a": 80.5, "b": 80.5, "c": 82.0}, 243) == {"a": 81, "b": 80, "c": 82}
+saved = tp.load_model()
+assert saved and set(saved["weights"]) == set(tp.PARTS) and saved["runsPerWin"] > 8
+assert saved["weights"]["offense"] > 0 and saved["weights"]["replPA"] < 0 and saved["weights"]["replIP"] < 0
+print("the projected standings: runs from playing time, every part centred, wins equal losses OK")
+
 print("\nAll assertions passed.")

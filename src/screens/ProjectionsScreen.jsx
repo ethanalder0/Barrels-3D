@@ -3,10 +3,12 @@ import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import { loadForecastBoard } from '../data/liveClient.js';
 import PlayerHeadshot from '../components/PlayerHeadshot.jsx';
+import ProjectedStandings from '../components/ProjectedStandings.jsx';
 import TeamLogo from '../components/TeamLogo.jsx';
 
 /* ---------------------------------------------------------------------------
-   Projections: next season for everyone on a roster, in one sortable table.
+   Projections: next season for everyone on a roster, in one sortable table,
+   and every club's record from them (Standings, ProjectedStandings.jsx).
 
    The numbers are the ones on each card's Projection section (server/
    forecast.py and forecast_pitching.py), gathered by server/forecast_board.py.
@@ -48,6 +50,7 @@ export default function ProjectionsScreen() {
   const [team, setTeam] = useState('');
   const [sort, setSort] = useState({ key: DEFAULT_SORT.hitters, dir: -1 });
   const [shown, setShown] = useState(PAGE);
+  const [club, setClub] = useState(null);
 
   useEffect(() => {
     if (mode === 'demo') return undefined;
@@ -62,7 +65,8 @@ export default function ProjectionsScreen() {
 
   const pickPool = (next) => {
     setPool(next);
-    setSort({ key: DEFAULT_SORT[next], dir: -1 });
+    setClub(null);
+    if (DEFAULT_SORT[next]) setSort({ key: DEFAULT_SORT[next], dir: -1 });
     setShown(PAGE);
   };
 
@@ -95,18 +99,22 @@ export default function ProjectionsScreen() {
         <div>
           <h1>Projections</h1>
           <p className="page-head__deck">
-            {board ? `Every big leaguer’s ${board.target}, ` : 'Next season, '}
-            projected from what he can do.
+            {pool === 'teams'
+              ? `Every club’s ${board?.target ?? 'next season'}, from its roster today.`
+              : `${board ? `Every big leaguer’s ${board.target}, ` : 'Next season, '}projected from what he can do.`}
           </p>
         </div>
         <div className="page-head__aside players__aside">
           {board && <span className="players__season">From the {board.season} season</span>}
-          <div className="segmented" role="group" aria-label="Hitters or pitchers">
+          <div className="segmented" role="group" aria-label="Hitters, pitchers or standings">
             <button type="button" aria-pressed={pool === 'hitters'} onClick={() => pickPool('hitters')}>
               Hitters
             </button>
             <button type="button" aria-pressed={pool === 'pitchers'} onClick={() => pickPool('pitchers')}>
               Pitchers
+            </button>
+            <button type="button" aria-pressed={pool === 'teams'} onClick={() => pickPool('teams')}>
+              Standings
             </button>
           </div>
         </div>
@@ -120,7 +128,14 @@ export default function ProjectionsScreen() {
       )}
       {mode !== 'demo' && !error && !board && <p className="atbats__empty">Projecting the league…</p>}
 
-      {board && (
+      {board && pool === 'teams' && (
+        <ProjectedStandings standings={board.standings} club={club} onClub={(next) => {
+          setClub(next);
+          window.scrollTo({ top: 0 });
+        }} />
+      )}
+
+      {board && pool !== 'teams' && (
         <>
           <div className="projections__filters">
             {pool === 'pitchers' && (

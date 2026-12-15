@@ -1763,6 +1763,19 @@ quality allowed, the least repeatable thing a pitcher controls.
    starters; Mason Miller 93, Duran 86 among relievers. Overall is the same
    number in both scale modes; the percentile within his role stays in the
    payload as `rank`, and the hide rule still reads the percentile band.
+   **Team numbers** (`team_numbers`): Hitting, Starters and Relievers are the
+   club's average Overall in each part, weighted by plate appearances or
+   batters faced, so 50 is an average lineup, rotation or bullpen. Team
+   Overall weighs them by the runs a point of each is worth over a season
+   (`TEAM_WEIGHTS`: 57% / 25% / 18%, steady within a point in every season
+   2016–2026), so a point of Team Overall is about 22 runs, two wins.
+   `pitching` (Starters and Relievers alone) stays in the payload for the
+   ratings report; an old `?cat=pitching` link opens Starters.
+   `scripts/backtest_team_runs.py` checks the runs behind this on 300
+   club-seasons: each club built from the players who played for it, in
+   runs, centred each season so wins equal losses. r 0.83 with wins.
+   `scripts/backtest_team_projection.py` does the same for next season from
+   40-man rosters and the card projections.
 
 Fielding rules that guard real cases: a hitter under **2 defensive outs per
 PA** is a DH (Yordan Alvarez fields 0.84, a regular ~5.9), so a few
@@ -1967,6 +1980,40 @@ in the background like the Players page's ratings (`PlayerBoard`, now given
 its builder). Over the winter it projects from the last season played. Only
 players a card would project are listed: no MLB plate appearances (or pitches)
 in three seasons, no row. Two-way players are on both lists.
+
+**Standings** (third tab): next season's record for every club, built by
+`server/team_projection.py` into the same payload (`standings`), so it is
+rebuilt hourly and follows the 40-man rosters as transactions land. Picking a
+club opens the numbers behind its record (`ProjectedStandings.jsx`).
+
+* **Runs.** Each player's card projection over the time he can expect
+  (`server/playing_time.py`): offense (wRC+ − 100) / 100 × runs per PA × PA;
+  fielding his latest Defense + Legs × PA / 688; pitching (100 − FIP-) / 100
+  × runs per 9 × IP / 9, split starters and relievers. A roster expected to
+  play more than a season is scaled down to the league's PA and innings per
+  club; what it leaves is replacement time.
+* **Expected playing time** is fitted on what players actually got, injuries
+  and lost jobs in, from the last three seasons, age and last season's
+  injured list (`scripts/build_playing_time.py`). Hitters' PA, each season
+  held out: r 0.78, missing by 104 a player, against 0.70 and 122 for a
+  5/3/2 average. Pitchers' innings: no better than the card's healthy
+  innings per pitcher (r 0.72), but not biased high, which is what a club
+  total needs.
+* **Weights** per part, replacement time and runs per win are fitted on
+  2017–2026 from each December's 40-man rosters
+  (`scripts/backtest_team_projection.py --when december --write` into
+  `models/team_projection.json`): offense ×1.03, fielding ×2.18, starters
+  ×1.91, relievers ×3.50 (late, close innings), −30 runs per 688 unfilled PA,
+  −0.84 per 9 unfilled innings, 10.6 runs a win.
+* **Wins equal losses.** Every part is centred across the clubs, so run
+  differential sums to zero, and wins are rounded by largest remainder so
+  the thirty records add to 81 a club.
+* **How good.** Held out a season at a time: r 0.63, missing a club's wins by
+  8.2 on average (RMSE 10.2), 67% within 10, against 8.5 / 10.5 for last
+  season's run differential. March rosters do slightly better (RMSE 10.1).
+  Tried and dropped: a depth chart that gives time to the best player at each
+  position first (missed by more), last season's run differential as an
+  extra input (helps 0.15 wins; it would not be a projection from players).
 
 ### Where the numbers come from
 

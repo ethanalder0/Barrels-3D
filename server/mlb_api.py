@@ -166,6 +166,51 @@ def get_injured_list(season: int) -> set[str]:
     return out
 
 
+def get_roster(team_id: int, roster_type: str = "40Man", on: str | None = None) -> list[str]:
+    """Person ids on a club's roster: today's, or on a date (YYYY-MM-DD).
+
+    The 40-man roster is the one that exists all winter: everyone a club has
+    signed to a big-league contract, injured players included."""
+    params = {"rosterType": roster_type}
+    if on:
+        params["date"] = on
+    resp = session().get(f"{BASE}/v1/teams/{team_id}/roster", params=params, timeout=TIMEOUT)
+    resp.raise_for_status()
+    return [str(r["person"]["id"]) for r in resp.json().get("roster") or [] if (r.get("person") or {}).get("id")]
+
+
+def get_people(person_ids: list) -> dict[str, dict]:
+    """personId -> {name, birth, pos}, 150 people a request."""
+    ids = [str(p) for p in person_ids]
+    out: dict[str, dict] = {}
+    for i in range(0, len(ids), 150):
+        resp = session().get(f"{BASE}/v1/people", params={"personIds": ",".join(ids[i:i + 150])},
+                             timeout=TIMEOUT)
+        resp.raise_for_status()
+        for person in resp.json().get("people") or []:
+            out[str(person["id"])] = {"name": person.get("fullName"), "birth": person.get("birthDate"),
+                                      "pos": (person.get("primaryPosition") or {}).get("abbreviation")}
+    return out
+
+
+def get_league_totals(season: int) -> dict:
+    """A season's league runs, plate appearances and innings, and the number of clubs."""
+    def totals(group):
+        resp = session().get(f"{BASE}/v1/teams/stats", timeout=TIMEOUT * 3, params={
+            "stats": "season", "group": group, "season": season, "sportId": 1})
+        resp.raise_for_status()
+        return resp.json()["stats"][0]["splits"]
+    hitting, pitching = totals("hitting"), totals("pitching")
+
+    def innings(text):
+        whole, _, outs = str(text or "0").partition(".")
+        return int(whole or 0) + int(outs or 0) / 3
+    return {"clubs": len(hitting),
+            "runs": sum(s["stat"].get("runs") or 0 for s in hitting),
+            "pa": sum(s["stat"].get("plateAppearances") or 0 for s in hitting),
+            "ip": sum(innings(s["stat"].get("inningsPitched")) for s in pitching)}
+
+
 def get_birth_dates(person_ids: list) -> dict[str, str]:
     """personId -> birth date (YYYY-MM-DD), 150 people a request."""
     ids = [str(p) for p in person_ids]

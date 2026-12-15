@@ -548,20 +548,25 @@ export function rosterSections(board, team, sort, pt = 'all') {
 
 /* --- team numbers --------------------------------------------------------- */
 
-export const TEAM_CATS = ['overall', 'hitting', 'pitching'];
+export const TEAM_CATS = ['overall', 'hitting', 'starters', 'relievers'];
+/* Team Overall's weights: the runs a point of each part is worth to a club
+   over a season (server: ratings.TEAM_WEIGHTS). */
+export const TEAM_WEIGHTS = { hitting: 0.57, starters: 0.25, relievers: 0.18 };
 const CATCHER_KEYS = ['framing', 'blocking', 'throwing'];
 
 export function catLabel(board, cat) {
   if (cat === 'overall') return 'Team Overall';
   if (cat === 'hitting') return 'Hitting';
-  if (cat === 'pitching') return 'Pitching';
+  if (cat === 'starters') return 'Starters';
+  if (cat === 'relievers') return 'Relievers';
   return board.meta[cat]?.label ?? cat;
 }
 
 export function catDefinition(board, cat) {
-  if (cat === 'overall') return 'The average of a club’s Hitting and its Pitching.';
+  if (cat === 'overall') return 'Hitting, Starters and Relievers, weighted by the runs a point of each is worth over a season: 57%, 25% and 18%. A point of Team Overall is about 22 runs, two wins.';
   if (cat === 'hitting') return 'The average Overall of a club’s rated hitters, weighted by plate appearances.';
-  if (cat === 'pitching') return 'The average Overall of a club’s rated pitchers, weighted by batters faced.';
+  if (cat === 'starters') return 'The average Overall of a club’s rated starters, weighted by batters faced. 50 is an average rotation.';
+  if (cat === 'relievers') return 'The average Overall of a club’s rated relievers, weighted by batters faced. 50 is an average bullpen.';
   const attr = board.meta[cat];
   if (!attr) return '';
   if (CATCHER_KEYS.includes(cat)) {

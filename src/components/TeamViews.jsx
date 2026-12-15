@@ -11,6 +11,7 @@ import {
   rankOf,
   rosterSections,
   strengths,
+  TEAM_WEIGHTS,
   teamPatch,
   teamValue,
 } from '../data/playerBoard.js';
@@ -65,8 +66,8 @@ export function TeamStrip({ view, onChange }) {
   );
 }
 
-/* A club's page: its overall split into the two halves it averages, where it
-   ranks on every rating, then who is on it. */
+/* A club's page: its overall split into the three parts it weighs (Hitting,
+   Starters, Relievers), where it ranks on every rating, then who is on it. */
 export function TeamRoster({ board, view, scale, onChange, onSort }) {
   const abbr = view.team;
   const team = teamFor(abbr);
@@ -115,13 +116,17 @@ export function TeamRoster({ board, view, scale, onChange, onSort }) {
       </div>
 
       <div className="pscores">
-        {score('overall', 'Team Overall', 'Hitting and Pitching, averaged')}
+        {score('overall', 'Team Overall', 'About 22 runs, two wins, a point')}
         {score('hitting', 'Hitting', `${stats?.hitters ?? 0} rated hitters, by plate appearances`)}
-        {score('pitching', 'Pitching', `${stats?.pitchers ?? 0} rated pitchers, by batters faced`)}
+        {score('starters', 'Starters', `${stats?.starterCount ?? 0} rated starters, by batters faced`)}
+        {score('relievers', 'Relievers', `${stats?.relieverCount ?? 0} rated relievers, by batters faced`)}
       </div>
       <p className="pscores__formula">
-        {fixed1(teamValue(board, abbr, 'overall', scale))} = ({fixed1(teamValue(board, abbr, 'hitting', scale))} +{' '}
-        {fixed1(teamValue(board, abbr, 'pitching', scale))}) ÷ 2
+        {fixed1(teamValue(board, abbr, 'overall', scale))} ={' '}
+        {['hitting', 'starters', 'relievers']
+          .map((part) => `${Math.round(TEAM_WEIGHTS[part] * 100)}% × ${fixed1(teamValue(board, abbr, part, scale))}`)
+          .join(' + ')}
+        , each part’s weight the runs a point of it is worth
       </p>
       {leading && (
         <p className="pmast__deck">
@@ -180,8 +185,8 @@ export function TeamRoster({ board, view, scale, onChange, onSort }) {
   );
 }
 
-/* All thirty clubs, one number at a time, with Overall, Hitting and Pitching
-   always beside it. A ranked list, like the league leaders. */
+/* All thirty clubs, one number at a time, with Overall, Hitting, Starters and
+   Relievers always beside it. A ranked list, like the league leaders. */
 export function TeamBoard({ board, view, scale, onChange }) {
   const cat = view.cat;
   const order = clubOrder(board, cat, scale);
@@ -237,7 +242,7 @@ export function TeamBoard({ board, view, scale, onChange }) {
                     <span className="pboard__div">{divisionOf(abbr)}</span>
                     <span className="pboard__line">
                       {cat === 'overall'
-                        ? `Hitting ${fixed1(teamValue(board, abbr, 'hitting', scale))} · Pitching ${fixed1(teamValue(board, abbr, 'pitching', scale))}`
+                        ? `Hitting ${fixed1(teamValue(board, abbr, 'hitting', scale))} · Starters ${fixed1(teamValue(board, abbr, 'starters', scale))} · Relievers ${fixed1(teamValue(board, abbr, 'relievers', scale))}`
                         : `Overall ${fixed1(teamValue(board, abbr, 'overall', scale))}`}
                     </span>
                   </span>

@@ -237,8 +237,12 @@ export default function RatingsAboutScreen() {
         <h3 className="about__h3">Teams</h3>
         <p className="about__text">
           Team Hitting is the average Overall of a club’s rated position players, weighted by plate appearances. Team
-          Pitching is the same for its pitchers, weighted by batters faced. Team Overall is the average of the two. Each
-          player counts for the club he is on now.
+          Starters and Team Relievers are the same for its pitchers in each role, weighted by batters faced, so 50 is
+          an average rotation or an average bullpen. Team Overall weighs the three by the runs a point of each is worth
+          over a season: a point of Hitting is about 12 runs (1.4 runs for each of a club’s ~6,100 plate appearances
+          over 688), a point of Starters about 5 (1.3 points of FIP- over a rotation’s ~830 innings) and a point of
+          Relievers about 4 (the bullpen’s ~630). That is 57%, 25% and 18%, and a point of Team Overall is about 22
+          runs, two wins. Each player counts for the club he is on now.
         </p>
       </section>
 

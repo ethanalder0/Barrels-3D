@@ -2,7 +2,10 @@ import CardEdges from './CardEdges.jsx';
 import PlayerHeadshot from './PlayerHeadshot.jsx';
 import { IconClose } from './Icons.jsx';
 import { SHORT_LABELS, valueOf } from './RatingsWheel.jsx';
-import { positionLabel } from '../data/playerSearch.js';
+import { OVERALL_TIERS, overallTier, positionLabel } from '../data/playerSearch.js';
+
+/* Overall is measured within a role: whose average is 50. */
+const ROLE_NOUN = { SP: 'starter', RP: 'reliever' };
 
 /* Placeholders while the ratings load, so the plate does not jump. */
 const HITTER_PLACEHOLDER = ['gamePower', 'batToBall', 'speed', 'range'];
@@ -31,6 +34,7 @@ export default function PlayerCardFront({
   const headline =
     ratings?.headline ?? (player.isPitcher ? PITCHER_PLACEHOLDER : HITTER_PLACEHOLDER);
   const overall = valueOf(ratings?.overall, scale);
+  const tier = overallTier(overall);
   // A pitcher reads SP or RP, the role his Overall is measured in.
   const pos = positionLabel(player.posAbbr || player.pos, ratings?.overall?.role);
 
@@ -73,11 +77,33 @@ export default function PlayerCardFront({
           <IconClose size={12} />
         </button>
 
-        <div className="pcard__ovr" data-empty={overall == null}>
+        {/* Hover, focus or tap the number for what it means. */}
+        <div
+          className="pcard__ovr"
+          data-empty={overall == null}
+          tabIndex={tier ? 0 : undefined}
+          aria-describedby={tier ? `${nameId}-ovrkey` : undefined}
+          aria-label={tier ? `Overall ${overall}, ${tier.label}` : undefined}
+        >
           <span className="pcard__ovrval">
             {loadingRatings && overall == null ? '·' : (overall ?? '—')}
           </span>
         </div>
+        {tier && (
+          <div className="pcard__ovrkey" id={`${nameId}-ovrkey`} role="tooltip">
+            <p className="pcard__ovrkeyhead">
+              50 is the average {ROLE_NOUN[ratings?.overall?.role] ?? (player.isPitcher ? 'pitcher' : 'hitter')}
+            </p>
+            <ul>
+              {OVERALL_TIERS.map((t) => (
+                <li key={t.range} data-here={t === tier || undefined}>
+                  <span>{t.range}</span>
+                  <span>{t.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {season && season.length === 4 && (
           <div className="pcard__year" aria-hidden="true">

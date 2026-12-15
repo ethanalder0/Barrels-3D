@@ -129,6 +129,29 @@ export const isPitcherRow = (row) => row?.pos === 'P';
 export const positionLabel = (pos, role) => (pos === 'P' && (role === 'SP' || role === 'RP') ? role : pos);
 
 /**
+ * What an Overall means, for the key beside the card's number. 50 is the
+ * average player in his role, counted by playing time; the cuts follow the
+ * spread of 2026's ratings. About one regular in ten is 60 or better, a
+ * couple of dozen reach 70, and only a handful 80. For hitters 60 is about
+ * 3.7 WAR a full season, 70 about 5 and 80 about 6.4; under 35 is replacement
+ * level, roughly zero.
+ */
+export const OVERALL_TIERS = [
+  { min: 80, range: '80+', label: 'Hall of Fame level' },
+  { min: 70, range: '70–79', label: 'Superstar' },
+  { min: 60, range: '60–69', label: 'All-Star' },
+  { min: 55, range: '55–59', label: 'Above average' },
+  { min: 45, range: '45–54', label: 'Average' },
+  { min: 35, range: '35–44', label: 'Below average' },
+  { min: -Infinity, range: 'Under 35', label: 'Replacement level' },
+];
+
+export const overallTier = (overall) =>
+  overall == null || Number.isNaN(Number(overall))
+    ? null
+    : OVERALL_TIERS.find((t) => Number(overall) >= t.min);
+
+/**
  * Is he in a live game right now?
  *
  * Batting and pitching come from the scoreboard's line score. Otherwise his team

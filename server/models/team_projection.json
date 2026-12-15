@@ -1,0 +1,24 @@
+{
+ "weights": {
+  "offense": 1.0309,
+  "fielding": 2.181,
+  "starters": 1.91,
+  "relievers": 3.5006,
+  "replPA": -30.0289,
+  "replIP": -0.8425
+ },
+ "runsPerWin": 10.622,
+ "fit": {
+  "rosters": "december",
+  "playingTime": "playing_time.py",
+  "seasons": [
+   2017,
+   2026
+  ],
+  "clubSeasons": 270,
+  "r": 0.632,
+  "rmse": 10.2,
+  "mae": 8.24,
+  "within10": 0.674
+ }
+}

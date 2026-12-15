@@ -53,6 +53,7 @@ import game_statcast
 import leaders as leaders_mod
 import mlb_api
 import projection
+import team_projection
 import ratings as ratings_mod
 import static_files
 from feed_hub import FeedHub, FeedLimitReached
@@ -401,7 +402,15 @@ def _build_forecast_board(season: int) -> dict:
     if (played is None or len(played.rows) < 100) and season > FIRST_SEASON:
         base = season - 1
     births = {str(p["id"]): p.get("birthDate") for p in _roster_people(season) if p.get("id")}
-    return forecast_board_mod.build(_board_rows(season), births, base)
+    board = forecast_board_mod.build(_board_rows(season), births, base)
+    # Next season's standings, from every club's 40-man roster today. A
+    # supporting part of the page: if it fails, the players' projections stand.
+    try:
+        board["standings"] = team_projection.build(base, _teams(season), ratings_mod.fielding_runs(base))
+    except Exception as exc:
+        sys.stderr.write(f"[projections] standings failed: {type(exc).__name__}: {exc}\n")
+        board["standings"] = None
+    return board
 
 
 def _build_player_board(season: int) -> dict:

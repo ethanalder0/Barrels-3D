@@ -102,6 +102,8 @@ const b = roundTrip({ screen: 'players', playersView: board });
 check('the team leaderboard', b.url === '/teams?cat=stuff&team=SEA' && sameView(b.back.playersView, board), b.url);
 check('ranked by overall is bare', writeUrl({ ...base, screen: 'players', playersView: { ...INITIAL_VIEW, view: 'teams' } }) === '/teams');
 check('a lowercase team is ignored', at('/players?team=sea').playersView.team === null);
+check('an old Pitching link opens Starters', at('/teams?cat=pitching').playersView.cat === 'starters');
+check('relievers round-trip', roundTrip({ screen: 'players', playersView: { ...INITIAL_VIEW, view: 'teams', cat: 'relievers' } }).url === '/teams?cat=relievers');
 
 console.log('cards and replay');
 check('a card rides on any page', writeUrl({ ...base, screen: 'players', playersView: query, playerCardId: '669257' })

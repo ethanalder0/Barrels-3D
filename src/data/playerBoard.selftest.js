@@ -37,6 +37,7 @@ import {
   strengths,
   teamPatch,
   teamValue,
+  TEAM_WEIGHTS,
 } from './playerBoard.js';
 
 let failures = 0;
@@ -89,14 +90,14 @@ const board = prepareBoard({
   ],
   teams: {
     SEA: {
-      overall: [63.4, 54.0], hitting: [61.5, 52.5], pitching: [65.3, 55.4], hitters: 3, pitchers: 1,
+      overall: [63.4, 54.0], hitting: [61.5, 52.5], starters: null, relievers: [65.3, 55.4], hitters: 3, pitchers: 1,
       ratings: { speed: [46.2, 48.7, 4], stuff: [92, 65, 1], framing: [60, 55, 1] },
     },
     CHC: {
-      overall: [57.4, 51.6], hitting: [69.4, 55.5], pitching: [45.3, 47.8], hitters: 2, pitchers: 0,
+      overall: [57.4, 51.6], hitting: [69.4, 55.5], starters: [45.3, 47.8], relievers: null, hitters: 2, pitchers: 0,
       ratings: { speed: [84, 60, 2], stuff: [40, 47, 1], framing: [90, 65, 1] },
     },
-    LAD: { overall: null, hitting: [99, 75], pitching: null, hitters: 1, pitchers: 0, ratings: { speed: [80, 60, 1] } },
+    LAD: { overall: null, hitting: [99, 75], starters: null, relievers: null, hitters: 1, pitchers: 0, ratings: { speed: [80, 60, 1] } },
   },
 });
 const scaleless = { ...INITIAL_VIEW };
@@ -251,6 +252,10 @@ check('a rank on one rating', rankOf(board, 'CHC', 'speed', 'pct') === 1 && rank
 check('the grade toggle reads grades', teamValue(board, 'SEA', 'hitting', 'grade') === 52.5);
 check('a rating is on the toggle too', teamValue(board, 'SEA', 'speed', 'grade') === 48.7);
 check('an unknown club is null', teamValue(board, 'XXX', 'overall', 'pct') === null);
+check('starters and relievers are team numbers', teamValue(board, 'CHC', 'starters', 'grade') === 47.8
+  && teamValue(board, 'SEA', 'relievers', 'pct') === 65.3 && teamValue(board, 'SEA', 'starters', 'pct') === null);
+check('a club with no starters is left off their board', same(clubOrder(board, 'starters', 'pct'), ['CHC']));
+check('Team Overall weights add to one', Math.abs(Object.values(TEAM_WEIGHTS).reduce((a, b) => a + b, 0) - 1) < 1e-9);
 const seaStrength = strengths(board, 'SEA', 'pct');
 check('strengths ignore catcher boards', seaStrength.best.key === 'stuff' && seaStrength.worst.key === 'speed', JSON.stringify(seaStrength));
 check('ordinals', same([1, 2, 3, 4, 11, 12, 13, 21, 22, 30].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '30th']));
