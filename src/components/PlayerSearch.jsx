@@ -5,6 +5,7 @@ import {
   atThePlate,
   liveStatus,
   matchPlayers,
+  positionLabel,
   prepareIndex,
   readRecent,
 } from '../data/playerSearch.js';
@@ -351,7 +352,7 @@ function Result({ id, player, scale, active, status, onHover, onPick, onJump }) 
       <span className="psearch__who">
         <span className="psearch__name">{player.name}</span>
         <span className="psearch__meta">
-          {[player.pos, player.team].filter(Boolean).join(' · ')}
+          {[positionLabel(player.pos, summary?.position), player.team].filter(Boolean).join(' · ')}
           {top && topValue != null && (
             <span className="psearch__top">
               {' '}

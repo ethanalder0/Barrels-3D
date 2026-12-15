@@ -124,6 +124,10 @@ export function matchPlayers(index, text, { limit = 8, accept = null } = {}) {
 /** A hitter or a pitcher, decided the way the card decides it: only "P" pitches. */
 export const isPitcherRow = (row) => row?.pos === 'P';
 
+/** What to call his position: a pitcher is SP or RP once his role is known,
+    "P" until then. Two-way players keep TWP. */
+export const positionLabel = (pos, role) => (pos === 'P' && (role === 'SP' || role === 'RP') ? role : pos);
+
 /**
  * Is he in a live game right now?
  *

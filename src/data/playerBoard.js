@@ -42,6 +42,8 @@ function fitsPlayingTime(board, player, pt) {
 export const INITIAL_VIEW = {
   pool: 'hitters', // 'hitters' | 'pitchers' | null (a club's roster)
   pos: 'All',
+  role: 'SP', // pitchers only: 'SP' | 'RP' | 'all'. Starters first, since
+  // a pitcher's Overall is rated against his own role.
   team: null,
   bats: 'Any',
   throws: 'Any',
@@ -55,6 +57,15 @@ export const INITIAL_VIEW = {
 };
 
 export const POSITIONS = ['All', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
+
+/* A pitcher's Overall is rated within his role, 50 being the average starter
+   or the average reliever, so the list shows one role at a time by default. */
+export const PITCHER_ROLES = [
+  ['SP', 'Starters'],
+  ['RP', 'Relievers'],
+  ['all', 'All'],
+];
+const ROLE_NOUN = { SP: 'starters', RP: 'relievers', all: 'pitchers' };
 
 const INFIELD = ['1B', '2B', '3B', 'SS'];
 const OUTFIELD = ['LF', 'CF', 'RF', 'OF'];
@@ -257,6 +268,7 @@ export function passes(player, filter, scale) {
 
 function inBase(board, player, view, pool, pos) {
   if (pool === 'pitchers' ? !player.isPitcher : player.isPitcher) return false;
+  if (pool === 'pitchers' && (view.role ?? 'SP') !== 'all' && player.role !== view.role) return false;
   if (!fitsPlayingTime(board, player, view.pt ?? 'all')) return false;
   if (pos !== 'All' && player.pos !== pos) return false;
   if (view.team && player.team !== view.team) return false;
@@ -352,15 +364,20 @@ export function poolPatch(board, view, pool) {
     bats: 'Any',
     limit: PAGE_SIZE,
     sort: { key: 'ovr', dir: -1 },
+    role: 'SP',
     ratings: view.ratings.filter((f) => keys.includes(f.key)),
   };
 }
+
+export const rolePatch = (role) => ({ role, limit: PAGE_SIZE, pool: 'pitchers' });
 
 export function presetPatch(preset) {
   return {
     ...INITIAL_VIEW,
     pool: preset.pool,
     pos: preset.pos ?? 'All',
+    // A pitcher's preset looks for a kind of arm wherever he pitches.
+    role: preset.pool === 'pitchers' ? 'all' : INITIAL_VIEW.role,
     ratings: preset.filters.map(([key, op, pct]) => makeFilter(key, op, pct)),
     // Best first on what it looks for: its first "at least", not a cap like
     // Junkballers' velocity, which would list the softest throwers first.
@@ -392,6 +409,7 @@ export const handPatch = (view, field, value) => ({
 export function activePreset(view) {
   return PRESETS.find((p) =>
     view.pool === p.pool && view.pos === (p.pos ?? 'All') && !view.team && (view.pt ?? 'all') === 'all' && view.bats === 'Any' && view.throws === 'Any'
+    && (p.pool !== 'pitchers' || view.role === 'all')
     && view.ratings.length === p.filters.length
     && p.filters.every(([key, op, pct]) => view.ratings.some((f) => f.key === key && f.op === op && f.pct === pct)));
 }
@@ -439,7 +457,7 @@ export function subjectOf(view, teamName) {
     if (view.bats === 'S') words.push('switch-hitting');
   }
   if (view.team) words.push(teamName);
-  words.push(pool === 'pitchers' ? 'pitchers' : PLURAL[view.pos] ?? 'hitters');
+  words.push(pool === 'pitchers' ? ROLE_NOUN[view.role ?? 'SP'] ?? 'pitchers' : PLURAL[view.pos] ?? 'hitters');
   return words.join(' ');
 }
 
@@ -450,7 +468,7 @@ export function subjectOf(view, teamName) {
 export function sentenceOf(board, view, scale, teamName) {
   const pool = view.pool ?? 'hitters';
   const subject = subjectOf(view, teamName);
-  const lonely = subject === 'hitters' || subject === 'pitchers';
+  const lonely = ['hitters', ...Object.values(ROLE_NOUN)].includes(subject);
   const parts = [{ text: capitalize(lonely && !view.ratings.length ? `all ${subject}` : subject) }];
   if (pool !== 'pitchers' && view.throws !== 'Any') {
     parts.push({ text: ` who throw ${view.throws === 'L' ? 'left' : 'right'}` });
@@ -479,6 +497,11 @@ export function loosenings(board, view, scale) {
     const n = board.players.filter((p) =>
       inBase(board, p, { ...view, team: null }, pool, view.pos) && view.ratings.every((f) => passes(p, f, scale))).length;
     out.push({ label: 'Look at every club', count: n, patch: { team: null } });
+  }
+  if (pool === 'pitchers' && (view.role ?? 'SP') !== 'all') {
+    const n = board.players.filter((p) =>
+      inBase(board, p, { ...view, role: 'all' }, pool, view.pos) && view.ratings.every((f) => passes(p, f, scale))).length;
+    out.push({ label: 'Include starters and relievers', count: n, patch: { role: 'all' } });
   }
   if ((view.pt ?? 'all') !== 'all') {
     const n = board.players.filter((p) =>

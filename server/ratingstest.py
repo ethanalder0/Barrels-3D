@@ -243,20 +243,37 @@ by = lambda r: {a["key"]: a for a in r["attributes"]}
 for key in ("rawPower", "gamePower", "batToBall", "swingDecisions", "speed"):
     assert by(top)[key]["pct"] > 80, (key, by(top)[key])
     assert by(bottom)[key]["pct"] < 20, (key, by(bottom)[key])
-assert top["overall"]["pct"] > 90 > 10 > bottom["overall"]["pct"]
+assert top["overall"]["rank"] > 90 > 10 > bottom["overall"]["rank"]
+assert top["overall"]["pct"] > 70 and bottom["overall"]["pct"] < 35
 print("best and worst true talent land at the ends OK",
       top["overall"]["pct"], bottom["overall"]["pct"])
 
 # Every shown number is a whole number inside its scale, with a band around it.
 for r in (top, bottom, P.rate("2001")):
-    for a in r["attributes"] + [r["overall"]]:
+    for a in r["attributes"]:
         if a["hidden"]:
             continue
         assert isinstance(a["pct"], int) and 1 <= a["pct"] <= 99, a
         assert a["grade"] % 5 == 0 and 20 <= a["grade"] <= 80, a
         assert a["lo"] <= a["pct"] <= a["hi"], a
         assert a["gradeLo"] <= a["grade"] <= a["gradeHi"], a
-print("percentiles 1-99, grades 20-80, bands enclose the rating OK")
+    # Overall is one number in both modes, on the 50-centred scale, uncapped.
+    o = r["overall"]
+    assert isinstance(o["pct"], int) and o["pct"] == o["grade"], o
+    assert o["lo"] <= o["pct"] <= o["hi"] and (o["lo"], o["hi"]) == (o["gradeLo"], o["gradeHi"]), o
+    assert 1 <= o["rank"] <= 99, o
+print("percentiles 1-99, grades 20-80, overall on its scale, bands enclose the rating OK")
+
+# Hitter Overall is runs: 50 is the average hitter by plate appearances, and a
+# point is RUNS_PER_POINT runs anywhere on the scale.
+shown = [(H.rate(pid)["overall"], (H.sc.batting.get(pid) or {}).get("pa") or 0)
+         for pid in H._overall_pool() if H.rate(pid) and not H.rate(pid)["overall"]["hidden"]]
+avg = sum(o["pct"] * pa for o, pa in shown) / sum(pa for _, pa in shown)
+assert abs(avg - ratings.OVERALL_CENTRE) < 2, avg
+raw_of = lambda pid: sorted(H._draws(pid)["overallRaw"])[ratings.DRAWS // 2]
+gap = (raw_of(top_id) - raw_of(bottom_id)) / ratings.RUNS_PER_POINT
+assert abs((top["overall"]["pct"] - bottom["overall"]["pct"]) - gap) <= 1.5, gap
+print("hitter overall: average hitter at 50, a point is a fixed number of runs OK", round(avg, 1))
 
 # The same card twice is the same card: bands are seeded per player.
 assert H.rate(top_id) == top
@@ -347,7 +364,7 @@ for s in (odd, prev1, prev2):
 ratings._models.clear()
 OH, _ = ratings._models_for(odd, prev1, prev2)
 o = OH.rate(lopsided)
-assert o["overall"]["pct"] > 85, o["overall"]
+assert o["overall"]["rank"] > 85, o["overall"]
 assert by(o)["gamePower"]["pct"] < 80, "the slices did not change, only the anchor"
 for s in (prev1, prev2):     # leave the shared priors as they were
     s.batting[lopsided]["xwoba"] = season(s.season, skip={CALLUP}).batting[lopsided]["xwoba"]
@@ -362,13 +379,33 @@ ptop, pbottom = best_and_worst(pitchers)
 H, P = ratings._models_for(cur, prev1, prev2)
 pt, pb = P.rate(ptop), P.rate(pbottom)
 assert pt["kind"] == "pitcher" and pt["role"] == "P"
+# A pitcher's position reads as the role he is rated in.
+assert pt["position"] == pt["overall"]["role"] in ("SP", "RP"), pt["position"]
 assert set(pt["headline"]) == {"stuff", "batMissing", "command", "contactManagement"}
 for key in ("velocity", "stuff", "batMissing"):
     assert by(pt)[key]["pct"] > 80 and by(pb)[key]["pct"] < 20, key
-assert pt["overall"]["pct"] > 85 > 15 > pb["overall"]["pct"]
+assert pt["overall"]["rank"] > 85 > 15 > pb["overall"]["rank"]
 assert ("Starter" in pt["tags"]) != ("Reliever" in pt["tags"])
 print("pitcher attributes and overall order by true talent OK",
       pt["overall"]["pct"], pb["overall"]["pct"])
+
+# Pitcher Overall is FIP- from ability, rated within his role: half the
+# fixture starts, half relieves, and each role's average arm sits at 50.
+for role in ("SP", "RP"):
+    arms = [(P.rate(pid)["overall"], cur.pitching[pid]["pitches"]) for pid in P._overall_pool()
+            if P.overall_role(pid) == role and not P.rate(pid)["overall"]["hidden"]]
+    assert len(arms) > 10, role
+    avg = sum(o["pct"] * n for o, n in arms) / sum(n for _, n in arms)
+    assert abs(avg - ratings.OVERALL_CENTRE) < 2, (role, avg)
+    assert all(o["role"] == role for o, _ in arms)
+assert P.overall_role("2001") == ("SP" if cur.pitching["2001"]["starts"] else "RP")
+# Strikeouts lower FIP- and walks raise it, and a point is FIP_MINUS_PER_POINT.
+means = {k: P.post[k][ptop].mean for k in ratings.PITCHER_RATE_KEYS if ptop in P.post[k]}
+base = P.fip_minus(ptop, means)
+assert P.fip_minus(ptop, {**means, "k": means["k"] + 5}) < base < P.fip_minus(ptop, {**means, "bb": means["bb"] + 5})
+assert P.fip_minus(ptop, {"bb": 8.0}) is None, "no strikeout rate, no FIP-"
+assert pt["value"]["fipMinus"] < 100 < pb["value"]["fipMinus"] and pt["value"]["role"] == pt["overall"]["role"]
+print("pitcher overall: FIP- from ability, 50 within each role OK")
 
 # Stuff is the trained model: on the same pitcher, a harder fastball with more
 # ride must come out better (fewer runs per 100), and a changeup that looks
@@ -483,6 +520,7 @@ try:
     best_attr = max((a for a in top["attributes"] if a["pct"] is not None), key=lambda a: a["pct"])
     assert got[top_id]["top"]["pct"] == best_attr["pct"]
     assert got[ptop]["overall"]["pct"] == pt["overall"]["pct"], got[ptop]
+    assert got[ptop]["position"] == pt["position"] and got[top_id]["position"] == top["position"]
     assert got["999999"] is None
 
     # The Players page shows the numbers the card will show, and keeps "hidden"
@@ -503,6 +541,7 @@ try:
     assert all(row["r"][i] == 0 for i, k in enumerate(keys) if k not in rated), "not rated is 0"
     assert board["players"][1]["kind"] == "pitcher"
     assert board["players"][1]["ovr"] == [pt["overall"]["pct"], pt["overall"]["grade"]]
+    assert board["players"][1]["role"] == pt["overall"]["role"] and "role" not in board["players"][0]
     nobody = board["players"][2]
     assert nobody["ovr"] is None and nobody["r"] == [], "no data still lists him, unrated"
     assert row["pt"] == (cur.batting.get(top_id) or {}).get("pa"), "a hitter's playing time is his PA"

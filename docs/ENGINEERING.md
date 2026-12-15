@@ -1708,11 +1708,13 @@ season (bat counted 1.1 times), where Bat is xwOBA plus a batted-ball direction
 adjustment — +1.25 wOBA points per point of pulled air above the league, −0.68
 per point of pulled grounders, +0.79 per point of ground balls, fitted together
 on 2023–26 (`DIRECTION_WOBA`) — because xwOBA never sees where a ball went;
-a pitcher's is xERA .40, bat-missing .20, command .15, contact management .10,
-stuff .10, chase .05. Velocity and depth are left out of the pitcher's because
-they are ingredients of the whiffs and weak contact already in it; Stuff is in
-at a modest weight because it predicts next season as well as this season's
-results do.
+a pitcher's is his FIP- from ability: the FIP- projection's weights
+(`models/forecast_pitching.json`) applied to his true-talent K%, BB%,
+ground-ball%, barrel%, zone contact% and Stuff against the league, plus
+starter share, without the age terms. It matches the projection's own pooled
+inputs at r = 0.99+ in 2023–26. It replaced a blend led by xERA (.40), which
+added nothing to the projection beside these inputs and leans on contact
+quality allowed, the least repeatable thing a pitcher controls.
 
 **The pipeline**, the same for every attribute (`server/ratings.py`):
 
@@ -1736,6 +1738,31 @@ results do.
    The first cutoff was 50; at that width it hid half the league's Overall,
    because one season of baseball is that noisy. The second rule exists
    because blending two independent noisy inputs narrows a band by itself.
+6. **Overall is shown on a 50-centred scale, not as a rank.** A hitter's is
+   `50 + (his runs − the average hitter's) / 1.4` (`RUNS_PER_POINT`), where
+   the average is this season's pool weighted by plate appearances. Among
+   hitters with 400+ PA the runs spread was 13.0–14.7 in each of 2023–26, so
+   ten points is about one standard deviation, 14 runs, a win and a half. It
+   is linear and uncapped: a percentile squeezed the top, where the 90th to
+   99th percentile was worth far more runs than the 50th to 59th; on the
+   scale Judge's 2024 is just over 100 and 2026 runs from 28 to 88 (Witt).
+   The runs are over a full season whatever he played, so it rates skill,
+   not playing time. A pitcher's is `50 + (role average FIP- − his) / 1.3`
+   (`FIP_MINUS_PER_POINT`), **within his role**: 50 is the average starter,
+   or the average reliever (starting half his games or more makes a
+   starter), weighted by pitches. Relief by itself makes a pitcher look
+   better -- one time through the order, full effort, chosen matchups -- and
+   relievers averaged about 94 FIP- to starters' 100 in 2023–26, so on one
+   ladder closers crowded out aces. One standard deviation was 12.2–13.8
+   FIP- points in both roles in each season, so ten points is about one
+   standard deviation for everyone. What a role is worth to a team is left
+   to team numbers, by innings. So the Players page lists starters by
+   default, with a Starters / Relievers / All switch (`role`, in the address
+   as `role=rp` or `role=all`); the board sends each pitcher's `role`, and a
+   pitcher preset looks at both roles. 2026: Misiorowski 83, Skubal 76 among
+   starters; Mason Miller 93, Duran 86 among relievers. Overall is the same
+   number in both scale modes; the percentile within his role stays in the
+   payload as `rank`, and the hide rule still reads the percentile band.
 
 Fielding rules that guard real cases: a hitter under **2 defensive outs per
 PA** is a DH (Yordan Alvarez fields 0.84, a regular ~5.9), so a few
@@ -1985,8 +2012,9 @@ attributes, not the card, and `ratings.profile()` never raises.
   proxy the public data supports, and the card labels it as one.
 * **Swing/take run value** — the cleanest swing-decision measure — returned no
   rows when probed, so Swing Decisions uses chase, walks and meatball swings.
-* **SIERA** is a FanGraphs stat with no public API; xERA anchors pitcher value,
-  with FIP, xFIP and ERA- shown on the back.
+* **SIERA** is a FanGraphs stat with no public API. Pitcher Overall is built
+  from the same kind of inputs (strikeouts, walks, ground balls) plus barrels,
+  zone contact and Stuff, with FIP, xFIP and ERA- shown on the back.
 * Extension and spin would add a little to Stuff (0.53 vs 0.49 against whiff
   rate) but are on no season board, so the shipped model leaves them out.
 * Deferred: pitcher platoon gap and stamina, hitter ratings by pitch type, and

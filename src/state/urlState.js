@@ -41,7 +41,7 @@ const SCREENS = Object.fromEntries(Object.entries(PATHS).map(([screen, path]) =>
 
 // Everything else in a /players query is a rating.
 const RESERVED = new Set([
-  ...KEPT, 'date', 'game', 'player', 'pool', 'pos', 'team', 'bats', 'throws', 'sort', 'dir', 'thin', 'pt',
+  ...KEPT, 'date', 'game', 'player', 'pool', 'pos', 'team', 'bats', 'throws', 'sort', 'dir', 'thin', 'pt', 'role',
   'preset', 'cat', 'group',
 ]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,6 +50,8 @@ const ID = /^\d{1,9}$/;
 const RATING = /^(max)?(\d{1,3})$/;
 const SORT = /^[A-Za-z]{2,24}$/;
 
+// The pitchers' list's role in the address; starters, the default, need none.
+const ROLE_PARAM = { rp: 'RP', all: 'all' };
 const naturalDir = (key) => (key === 'name' ? 1 : -1);
 
 /* --- reading -------------------------------------------------------------- */
@@ -69,6 +71,7 @@ function readPlayersView(params, teamsView) {
     if (POSITIONS.includes(params.get('pos')) && view.pool === 'hitters') view.pos = params.get('pos');
     if (['L', 'R', 'S'].includes(params.get('bats')) && view.pool === 'hitters') view.bats = params.get('bats');
     if (['L', 'R'].includes(params.get('throws'))) view.throws = params.get('throws');
+    if (view.pool === 'pitchers') view.role = ROLE_PARAM[params.get('role')] ?? 'SP';
     view.team = team;
     const ratings = [];
     const replaying = params.has('replay');
@@ -135,6 +138,7 @@ function writePlayersView(view, params) {
     params.set('team', view.team);
   } else {
     if (view.pool === 'pitchers') params.set('pool', 'pitchers');
+    if (view.pool === 'pitchers' && (view.role ?? 'SP') !== 'SP') params.set('role', view.role === 'RP' ? 'rp' : 'all');
     else if (view.team) params.set('pool', 'hitters'); // a club plus filters is a list, not its roster
     if (view.pos !== 'All') params.set('pos', view.pos);
     if (view.team) params.set('team', view.team);

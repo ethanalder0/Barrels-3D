@@ -13,11 +13,13 @@ import {
   handPatch,
   FULL_SEASON,
   PAGE_SIZE,
+  PITCHER_ROLES,
   PLAYING_TIME,
   regularBar,
   isFiltered,
   isRoster,
   poolPatch,
+  rolePatch,
   positionPatch,
   presetPatch,
   presetSummary,
@@ -228,6 +230,18 @@ export default function PlayersFilters({ board, view, scale, onChange, open, onC
           onPick={(next) => onChange(poolPatch(board, view, next))}
           className="pchoice--pool"
         />
+
+        {/* A pitcher's Overall is rated against his own role, so starters and
+            relievers are listed apart unless he asks for both. */}
+        {pool === 'pitchers' && !roster && (
+          <Choice
+            label="Starters or relievers"
+            value={view.role ?? 'SP'}
+            options={PITCHER_ROLES}
+            onPick={(next) => onChange(rolePatch(next))}
+            className="pchoice--three pchoice--role"
+          />
+        )}
 
         {pool === 'hitters' && (
           <div role="group" aria-label="Position" className="ppositions">

@@ -13,6 +13,7 @@ import {
   liveStatus,
   matchPlayers,
   prepareIndex,
+  positionLabel,
 } from './playerSearch.js';
 
 let failures = 0;
@@ -108,6 +109,12 @@ check('a teammate: the game is live, not him', liveStatus(teammate, games)?.labe
 check('badge knows which game to jump to', liveStatus(judge, games)?.gameId === 'g2');
 check('at the plate lists the batter', atThePlate(index, games).map((p) => p.id).join() === '592450');
 check('at the plate with no live games', atThePlate(index, [games[0]]).length === 0);
+
+// A pitcher reads as his role once it is known.
+check('a starter reads SP', positionLabel('P', 'SP') === 'SP');
+check('a reliever reads RP', positionLabel('P', 'RP') === 'RP');
+check('a pitcher with no role yet reads P', positionLabel('P', undefined) === 'P');
+check('a hitter keeps his position', positionLabel('SS', 'SP') === 'SS' && positionLabel('TWP', 'RP') === 'TWP');
 
 console.log(failures ? `\n${failures} FAILED` : '\nall checks passed\n');
 if (failures) process.exit(1);

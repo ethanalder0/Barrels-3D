@@ -3,7 +3,7 @@ import CardEdges from './CardEdges.jsx';
 import { IconClose } from './Icons.jsx';
 import PlayerSearch from './PlayerSearch.jsx';
 import RatingsWheel, { GROUP_STYLES, groupStyle, valueOf } from './RatingsWheel.jsx';
-import { isPitcherRow } from '../data/playerSearch.js';
+import { isPitcherRow, positionLabel } from '../data/playerSearch.js';
 
 /* ---------------------------------------------------------------------------
    The back of the card: the bio, and every number that did not earn a slot on
@@ -79,7 +79,8 @@ export default function PlayerCardBack({
 
   const number =
     player.number && player.number !== '—' ? String(player.number).replace(/^#/, '') : null;
-  const subtitle = [player.posAbbr || player.pos, number && `#${number}`, player.team]
+  const pos = positionLabel(player.posAbbr || player.pos, ratings?.overall?.role);
+  const subtitle = [pos, number && `#${number}`, player.team]
     .filter(Boolean)
     .join(' · ');
 
@@ -139,7 +140,7 @@ export default function PlayerCardBack({
               <Bio k="Weight" v={player.weight} />
               <Bio k="Throws" v={player.throws} />
               <Bio k="Age" v={player.age} />
-              <Bio k="Pos" v={player.posAbbr || player.pos} />
+              <Bio k="Pos" v={pos} />
               <Bio k="Born" v={player.birthplace} wide />
               <Bio k="Debut" v={debut(player.mlbDebut)} wide />
             </dl>
@@ -176,11 +177,12 @@ export default function PlayerCardBack({
                       [dec(saber?.fip), 'FIP'],
                       [dec(saber?.xfip), 'xFIP'],
                       [saber?.eraMinus == null ? '—' : Math.round(saber.eraMinus), 'ERA-'],
+                      /* FIP- from his skills alone, the number his Overall is built on. */
+                      [ratings?.value?.fipMinus, 'Skill FIP-'],
                       [pct(sc.kPct), 'K%'],
                       [pct(sc.bbPct), 'BB%'],
                       [pct(sc.whiffPct), 'Whiff%'],
                       [pct(sc.edgePct), 'Edge%'],
-                      [rate(sc.xba), 'xBA'],
                       [rate(sc.xwoba), 'xwOBA'],
                       [pct(sc.hardHitPct), 'Hard hit'],
                       [speed(sc.fastballVelo), 'FB velo', speedUnit],
@@ -351,8 +353,8 @@ export default function PlayerCardBack({
    then what the numbers are measured against. The wheel is for the shape of a
    player; the rows are for the exact numbers and for screen readers. */
 /* Where a hitter's overall comes from: his bat, his defence and his legs in runs
-   over a full season against an average hitter. These three, added, are what
-   the overall ranks. The bat is two things -- xwOBA, and the direction of his
+   over a full season against an average hitter. These three, added, are his
+   overall, at 1.4 runs a point from 50. The bat is two things -- xwOBA, and the direction of his
    batted balls, which xwOBA does not see -- so it shows both. Defence is two things -- how well he fields his position,
    and the standard credit for the position itself -- so it shows both. */
 const runs = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
@@ -575,7 +577,7 @@ function RatingsSection({ ratings, note, season, scale, onScale, compare }) {
         )}
       </div>
 
-      {ratings.value && <ValueStrip value={ratings.value} />}
+      {ratings.value && ratings.kind !== 'pitcher' && <ValueStrip value={ratings.value} />}
 
       <div className="ratinggroups">
         {groups.map((g) => (
@@ -596,9 +598,12 @@ function RatingsSection({ ratings, note, season, scale, onScale, compare }) {
       </div>
 
       <p className="pcard__note">
+        {ratings.kind === 'pitcher'
+          ? `Overall: 50 is the average ${ratings.overall?.role === 'SP' ? 'starter' : 'reliever'}, each 10 about 13 points of FIP-.`
+          : 'Overall: 50 is the average hitter, each 10 about 14 runs over a full season.'}{' '}
         {grade
-          ? '20–80 scouting grades: 50 is MLB average, each 10 is one standard deviation.'
-          : `Percentile against ${pool ?? 'the'} MLB ${unit}${season ? ` in ${season}` : ''}.`}{' '}
+          ? 'Ratings are 20–80 scouting grades: 50 is MLB average, each 10 is one standard deviation.'
+          : `Ratings are percentiles against ${pool ?? 'the'} MLB ${unit}${season ? ` in ${season}` : ''}.`}{' '}
         Adjusted for sample size
         {priors.length ? ` using ${priors.join(' and ')}` : ''}; the range is where his true
         talent likely sits (80%).

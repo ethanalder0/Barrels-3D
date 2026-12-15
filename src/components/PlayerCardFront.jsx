@@ -2,6 +2,7 @@ import CardEdges from './CardEdges.jsx';
 import PlayerHeadshot from './PlayerHeadshot.jsx';
 import { IconClose } from './Icons.jsx';
 import { SHORT_LABELS, valueOf } from './RatingsWheel.jsx';
+import { positionLabel } from '../data/playerSearch.js';
 
 /* Placeholders while the ratings load, so the plate does not jump. */
 const HITTER_PLACEHOLDER = ['gamePower', 'batToBall', 'speed', 'range'];
@@ -30,6 +31,8 @@ export default function PlayerCardFront({
   const headline =
     ratings?.headline ?? (player.isPitcher ? PITCHER_PLACEHOLDER : HITTER_PLACEHOLDER);
   const overall = valueOf(ratings?.overall, scale);
+  // A pitcher reads SP or RP, the role his Overall is measured in.
+  const pos = positionLabel(player.posAbbr || player.pos, ratings?.overall?.role);
 
   const number =
     player.number && player.number !== '—' ? String(player.number).replace(/^#/, '') : null;
@@ -45,7 +48,7 @@ export default function PlayerCardFront({
             "Premier" branding. */}
         <WatermarkPattern
           abbr={player.teamAbbr}
-          pos={player.posAbbr || player.pos}
+          pos={pos}
           season={season}
         />
 
@@ -83,7 +86,7 @@ export default function PlayerCardFront({
           </div>
         )}
 
-        <span className="pcard__poslabel">{player.posAbbr || player.pos || ''}</span>
+        <span className="pcard__poslabel">{pos || ''}</span>
 
         <button type="button" className="pcard__flip pcard__flip--front" onClick={onFlip}>
           Stats &amp; bio <span aria-hidden="true">⇄</span>

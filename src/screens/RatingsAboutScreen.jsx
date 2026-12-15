@@ -18,9 +18,10 @@ const POSITION_RUNS = [
   ['C', 12.5], ['SS', 7.5], ['2B', 2.5], ['3B', 2.5], ['CF', 2.5],
   ['LF', -7.5], ['RF', -7.5], ['1B', -12.5], ['DH', -17.5],
 ];
+// FIP- points per point above the league (server/models/forecast_pitching.json).
 const PITCHER_WEIGHTS = [
-  ['Run prevention (xERA)', 40], ['Bat-Missing', 20], ['Command', 15],
-  ['Contact Management', 10], ['Stuff', 10], ['Chase', 5],
+  ['Strikeout rate', '−2.6 per point'], ['Walk rate', '+1.7 per point'], ['Ground-ball rate', '−0.9 per point'],
+  ['Barrel rate', '+0.8 per point'], ['Zone contact rate', '+0.35 per point'], ['Stuff', '+15 per run / 100 pitches'],
 ];
 const PREMIUM = ['C', 'SS', 'CF', '2B', '3B'];
 const GROUP_NAMES = {
@@ -115,9 +116,12 @@ export default function RatingsAboutScreen() {
 
         <h3 className="about__h3">Hitters: Bat + Defense + Legs</h3>
         <p className="about__text">
-          A hitter’s Overall is three parts added up in runs over a full season, the way WAR adds its parts. The total is
-          then ranked as a percentile among every rated hitter, {report.ratedHitters} of them this season. The back of
-          each player card shows his three parts.
+          A hitter’s Overall is three parts added up in runs over a full season, the way WAR adds its parts, and shown
+          on a scale where 50 is this season’s average hitter (weighted by plate appearances) and each point is 1.4
+          runs. Ten points is about one standard deviation, 14 runs or a win and a half, anywhere on the scale. It has
+          no ceiling: Aaron Judge’s 2024 is just over 100. The runs are counted over a full
+          season whatever he played, so Overall rates skill, not playing time. The back of each player card shows his
+          three parts.
         </p>
         <p className="about__text">
           The bat counts a little more than the rest: each run of it counts as 1.1. A bat repeats from season to season
@@ -204,22 +208,30 @@ export default function RatingsAboutScreen() {
           about five.
         </p>
 
-        <h3 className="about__h3">Pitchers: a weighted blend</h3>
+        <h3 className="about__h3">Pitchers: FIP- from ability, within his role</h3>
+        <p className="about__text">
+          A pitcher’s Overall is his FIP- worked out from what he controls, with the same weights as his projection:
+          each input against the league average, blended over three seasons like every other input. Lower FIP- is
+          better, so a strikeout point lowers it and a walk point raises it.
+        </p>
         <div className="about__tablewrap about__tablewrap--narrow">
           <table className="about__table">
             <tbody>
               {PITCHER_WEIGHTS.map(([name, weight]) => (
                 <tr key={name}>
                   <td>{name}</td>
-                  <td className="about__num">{weight}%</td>
+                  <td className="about__num">{weight}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="about__text">
-          A pitcher’s attributes are each a percentile, blended with these weights and ranked again as a percentile
-          among every rated pitcher.
+          It leaves out age, so it rates what he can do now. It is rated within his role: 50 is the average starter,
+          or the average reliever, and each point is 1.3 points of FIP-, so ten points is about one standard deviation
+          in either role. Relief makes any pitcher look better (one time through the order, full effort for an inning,
+          chosen matchups), and relievers averaged about 94 FIP- to starters’ 100 in 2023–26. So an 80 reliever is an 80
+          among relievers. How much a role is worth to a team comes from its innings, not from the rating.
         </p>
 
         <h3 className="about__h3">Teams</h3>

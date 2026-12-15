@@ -79,7 +79,13 @@ const junk = { ...INITIAL_VIEW, ...presetPatch(PRESETS.find((p) => p.id === 'jun
 check('a preset with a different sort keeps it', writeUrl({ ...base, screen: 'players', playersView: { ...junk, sort: { key: 'velocity', dir: 1 } } })
   === '/players?preset=junk&sort=velocity&dir=asc');
 const junkRegulars = writeUrl({ ...base, screen: 'players', playersView: { ...junk, pt: 'regulars' } });
-check('a preset plus regulars is no longer the preset', junkRegulars === '/players?pool=pitchers&velocity=max50&stuff=75&pt=regulars&sort=stuff', junkRegulars);
+check('a preset plus regulars is no longer the preset', junkRegulars === '/players?pool=pitchers&role=all&velocity=max50&stuff=75&pt=regulars&sort=stuff', junkRegulars);
+check('pitchers are starters unless the address says otherwise', at('/players?pool=pitchers').playersView.role === 'SP'
+  && writeUrl({ ...base, screen: 'players', playersView: { ...INITIAL_VIEW, pool: 'pitchers' } }) === '/players?pool=pitchers');
+const relievers = writeUrl({ ...base, screen: 'players', playersView: { ...INITIAL_VIEW, pool: 'pitchers', role: 'RP' } });
+check('relievers round-trip', relievers === '/players?pool=pitchers&role=rp' && at(relievers).playersView.role === 'RP', relievers);
+check('both roles round-trip', at('/players?pool=pitchers&role=all').playersView.role === 'all');
+check('a junk role is starters', at('/players?pool=pitchers&role=closer').playersView.role === 'SP');
 check('an unknown preset is just the list', sameView(at('/players?preset=nope').playersView, INITIAL_VIEW));
 
 console.log('teams');

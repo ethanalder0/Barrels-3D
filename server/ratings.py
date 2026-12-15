@@ -91,6 +91,7 @@ Two honest gaps, stated here rather than papered over:
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import statistics
@@ -98,6 +99,7 @@ import sys
 import time
 import zlib
 from bisect import bisect_left, bisect_right
+from pathlib import Path
 from statistics import NormalDist
 
 import statcast
@@ -581,6 +583,20 @@ LEGS_SHARE = 1 / 7
 # same season, 0.279 to 0.271 for the next. The card shows the bat's real runs.
 BAT_WEIGHT = 1.1
 
+# HITTER OVERALL ON A RUNS SCALE. The card shows his Bat + Defense + Legs as a
+# number, not a rank: 50 + (his runs - the average hitter's) / RUNS_PER_POINT.
+# 50 is the average hitter this season, weighted by plate appearances, and
+# 1.4 runs a point makes ten points one standard deviation: among hitters
+# with 400+ PA the runs spread was 13.0 to 14.7 in each of 2023-26 (14.2 to
+# 15.3 weighted by PA). It is linear and uncapped, so a star is as far above
+# 80 as his runs put him -- Judge's 2024 is just over 100 -- and ten points are
+# the same 14 runs (about 1.4 wins) anywhere on the scale. A percentile
+# squeezed the top: the gap from 90th to 99th was worth far more runs than
+# the one from 50th to 59th. The runs are over a full season whatever he
+# played, so this is a rating of skill, not of playing time.
+OVERALL_CENTRE = 50
+RUNS_PER_POINT = 1.4
+
 # POSITIONAL ADJUSTMENT, the standard one (FanGraphs' WAR): runs per 162 games
 # for where a player plays, before he makes a single play there. It is half of
 # DEFENSE. Fielding run value already pays for how well he plays a position --
@@ -630,12 +646,39 @@ DEFAULT_BAT_RUNS_SD = 15.0
 # -1.3 before the 2023 ban, nearly 0 in 2023-24, about -1.2 again in 2025-26.
 # Typical effect is under 2 runs; the extremes are about -5 to +6 (Paredes).
 DIRECTION_WOBA = {"pullAir": 0.00125, "pullGB": -0.00068, "gbRate": 0.00079}
-# Pitcher OVERALL leans on the outcome: preventing runs is the job.
-# Stuff gets a modest share: it overlaps Bat-Missing, but it is the one input
-# that knows next season as well as this season's results do.
-PITCHER_WEIGHTS = {"runPrevention": .40, "batMissing": .20, "command": .15,
-                   "contactManagement": .10, "stuff": .10, "chase": .05}
-PITCHER_REQUIRED = ("runPrevention",)
+# PITCHER OVERALL is his FIP- from ability alone: the FIP- projection's own
+# weights (server/models/forecast_pitching.json, fitted and backtested in
+# scripts/build_forecast_pitching.py) applied to his true-talent K%, BB%,
+# ground-ball%, barrel%, zone contact% and Stuff, each against the league,
+# with his starter share, and without the age terms -- Overall rates what he
+# can do now, not where he is headed. On the same pitchers it matches the
+# projection's own inputs at r = 0.99+ in every season 2023-26. xERA, the old
+# anchor, added nothing to the projection beside these, and leans on contact
+# quality allowed, the least repeatable thing a pitcher controls.
+#
+# It is rated WITHIN HIS ROLE: 50 is the average starter, or the average
+# reliever, each weighted by pitches. Relief makes a pitcher look better --
+# one time through the order, full effort for an inning, chosen matchups --
+# and on one ladder relievers averaged about 94 FIP- to starters' 100 in
+# 2023-26, so closers crowded out aces. An 80 is an 80 for his role; how much
+# a role is worth to a team is for the team's numbers, by innings.
+# FIP- points per Overall point: one standard deviation within a role was
+# 12.2 to 13.8 FIP- points for starters and relievers alike, among regulars
+# and weighted by batters faced, in each of 2023-26, so ten points is about
+# 13 FIP- points, as with hitters about one standard deviation.
+PITCHER_RATE_KEYS = ("k", "bb", "gb", "barrel", "zoneContact", "stuff")
+FIP_MINUS_PER_POINT = 1.3
+STARTER_SHARE = 0.5           # a starter starts at least half his games
+_FORECAST_PITCHING = Path(__file__).resolve().parent / "models" / "forecast_pitching.json"
+_fip_coef: dict | None = None
+
+
+def fip_coefficients() -> dict:
+    """The FIP- projection's rate weights, read once."""
+    global _fip_coef
+    if _fip_coef is None:
+        _fip_coef = json.loads(_FORECAST_PITCHING.read_text(encoding="utf-8"))["rate"]
+    return _fip_coef
 
 # The four on the face of the card. Fielding's slot goes to the first fielding
 # attribute his role has, or to Swing Decisions for a DH.
@@ -799,13 +842,25 @@ class Model:
             self.attr_ladders[attr.key]["__group__"] = Ladder(
                 [x for v in by_scope.values() for x in v])
 
-        scores = []
+        # Overall's ladder and its 50, per role: one for hitters, starters
+        # and relievers apart for pitchers. 50 is the role's average, weighted
+        # by plate appearances or pitches, so an everyday player counts for
+        # more than a September call-up.
+        scores: dict[str, list] = {}
+        sums: dict[str, list] = {}
         for pid in self._overall_pool():
-            for d in pool_draws.get(pid, []):
-                raw = self._tree(pid, d)[1]
-                if raw is not None:
-                    scores.append(raw)
-        self.overall = Ladder(scores)
+            raws = [raw for d in pool_draws.get(pid, [])
+                    if (raw := self._tree(pid, d)[1]) is not None]
+            if not raws:
+                continue
+            role = self.overall_role(pid)
+            scores.setdefault(role, []).extend(raws)
+            w = self._playing_time(pid)
+            acc = sums.setdefault(role, [0.0, 0.0])
+            acc[0] += w * sum(raws) / len(raws)
+            acc[1] += w
+        self.overall = {role: Ladder(v) for role, v in scores.items()}
+        self.overall_centre = {role: a / w for role, (a, w) in sums.items() if w > 0}
 
     # -- membership and scope ------------------------------------------------
 
@@ -912,14 +967,46 @@ class Model:
         anchor = self._input_pct(self._anchor_key(), pid, drawn.get(self._anchor_key()))
         return attr_pcts, self._overall_raw(pid, attr_pcts, anchor, drawn)
 
+    def overall_role(self, pid) -> str:
+        """Whose 50 he is measured from: "H" for hitters, "SP" or "RP"."""
+        if self.kind == "hitter":
+            return "H"
+        share = self.starter_share(pid)
+        return "SP" if share is not None and share >= STARTER_SHARE else "RP"
+
+    def starter_share(self, pid) -> float | None:
+        """Share of his games he started, in the latest season he pitched in."""
+        for season in (self.sc, *self.prev):
+            row = (season.pitching.get(pid) or {}) if season else {}
+            if row.get("games"):
+                return (row.get("starts") or 0) / row["games"]
+        return None
+
+    def _playing_time(self, pid) -> float:
+        if self.kind == "hitter":
+            return (self.sc.batting.get(pid) or {}).get("pa") or 0
+        return (self.sc.pitching.get(pid) or {}).get("pitches") or 0
+
+    def fip_minus(self, pid, values) -> float | None:
+        """His FIP- from ability alone, from one set of input values (see
+        PITCHER_RATE_KEYS). An input he has no number for counts as league
+        average, as in the projection; strikeouts and walks are required."""
+        if values.get("k") is None or values.get("bb") is None:
+            return None
+        coef = fip_coefficients()
+        share = self.starter_share(pid)
+        fip = coef["const"] + coef["starter"] * (0.5 if share is None else share)
+        for key in PITCHER_RATE_KEYS:
+            v, mu = values.get(key), (self.mu.get(key) or {}).get(None)
+            if v is not None and mu is not None:
+                fip += coef[key] * (v - mu)
+        return fip
+
     def _overall_raw(self, pid, attr_pcts, anchor, drawn=None):
-        """The value layer: the anchor's percentile plus the groups that add to it."""
+        """The value layer: for a pitcher, FIP- points better than average."""
         if self.kind == "pitcher":
-            parts = {"runPrevention": anchor,
-                     **{k: attr_pcts.get(k) for k in PITCHER_WEIGHTS if k != "runPrevention"}}
-            if any(parts.get(k) is None for k in PITCHER_REQUIRED):
-                return None
-            return _blend(parts, PITCHER_WEIGHTS)
+            fip = self.fip_minus(pid, drawn or {})
+            return None if fip is None else 100.0 - fip
 
         # Bat + Defense + Legs, in runs over a full season. Nothing is turned
         # into a percentile on the way, so nothing is capped: the best bat in
@@ -1001,23 +1088,50 @@ class Model:
         return runs, share, catching
 
     def _anchor_key(self):
-        return "xera" if self.kind == "pitcher" else "xwoba"
+        return "k" if self.kind == "pitcher" else "xwoba"
+
+    def _overall_weights(self) -> dict:
+        """The inputs Overall stands on, for its reliability."""
+        if self.kind == "pitcher":
+            return {k: abs(fip_coefficients()[k]) for k in PITCHER_RATE_KEYS}
+        return {"xwoba": 1.0}
 
     # -- steps 4 and 5: grade and band ---------------------------------------
 
     def _draws(self, pid):
         """Percentile of every attribute and of overall, DRAWS times over."""
         rng = _rng("card", self.sc.season, self.kind, pid)
-        out: dict[str, list] = {"overall": []}
+        out: dict[str, list] = {"overall": [], "overallRaw": []}
         for _ in range(DRAWS):
             attr_pcts, raw = self._tree(pid, self._draw_inputs(pid, rng))
             for key, pct in attr_pcts.items():
                 if pct is not None:
                     out.setdefault(key, []).append(pct)
-            o = self.overall.pct(raw) if raw is not None else None
+            ladder = self.overall.get(self.overall_role(pid))
+            o = ladder.pct(raw) if raw is not None and ladder is not None else None
             if o is not None:
                 out["overall"].append(o)
+                out["overallRaw"].append(raw)
         return out
+
+    def _overall_score(self, pid, rank: dict, raws: list) -> dict:
+        """Overall as the card shows it, the same number in both scale modes.
+
+        50 + (his raw score - his role's average) / the role's step: runs over
+        RUNS_PER_POINT for a hitter, FIP- points over FIP_MINUS_PER_POINT for a
+        pitcher. Linear and uncapped. The percentile within his role stays as
+        `rank`, and whether to show Overall at all is still decided on the
+        percentile band (in _score).
+        """
+        centre = self.overall_centre.get(self.overall_role(pid))
+        if rank.get("hidden") or centre is None:
+            return {**rank, "rank": None}
+        step = RUNS_PER_POINT if self.kind == "hitter" else FIP_MINUS_PER_POINT
+        s = sorted(raws)
+        picks = (s[len(s) // 2], s[int(BAND[0] * (len(s) - 1))], s[int(BAND[1] * (len(s) - 1))])
+        mid, lo, hi = (int(round(OVERALL_CENTRE + (v - centre) / step)) for v in picks)
+        return {**rank, "rank": rank["pct"], "pct": mid, "grade": mid,
+                "lo": lo, "hi": hi, "gradeLo": lo, "gradeHi": hi}
 
     def reliability(self, pid, weights) -> float | None:
         """How much of the estimate is his own data: n / (n + k), weight-averaged.
@@ -1075,7 +1189,8 @@ class Model:
             return None
 
         draws = self._draws(pid)
-        pos = position_of(self.sc, pid) if self.kind == "hitter" else "P"
+        # A pitcher's position is the role he is rated in: SP or RP.
+        pos = position_of(self.sc, pid) if self.kind == "hitter" else self.overall_role(pid)
         role = self._role(pid) if self.kind == "hitter" else "P"
         low_glove = self._low_glove(pid)
 
@@ -1096,10 +1211,13 @@ class Model:
                 **self._score(draws.get(a.key, []), hidden, self.reliability(pid, a.weights)),
             })
 
-        overall = self._score(draws["overall"], None,
-                              self.reliability(pid, {self._anchor_key(): 1.0}))
-        overall["pool"] = len(self.overall) // POOL_DRAWS
-        overall["basis"] = ("xERA, bat-missing, command, stuff, contact management, chase"
+        rated_as = self.overall_role(pid)
+        overall = self._overall_score(
+            pid, self._score(draws["overall"], None, self.reliability(pid, self._overall_weights())),
+            draws["overallRaw"])
+        overall["pool"] = len(self.overall.get(rated_as) or ()) // POOL_DRAWS
+        overall["role"] = rated_as
+        overall["basis"] = ("FIP- from ability: K%, BB%, ground balls, barrels, zone contact, stuff"
                             if self.kind == "pitcher"
                             else "bat (xwOBA and batted-ball direction), defense (fielding run value and position), legs")
 
@@ -1113,6 +1231,10 @@ class Model:
             parts = self.value_parts(pid, anchor.mean, field.mean if field else None,
                                      _blend(pcts, RUNNING_WEIGHTS), self.direction_woba(means))
             value = {k: round(v, 1) for k, v in parts.items()}
+        elif self.kind == "pitcher" and overall.get("pct") is not None:
+            means = {k: p.mean for k in PITCHER_RATE_KEYS if (p := self.post[k].get(pid))}
+            fip = self.fip_minus(pid, means)
+            value = None if fip is None else {"fipMinus": round(fip), "role": rated_as}
 
         present = {x["key"] for x in attributes}
         if self.kind == "pitcher":
@@ -1409,6 +1531,7 @@ def summaries(people: dict[str, bool], season_year: int) -> dict[str, dict | Non
         overall = rated["overall"]
         out[pid] = {
             "overall": {"pct": overall.get("pct"), "grade": overall.get("grade")},
+            "position": rated["position"],
             "top": top and {k: top[k] for k in ("key", "label", "pct", "grade")},
         }
     return out
@@ -1430,6 +1553,10 @@ def _board_row(person: dict, model, attributes) -> dict:
     rated = model.rate(person["id"])
     row = {**person, "kind": "pitcher" if model.kind == "pitcher" else "hitter",
            "ovr": None, "r": [], "pt": 0}
+    if model.kind == "pitcher":
+        # Starter or reliever, the role his Overall is rated in: the page
+        # lists one at a time.
+        row["role"] = model.overall_role(person["id"])
     if not rated:
         return row
     overall = rated["overall"]

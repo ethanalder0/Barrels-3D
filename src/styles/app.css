@@ -5891,6 +5891,12 @@
   font-size: 12px;
 }
 
+/* Starters, relievers or all, under Hitters or Pitchers where the positions
+   sit for hitters. */
+.pchoice--role {
+  margin-top: 8px;
+}
+
 .ppositions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

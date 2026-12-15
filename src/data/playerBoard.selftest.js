@@ -66,8 +66,8 @@ const hitter = (name, team, pos, bats, throws, ovr, r) => ({
   id: name, name, team, pos, bats, throws, kind: 'hitter', ovr: ovr == null ? null : pair(ovr),
   r: r.map((v) => (v === 0 || v === null ? v : pair(v))),
 });
-const pitcher = (name, team, throws, ovr, r) => ({
-  id: name, name, team, pos: 'P', bats: 'R', throws, kind: 'pitcher', ovr: pair(ovr), r: r.map(pair),
+const pitcher = (name, team, throws, ovr, r, role = 'SP') => ({
+  id: name, name, team, pos: 'P', bats: 'R', throws, kind: 'pitcher', role, ovr: pair(ovr), r: r.map(pair),
 });
 
 const board = prepareBoard({
@@ -85,7 +85,7 @@ const board = prepareBoard({
     hitter('Gone', null, 'C', 'R', 'R', 20, [50, 13, 11, 0, 0, null]),
     hitter('Ohtani', 'LAD', 'TWP', 'L', 'R', 99, [99, 50, 80, 0, 0, 0]),
     pitcher('Skenes', 'PIT', 'R', 99, [79, 94]),
-    pitcher('Munoz', 'SEA', 'R', 90, [92, 19]),
+    pitcher('Munoz', 'SEA', 'R', 90, [92, 19], 'RP'),
   ],
   teams: {
     SEA: {
@@ -140,7 +140,13 @@ check('not rated at his position is not "too little data"',
   !names(search(board, { ...scaleless, ratings: [makeFilter('range', 'min', 90)] }, 'pct').thin).includes('Raleigh'));
 check('no data at all is not offered as thin',
   !names(search(board, { ...scaleless, ratings: [makeFilter('speed', 'min', 1)] }, 'pct').thin).includes('Blank'));
-check('pitchers are their own pool', same(names(search(board, poolView(), 'pct').matches), ['Skenes', 'Munoz']));
+check('pitchers are their own pool, starters first', same(names(search(board, poolView(), 'pct').matches), ['Skenes']));
+check('relievers on their own', same(names(search(board, { ...poolView(), role: 'RP' }, 'pct').matches), ['Munoz']));
+check('or both', same(names(search(board, { ...poolView(), role: 'all' }, 'pct').matches), ['Skenes', 'Munoz']));
+check('the role does not touch hitters', search(board, { ...scaleless, role: 'RP' }, 'pct').matches.length
+  === search(board, scaleless, 'pct').matches.length);
+check('a roster lists every pitcher, whatever the role',
+  rosterSections(board, 'SEA', INITIAL_VIEW.sort).find((x) => x.title === 'Pitchers').rows.some((p) => p.name === 'Munoz'));
 function poolView() {
   return { ...scaleless, pool: 'pitchers' };
 }
@@ -148,7 +154,7 @@ check('a team narrows it', same(names(search(board, { ...scaleless, team: 'CHC' 
 check('bats narrows hitters', names(search(board, { ...scaleless, bats: 'S' }, 'pct').matches).join() === 'Raleigh');
 check('throws narrows too', names(search(board, { ...scaleless, throws: 'L' }, 'pct').matches).join() === 'PCA');
 check('the bats filter does not touch pitchers',
-  names(search(board, { ...scaleless, pool: 'pitchers', bats: 'L' }, 'pct').matches).length === 2);
+  names(search(board, { ...scaleless, pool: 'pitchers', role: 'all', bats: 'L' }, 'pct').matches).length === 2);
 check('the grade scale reads the server\'s grades',
   same(names(search(board, { ...query }, 'grade').matches), ['Witt', 'Swanson']));
 
@@ -208,7 +214,9 @@ check('on the grade scale', said(query, 'grade') === 'Shortstops with 55+ Range 
 check('three filters', said({ ...scaleless, ratings: [makeFilter('speed', 'min', 70), makeFilter('range', 'min', 60), makeFilter('batToBall', 'max', 40)] })
   === 'Hitters with 70+ Speed, 60+ Range and Bat-to-Ball 40 or below');
 check('hands and a club', said({ ...scaleless, bats: 'S', throws: 'R', team: 'SEA' }, 'pct', 'Mariners') === 'Switch-hitting Mariners hitters who throw right');
-check('left-handed pitchers', said({ ...scaleless, pool: 'pitchers', throws: 'L' }) === 'Left-handed pitchers');
+check('left-handed starters', said({ ...scaleless, pool: 'pitchers', throws: 'L' }) === 'Left-handed starters');
+check('all relievers', said({ ...scaleless, pool: 'pitchers', role: 'RP' }) === 'All relievers');
+check('both roles are pitchers', said({ ...scaleless, pool: 'pitchers', role: 'all' }) === 'All pitchers');
 check('each clause can be removed', sentenceOf(board, query, 'pct', '').filter((p) => p.filter).length === 2);
 
 console.log('nobody fits');
