@@ -110,6 +110,77 @@
   border-radius: 0;
 }
 
+/* Stats: a nav item that opens Player stats, Team stats and Projections. */
+.navmenu {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+}
+
+.navmenu__button {
+  gap: 5px;
+}
+
+.navmenu__chev {
+  display: grid;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.navmenu__chev[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.navmenu__pop {
+  position: absolute;
+  top: 100%;
+  left: -14px;
+  z-index: 30;
+  width: 290px;
+  background: var(--c-surface-raised);
+  border: 2px solid var(--c-ink);
+  box-shadow: var(--shadow-md);
+  animation: gamemenu-in var(--dur-fast) var(--ease-out);
+  transform-origin: top left;
+}
+
+.navmenu__item {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--c-hair);
+  text-align: left;
+  color: var(--c-ink);
+}
+
+.navmenu__item:last-child {
+  border-bottom: none;
+}
+
+.navmenu__item:hover,
+.navmenu__item:focus-visible {
+  background: var(--c-paper-2);
+  box-shadow: none;
+  outline: none;
+}
+
+.navmenu__item[data-current='true'] {
+  box-shadow: inset 4px 0 0 var(--c-red);
+}
+
+.navmenu__label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.navmenu__note {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--c-muted);
+}
+
 .appbar__spacer {
   flex: 1;
 }
@@ -5341,6 +5412,24 @@
     background: currentColor;
   }
 
+  .navmenu {
+    position: static;
+    flex: 1;
+  }
+
+  .navmenu__button {
+    width: 100%;
+  }
+
+  .navmenu__pop {
+    top: auto;
+    bottom: calc(100% + 2px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform-origin: bottom center;
+  }
+
   .shell {
     padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   }
@@ -5753,30 +5842,6 @@
 .pteams {
   padding: 10px 0;
   border-bottom: 1px solid var(--c-hair);
-}
-
-.pteams__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pteams__board {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1.5px solid var(--c-ink);
-  font-family: var(--font-num);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.pteams__board[aria-pressed='true'] {
-  background: var(--c-ink);
-  color: var(--c-paper);
 }
 
 .pteams__divisions {
@@ -7291,12 +7356,6 @@ button.psentence__term:hover {
   color: var(--c-red);
 }
 
-.players__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-}
-
 /* --- Projections --------------------------------------------------------------
    The Players page's table, with a headshot instead of the wheel and ranges
    beside the numbers. */
@@ -7687,6 +7746,15 @@ button.psentence__term:hover {
   max-width: 360px;
 }
 
+.about__tablewrap--tiers {
+  max-width: 460px;
+}
+
+.about__table--tiers td,
+.about__table--tiers th {
+  white-space: nowrap;
+}
+
 .about__tablewrap--data {
   max-height: 420px;
   overflow-y: auto;
@@ -7970,21 +8038,6 @@ button.psentence__term:hover {
 
 .ptable__pt[data-regular='false'] {
   color: var(--c-muted);
-}
-
-.players__copy {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--c-line-strong);
-  font-family: var(--font-num);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.players__copy:hover {
-  border-color: var(--c-ink);
 }
 
 @media (max-width: 760px) {

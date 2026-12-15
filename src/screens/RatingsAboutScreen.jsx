@@ -2,6 +2,8 @@ import { useAppState } from '../state/AppState.jsx';
 import report from '../data/ratingsReport.json';
 import { furthest, listed, padded, sharePct, signed } from '../data/ratingsReport.js';
 import { teamFor } from '../data/teamStyle.js';
+import { OVERALL_TIERS } from '../data/playerSearch.js';
+import { statsPage } from '../components/StatsMenu.jsx';
 import Scatter from '../components/Scatter.jsx';
 import { IconChevron } from '../components/Icons.jsx';
 
@@ -38,8 +40,13 @@ const r2 = (r) => Math.abs(r).toFixed(2);
 const war = (n) => n.toFixed(1).replace('-', '−');
 
 export default function RatingsAboutScreen() {
-  const { actions } = useAppState();
-  const { fits, clubs, hitters, pitchers, hitterParts: parts } = report;
+  const { state, actions } = useAppState();
+  const { fits, clubs, hitters, pitchers, hitterParts: parts, winsOverSeasons: over } = report;
+  const seasonRs = over.bySeason.map((s) => s.r);
+  // Back to whichever Stats page sent you here.
+  const back = statsPage({ ...state, screen: 'players' }) === 'teams' ? 'Team stats' : 'Player stats';
+  // A full season's WAR for a hitter at an Overall, off the line in the chart below.
+  const hitterWar = (overall) => fits.hitters.slope * overall + fits.hitters.intercept;
 
   const wins = furthest(clubs, fits.wins, (c) => c.overall, (c) => c.w);
   const scored = furthest(clubs, fits.runsScored, (c) => c.hitting, (c) => c.rs);
@@ -74,7 +81,7 @@ export default function RatingsAboutScreen() {
             <span className="backlink__icon" aria-hidden="true">
               <IconChevron size={13} dir="left" />
             </span>
-            Players
+            {back}
           </button>
           <h1 className="about__title">How Overall works</h1>
           <p className="page-head__deck">How the number is calculated, and how it lines up with wins, runs and WAR.</p>
@@ -85,7 +92,8 @@ export default function RatingsAboutScreen() {
       </div>
 
       <div className="about__facts" aria-label="Correlations at a glance">
-        <Fact r={fits.wins.r} label="Team Overall vs wins" sub={`${fits.wins.n} clubs`} />
+        <Fact r={fits.wins.r} label="Team Overall vs wins" sub={`${fits.wins.n} clubs, ${report.season}`} />
+        <Fact r={over.r} label="Team Overall vs wins" sub={`${over.n} club-seasons, ${over.seasons[0]}–${over.seasons[1]}`} />
         <Fact r={fits.runsScored.r} label="Team Hitting vs runs scored" sub={`${fits.runsScored.n} clubs`} />
         <Fact r={fits.hitters.r} label="Hitter Overall vs WAR" sub={`${fits.hitters.n} qualified`} />
         <Fact r={fits.pitchers.r} label="Pitcher Overall vs WAR" sub={`${fits.pitchers.n} qualified`} />
@@ -95,6 +103,44 @@ export default function RatingsAboutScreen() {
         share of the spread it explains, so {r2(fits.wins.r)} explains about {sharePct(fits.wins.r)}% of the spread in
         wins.
       </p>
+
+      <section className="about__section">
+        <h2 className="about__h2">Reading the number</h2>
+        <p className="about__text">
+          50 is average: the average hitter, the average starter or the average reliever, each counted by how much he
+          played, so an everyday player weighs more than a September call-up. That puts most part-timers below 50.
+          Ten points is about one standard deviation, and there is no ceiling or floor. Hover over (or tap) the number
+          on a player card for this key.
+        </p>
+        <div className="about__tablewrap about__tablewrap--tiers">
+          <table className="about__table about__table--tiers">
+            <thead>
+              <tr>
+                <th>Overall</th>
+                <th>Reads as</th>
+                <th className="about__num">Hitter WAR, full season</th>
+              </tr>
+            </thead>
+            <tbody>
+              {OVERALL_TIERS.map((t) => (
+                <tr key={t.range}>
+                  <td className="about__num">{t.range}</td>
+                  <td>{t.label}</td>
+                  <td className="about__num">
+                    {Number.isFinite(t.min) ? `${war(hitterWar(t.min))}+` : `under ${war(hitterWar(35))}`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="about__text">
+          The cuts follow the {report.season} ratings: about one regular in ten is 60 or better, a couple of dozen
+          players reach 70 and only a handful 80. The WAR column reads the line in the hitter chart below at the bottom
+          of each tier. A pitcher is rated within his role, so an 80 reliever is an elite reliever; his innings, not his
+          rating, decide how much that is worth.
+        </p>
+      </section>
 
       <section className="about__section">
         <h2 className="about__h2">How Overall is calculated</h2>
@@ -242,7 +288,19 @@ export default function RatingsAboutScreen() {
           over a season: a point of Hitting is about 12 runs (1.4 runs for each of a club’s ~6,100 plate appearances
           over 688), a point of Starters about 5 (1.3 points of FIP- over a rotation’s ~830 innings) and a point of
           Relievers about 4 (the bullpen’s ~630). That is 57%, 25% and 18%, and a point of Team Overall is about 22
-          runs, two wins. Each player counts for the club he is on now.
+          runs, two wins. Team Pitching, in the charts below, is Starters and Relievers together, weighted 25 to 18
+          the same way.
+        </p>
+        <p className="about__text">
+          On Team stats each player counts for the club he is on now, which is what “how good is this club” needs.
+          Checking a finished season needs the opposite, so on this page each player counts for every club he played
+          for, weighted by his time there: a player traded in July is split between his two clubs, and a free agent
+          who has since left still counts for the club he played for.
+        </p>
+        <p className="about__text">
+          Team Overall rates the players a club has used this season. Next season’s projected standings, under
+          Projections, are built separately: each player’s projection over the playing time he can expect, from the
+          club’s current 40-man roster.
         </p>
       </section>
 
@@ -269,6 +327,12 @@ export default function RatingsAboutScreen() {
           {sharePct(fits.wins.r)}% of the spread in wins. For scale, a club’s actual run differential explains{' '}
           {sharePct(report.runDifferentialVsWins)}% (r = {r2(report.runDifferentialVsWins)}). Overall measures talent,
           and a season’s wins also depend on sequencing and luck.
+        </p>
+        <p className="about__text">
+          One season is a small sample, and some seasons line up better than others. Rated the same way, every season
+          from {over.seasons[0]} to {over.seasons[1]} (without 2020’s 60 games) gives r = {r2(over.r)} over {over.n}{' '}
+          club-seasons, about {sharePct(over.r)}% of the spread in wins, with single seasons between{' '}
+          {r2(Math.min(...seasonRs))} and {r2(Math.max(...seasonRs))}.
         </p>
         <p className="about__text">
           Furthest above the line: {listed(wins.above.map((c) => `the ${club(c.team)} (${c.w} wins at ${c.overall.toFixed(1)})`))}.
@@ -392,9 +456,10 @@ export default function RatingsAboutScreen() {
           }}
         />
         <p className="about__text">
-          Qualified pitchers track WAR at r = {r2(fits.pitchers.r)}, about {sharePct(fits.pitchers.r)}% of the spread. A
-          pitcher’s value is mostly run prevention, which is 40% of his Overall, with whiffs, command and contact quality
-          behind it.
+          Qualified starters track WAR at r = {r2(fits.pitchers.r)}, about {sharePct(fits.pitchers.r)}% of the spread.
+          Overall is a rate, FIP- from ability, and WAR also counts innings, so of two starters with the same Overall
+          the one who threw more earns more WAR. Relievers are left out: few of them qualify, and their Overall is
+          measured against other relievers.
         </p>
       </section>
 

@@ -3,19 +3,20 @@ import { useLiveData } from '../state/LiveDataProvider.jsx';
 import { connectionLabel } from '../state/connectionLabel.js';
 import GameMenu from './GameMenu.jsx';
 import PlayerSearch from './PlayerSearch.jsx';
+import StatsMenu from './StatsMenu.jsx';
 
 const NAV = [
   { id: 'home', label: 'Home' },
   { id: 'live', label: 'Live' },
   { id: 'games', label: 'Games' },
-  { id: 'players', label: 'Players' },
+  { id: 'stats', label: 'Stats', menu: true }, // Player stats, Team stats, Projections
   { id: 'settings', label: 'Settings' },
 ];
 
 // Screens reached from another screen rather than from the nav. They keep
 // their parent's tab lit, so the header still says where you are instead of
 // going blank on a page that has no tab of its own.
-const NAV_PARENT = { leaderboard: 'home', ratings: 'players', projections: 'players' };
+const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats' };
 
 /* Feed tone → chip variant. Live is the red fill; anything still waiting on
    the feed gets the amber dot; settled states (final, pre-game) are a plain
@@ -41,7 +42,9 @@ export default function AppHeader() {
         </button>
 
         <nav className="appbar__nav" aria-label="Primary">
-          {NAV.map((item) => (
+          {NAV.map((item) => item.menu ? (
+            <StatsMenu key={item.id} current={currentNav === item.id} />
+          ) : (
             <button
               key={item.id}
               type="button"

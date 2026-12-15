@@ -37,6 +37,7 @@ export default function PlayersScreen() {
   const { state, actions } = useAppState();
   const { mode } = useLiveData();
   const view = state.playersView;
+  const clubs = view.view === 'teams' || isRoster(view);
   const change = actions.setPlayersView;
 
   const [payload, setPayload] = useState(null);
@@ -97,35 +98,20 @@ export default function PlayersScreen() {
     if (kept.length !== view.ratings.length) change({ ratings: kept });
   }, [board, view.view, view.pool, view.pos, view.ratings, change]);
 
-  const [copied, setCopied] = useState(false);
-  const copyLink = () => {
-    const done = () => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    };
-    navigator.clipboard?.writeText(window.location.href).then(done, () => window.prompt?.('Copy this link', window.location.href));
-  };
-
   return (
     <div className="players">
       <div className="page-head">
         <div>
-          <h1>Players</h1>
-          <p className="page-head__deck">Every rated big leaguer, found by what he can do.</p>
-          <div className="players__links">
-            <button type="button" className="players__how" onClick={() => actions.navigate('ratings')}>
-              How Overall works <span aria-hidden="true">→</span>
-            </button>
-            <button type="button" className="players__how" onClick={() => actions.navigate('projections')}>
-              Projections <span aria-hidden="true">→</span>
-            </button>
-          </div>
+          <h1>{clubs ? 'Teams' : 'Players'}</h1>
+          <p className="page-head__deck">
+            {clubs ? 'Every club, rated by the players it has used.' : 'Every rated big leaguer, found by what he can do.'}
+          </p>
+          <button type="button" className="players__how" onClick={() => actions.navigate('ratings')}>
+            How Overall works <span aria-hidden="true">→</span>
+          </button>
         </div>
         <div className="page-head__aside players__aside">
           {board && <span className="players__season">{board.season} season</span>}
-          <button type="button" className="players__copy" onClick={copyLink} aria-live="polite">
-            {copied ? 'Link copied' : 'Copy link'}
-          </button>
           <div className="segmented" role="group" aria-label="Rating scale">
             <button type="button" aria-pressed={scale === 'pct'} onClick={() => pickScale('pct')}>
               Percentile
@@ -137,7 +123,7 @@ export default function PlayersScreen() {
         </div>
       </div>
 
-      {mode === 'demo' && <p className="atbats__empty">The Players page needs the live backend.</p>}
+      {mode === 'demo' && <p className="atbats__empty">Stats need the live backend.</p>}
       {mode !== 'demo' && error && (
         <p className="notice">
           Couldn’t load the ratings: <code>{error}</code>{' '}

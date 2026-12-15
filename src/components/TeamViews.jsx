@@ -20,22 +20,13 @@ import { groupStyle } from './RatingsWheel.jsx';
 import TeamLogo from './TeamLogo.jsx';
 
 /* All thirty marks, by division, across the top of the page. Picking one is how
-   you answer "who's on this team?"; with other filters set it is one more. */
+   you answer "who's on this team?"; with other filters set it is one more. The
+   team leaderboard itself is Team stats, in the Stats menu. */
 export function TeamStrip({ view, onChange }) {
   const teamsOpen = view.view === 'teams';
   return (
     <section className="pteams" aria-label="Browse by team">
-      <div className="pteams__head">
-        <p className="u-kicker">Browse by team</p>
-        <button
-          type="button"
-          className="pteams__board"
-          aria-pressed={teamsOpen}
-          onClick={() => onChange({ view: teamsOpen ? 'players' : 'teams' })}
-        >
-          Team leaderboard <span aria-hidden="true">→</span>
-        </button>
-      </div>
+      <p className="u-kicker">Browse by team</p>
       <div className="pteams__divisions">
         {DIVISIONS.map((division) => (
           <div key={division.name} className="pteams__division">

@@ -1776,6 +1776,12 @@ quality allowed, the least repeatable thing a pitcher controls.
    runs, centred each season so wins equal losses. r 0.83 with wins.
    `scripts/backtest_team_projection.py` does the same for next season from
    40-man rosters and the card projections.
+   Team stats counts every player for the club he is on now; the How Overall
+   works report (`scripts/build_ratings_report.py`) instead counts him for
+   every club he played for, by his time there, so a finished season is not
+   judged on its winter's transactions (2026: r 0.645 by current club, about
+   0.71 by time played). It also rates every season from `--since` (2016)
+   the same way for a figure over many seasons, `winsOverSeasons`.
 
 Fielding rules that guard real cases: a hitter under **2 defensive outs per
 PA** is a DH (Yordan Alvarez fields 0.84, a regular ~5.9), so a few
@@ -1969,9 +1975,19 @@ reaches further below the healthy projection (−2.0 WAR) than above (+1.7).
 Choices that could change: leverage for relievers; an innings model that
 knows roles from depth charts (where MLB.com's lead comes from); rookies.
 
+### The Stats menu
+
+Stats in the header is a menu, not a page: Player stats (`/players`), Team
+stats (`/teams`, the club leaderboard; a club's roster counts as Team stats
+too) and Projections (`/projections`). It opens on hover with a mouse and on a
+tap or a key otherwise (`StatsMenu.jsx`); on a phone it opens upward from the
+bottom bar. Player and team stats are the one `PlayersScreen` in its two views,
+so the old Team leaderboard toggle on the page is gone. How Overall works keeps
+Stats lit and its back link returns to whichever of the two sent you.
+
 ### The Projections page
 
-`/projections` (linked from the Players page) ranks next season's projections
+`/projections` (Stats → Projections) ranks next season's projections
 for everyone on a roster: hitters by wRC+, pitchers by WAR with FIP- and
 innings beside it, sortable, with a team filter and starters/relievers for
 pitchers. `server/forecast_board.py` gathers the cards' own projections, so

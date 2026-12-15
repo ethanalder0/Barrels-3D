@@ -37,6 +37,10 @@ check('every club has its numbers', report.clubs.length === 30
   && report.clubs.every((c) => ['overall', 'hitting', 'pitching', 'w', 'l', 'rs', 'ra'].every((k) => typeof c[k] === 'number')));
 check('every point has a value on both axes', [...report.hitters, ...report.pitchers]
   .every((p) => typeof p.overall === 'number' && typeof p.war === 'number'));
+const over = report.winsOverSeasons;
+check('the many-season figure covers every season it names', over && over.n >= 30 && typeof over.r === 'number'
+  && over.bySeason.length >= 1 && over.bySeason.every((s) => s.season !== 2020 && s.n === 30 && typeof s.r === 'number')
+  && over.bySeason.at(-1).season === report.season && over.bySeason.at(-1).r === report.fits.wins.r);
 check('each hitter part has its spread', ['bat', 'defense', 'fielding', 'position', 'legs']
   .every((k) => report.hitterParts[k] && report.hitterParts[k].sd > 0));
 
