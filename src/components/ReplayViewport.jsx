@@ -274,6 +274,7 @@ export default function ReplayViewport({
   followLatest,
   onFollowLatest,
   highlights,
+  pick = 0,
   onHighlightNext,
 }) {
   const stageRef = useRef(null);
@@ -470,15 +471,18 @@ export default function ReplayViewport({
      highlights run, unique to that run: starting highlights on the play that
      is already on screen has to play it again, and the engine only replays a
      play it is handed under a new id. Stopping them keeps the id, so the play
-     on screen carries on rather than starting over. */
-  const pickRef = useRef({ id: null, run: null, eventId: null });
+     on screen carries on rather than starting over. Picking by hand the play
+     already on screen (`pick`, counted in AppState) plays it again the same
+     way. */
+  const pickRef = useRef({ id: null, run: null, pick: null, eventId: null });
   if (!following && atBat) {
     const p = pickRef.current;
-    if (p.id !== atBat.id || (highlights && p.run !== highlights)) {
+    if (p.id !== atBat.id || (highlights && p.run !== highlights) || (!highlights && p.pick !== pick)) {
       pickRef.current = {
         id: atBat.id,
         run: highlights ?? null,
-        eventId: highlights ? `pick:${atBat.id}#${highlights}` : `pick:${atBat.id}`,
+        pick,
+        eventId: highlights ? `pick:${atBat.id}#${highlights}` : `pick:${atBat.id}~${pick}`,
       };
     }
   }
@@ -530,7 +534,7 @@ export default function ReplayViewport({
       send('barrels:stage', current);
     }
     prevHudRef.current = hudRef.current;
-  }, [following, atBat, highlights, feedAtBats, feedGame, feedPlayers, feedReady]);
+  }, [following, atBat, highlights, pick, feedAtBats, feedGame, feedPlayers, feedReady]);
 
   /* --- Highlights --------------------------------------------------------
      Every play in the picker, oldest first, each one played to its end before

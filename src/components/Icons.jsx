@@ -50,6 +50,16 @@ export function IconChevron({ size = 16, dir = 'right' }) {
   );
 }
 
+/** Play again: an arrow coming round to its start. */
+export function IconReplay({ size = 16 }) {
+  return (
+    <svg viewBox="0 0 16 16" width={size} height={size} fill="none" aria-hidden="true">
+      <path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M4.4 1.9v2.9h2.9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function IconSearch({ size = 16 }) {
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} fill="none" aria-hidden="true">

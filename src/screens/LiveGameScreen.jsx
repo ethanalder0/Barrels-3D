@@ -88,6 +88,7 @@ export default function LiveGameScreen() {
             onFollowLatest={() => actions.setFollowLatest(true)}
             highlights={state.highlights}
             onHighlightNext={onHighlightNext}
+            pick={state.picks}
           />
           {/* Batted-ball strip (exit velo, launch angle, distance, barrel).
               Commented out, not deleted: the HUD already shows the same

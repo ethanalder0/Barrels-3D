@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
-import { IconChevron, IconPlay } from './Icons.jsx';
+import { IconChevron, IconPlay, IconReplay } from './Icons.jsx';
 import { scrollReplayIntoView } from './ReplayViewport.jsx';
 
 /**
@@ -11,6 +11,9 @@ import { scrollReplayIntoView } from './ReplayViewport.jsx';
  * plays, and the platform picker scrolls, type-searches and works on a phone
  * without any of that being rebuilt here. Plays are grouped by half-inning,
  * newest first, each reading "Result | Batter vs Pitcher".
+ *
+ * A select says nothing when the play already chosen is chosen again, so
+ * Play again (beside the arrows) is how to see the same play once more.
  *
  * Picking a play turns off follow-live, same as choosing one anywhere else;
  * the replay banner offers it back. It also scrolls the replay back into view,
@@ -79,6 +82,16 @@ export default function ActionReplay() {
             >
               <IconPlay stop={highlights} />
               {highlights ? 'Stop' : 'Highlights'}
+            </button>
+            <button
+              type="button"
+              className="actionreplay__step"
+              onClick={() => selected && play(selected.id)}
+              disabled={!selected}
+              aria-label="Play again"
+              title="Play this play again"
+            >
+              <IconReplay size={14} />
             </button>
             <button
               type="button"
