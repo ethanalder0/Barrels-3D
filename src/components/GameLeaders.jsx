@@ -84,7 +84,7 @@ export default function GameLeaders() {
                   type="button"
                   className="gameleaders__row"
                   aria-current={
-                    row.ab.id === state.selectedAtBatId && row.pitchNumber === state.selectedPitch
+                    row.ab.id === state.selectedAtBatId && (row.pitchNumber ?? null) === state.selectedPitch
                   }
                   onClick={() => {
                     // The pitch itself, not the at-bat it was part of.

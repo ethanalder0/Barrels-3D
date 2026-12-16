@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { BALL_RADIUS, sampleAt } from './trajectory.js';
 
-/* The ball is drawn at one fixed size, a little over life-size, everywhere
-   and from every camera.
+/* The ball is drawn at one fixed size through each pitch: never shrinking
+   or growing against the world as it flies.
 
    It used to be inflated with distance to hold a minimum on-screen size, the
    way a broadcast tracker does. That reads well for a lone dot in the sky and
@@ -21,9 +21,19 @@ import { BALL_RADIUS, sampleAt } from './trajectory.js';
    gets bigger on screen as it comes at the camera and smaller as it goes away,
    which is the one cue the eye uses to read where it is.
 
-   The scale stays above 1 so a pitch is still a visible dot at release on a
-   small screen. */
-const BALL_SCALE = 1.6;
+   That size is life-size, or as much bigger as it takes for the pitch to stay
+   PITCH_MIN_PX across where it is smallest on screen (wherever it is farthest
+   from the camera), up to BALL_SCALE. Behind the plate the ball is small at
+   release and gets the full 1.6. The broadcast shot looks in from 440 ft on a
+   2.6-degree lens, which already makes a life-size ball five pixels across on
+   a desktop stage: at 1.6 there it was as big as the batter's fists. On a
+   phone, where the stage is half the height, it is let grow again.
+
+   Worked out from the camera as it stands, which during a pitch does not move,
+   and held from contact on, so a camera that moves to follow a ball in play
+   does not change the ball's size with it. */
+const BALL_SCALE = 1.6; // the most a pitch is ever enlarged, times life-size
+const PITCH_MIN_PX = 5; // smallest on-screen diameter a pitch is enlarged to keep, px
 
 /* Once it is hit, and only then, a ball far from the camera is allowed to grow
    so it never drops below FAR_MIN_PX across: at 300 ft from a following
@@ -303,12 +313,14 @@ export function createBall() {
   };
 
   let path = null;
+  let heldScale = null; // the pitch's size, kept from contact on (see pitchScale)
   let gone = null; // { index, t, at, vel, fade } for a home run — see GONE_FADE
   let spinAxis = new THREE.Vector3(1, 0, 0);
   let spinRate = 0; // rad/s
 
   function setPath(next) {
     path = next;
+    heldScale = null;
     group.visible = !!path;
     if (!path) return;
 
@@ -398,20 +410,42 @@ export function createBall() {
     trailGeometry.setDrawRange(0, gone ? Math.min(n, gone.index + 1) : n);
   }
 
-  /* Fixed size until contact. After it, the size that keeps the ball
-     FAR_MIN_PX across from this camera, never below the fixed size and never
-     above FAR_MAX_SCALE. Let in over FAR_RAMP so a camera that is already far
-     away at contact (the broadcast shot) does not see the ball jump. */
+  /* The pitch's size for this camera: life-size, or enough bigger to keep it
+     PITCH_MIN_PX across at the point of the pitch farthest from the camera
+     (its release from behind the plate, the plate from centre field), and
+     never more than BALL_SCALE. */
   const scratch = new THREE.Vector3();
+  const spanOf = (camera) => 2 * Math.tan((camera.fov * Math.PI) / 360); // view height at unit depth
+  function pitchScale(camera) {
+    if (!camera || !path?.samples?.length) return BALL_SCALE;
+    const first = path.samples[0];
+    const plateTime = path.crossingTime ?? path.contactTime ?? path.samples[path.samples.length - 1].t;
+    const plate = sampleAt(path, plateTime);
+    const far = Math.max(
+      camera.position.distanceTo(scratch.set(first.x, first.y, first.z)),
+      camera.position.distanceTo(scratch.set(plate.x, plate.y, plate.z)),
+    );
+    const lifePx = (2 * BALL_RADIUS * viewportHeight) / (far * spanOf(camera));
+    return Math.min(BALL_SCALE, Math.max(1, PITCH_MIN_PX / lifePx));
+  }
+
+  /* The pitch's size until contact. After it, the size that keeps the ball
+     FAR_MIN_PX across from this camera, never below the pitch's size and
+     never above FAR_MAX_SCALE. Let in over FAR_RAMP so a camera that is
+     already far away at contact (the broadcast shot) does not see the ball
+     jump. */
   function scaleAt(t, camera) {
     const contact = path.contactTime;
-    if (contact == null || t <= contact || !camera) return BALL_SCALE;
-    const span = 2 * Math.tan((camera.fov * Math.PI) / 360); // view height at unit depth
+    if (contact == null || t <= contact || !camera) {
+      heldScale = pitchScale(camera);
+      return heldScale;
+    }
+    const base = heldScale ?? pitchScale(camera);
     const distance = camera.position.distanceTo(mesh.getWorldPosition(scratch));
-    const needed = (FAR_MIN_PX * distance * span) / (2 * BALL_RADIUS * viewportHeight);
-    const far = Math.min(FAR_MAX_SCALE, Math.max(BALL_SCALE, needed));
+    const needed = (FAR_MIN_PX * distance * spanOf(camera)) / (2 * BALL_RADIUS * viewportHeight);
+    const far = Math.min(FAR_MAX_SCALE, Math.max(base, needed));
     const ramp = Math.min(1, (t - contact) / FAR_RAMP);
-    return BALL_SCALE + (far - BALL_SCALE) * ramp;
+    return base + (far - base) * ramp;
   }
 
   /** Settings -> Replay -> Ball trail. The ball and its landing ring stay. */

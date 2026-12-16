@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
 import { INITIAL_PROJECTIONS, KEPT, pageOf, readUrl, writeUrl } from './urlState.js';
+import { markWelcomed, wasWelcomed } from '../data/welcome.js';
 import { atBats, defaultGameId } from '../data/stubs.js';
 import { readReplayOptions } from '../data/liveClient.js';
 import { readFavorites, toggleFavorite, writeFavorites } from '../data/favorites.js';
@@ -15,12 +16,13 @@ import { INITIAL_VIEW } from '../data/playerBoard.js';
 --------------------------------------------------------------------------- */
 
 /* Where the address bar says to start. A shared link (anything but the bare
-   home page) opens straight on what it names, past the splash. */
+   home page) opens straight on what it names, past the splash, and so does
+   any visit after a browser's first (data/welcome.js). */
 const fromAddress = typeof window === 'undefined' ? {} : readUrl(window.location.pathname, window.location.search);
 
 const initialState = {
   screen: fromAddress.screen ?? 'home', // 'home' | 'live' | 'games' | 'players' | 'ratings' | 'projections' | 'settings' | 'leaderboard'
-  entered: fromAddress.entered ?? false, // past the splash; nothing is fetched until then
+  entered: fromAddress.entered || wasWelcomed(), // past the splash; nothing is fetched until then
   selectedGameId: fromAddress.selectedGameId ?? defaultGameId,
   selectedAtBatId: atBats[0].id,
   /* One pitch of the selected at-bat to replay instead of the whole thing, by
@@ -28,6 +30,9 @@ const initialState = {
      whose fastest pitch or swing is often not the one that ended the at-bat.
      Any other pick clears it. */
   selectedPitch: null,
+  /* Counts plays picked by hand. Picking the play already on screen changes
+     nothing else, so this is what tells the replay to start it over. */
+  picks: 0,
   /* Which day's scoreboard the games screen is showing. null means today, so
      the common case needs no date in state and the app opens on today without
      having to know what today is. Seeded from ?date= so the URL still works. */
@@ -113,6 +118,7 @@ function reducer(state, action) {
         ...state,
         selectedAtBatId: action.atBatId,
         selectedPitch: action.pitch ?? null,
+        picks: action.auto || action.highlight ? state.picks : state.picks + 1,
         followLatest: !!action.auto,
         highlights: action.highlight ? state.highlights : null,
       };
@@ -196,6 +202,11 @@ export function AppStateProvider({ children }) {
     else window.history.replaceState(null, '', url);
   }, [state.entered, state.screen, state.playersView, state.projectionsView, state.playerCardId, state.leaderboard,
     state.selectedGameId, state.scoreboardDate, kept]);
+
+  // Once in, by the splash or a shared link, this browser has had its welcome.
+  useEffect(() => {
+    if (state.entered) markWelcomed();
+  }, [state.entered]);
 
   useEffect(() => {
     const onPop = () => dispatch({ type: 'fromUrl', patch: readUrl(window.location.pathname, window.location.search) });
