@@ -21,7 +21,8 @@ import { atBats } from '../../data/stubs.js';
 import { fromHitGrid, thetaOf } from '../field/spec.js';
 import { ballParamsFromAtBat } from './fromAtBat.js';
 import { liveAtBats, inPlayVague, inPlayDetailed } from './fixtures.js';
-import { solveTrajectory, sampleAt, nominalSpin } from './trajectory.js';
+import { solveTrajectory, sampleAt, nominalSpin, wallContact } from './trajectory.js';
+import { parkFor } from '../field/park.js';
 import { solvePitch, PLATE_FRONT_Z } from '../pitch/trajectory.js';
 import { buildPlay, isAwaitingDetail, playKey } from '../play.js';
 import { FINISH_TAIL, WINDUP_LEAD_IN } from '../tuning.js';
@@ -584,6 +585,142 @@ check(
   mid.y > 10,
   `t = ${mid.t.toFixed(2)} s, y = ${f1(mid.y)} ft`,
 );
+
+/* --- 8. Home runs and the wall ------------------------------------------ */
+
+/* Real plays from June 2026, each one the replay used to get wrong. Before
+   this section existed, 71 of that month's 1031 home runs were drawn inside
+   the park, and 236 balls that stayed in play were drawn clearing the wall. */
+console.log('\nhome runs and the wall (real June 2026 plays)');
+
+const real = (result, venue, launchSpeed, launchAngle, totalDistance, x, y, detail = '') => ({
+  ab: {
+    result,
+    detail,
+    hit: { launchSpeed, launchAngle, totalDistance, coordinates: { x, y } },
+  },
+  park: parkFor(venue),
+});
+
+/** Height over (+) or under (-) the top of the wall where a path reaches it. */
+function overWall(path, park) {
+  for (const s of path.samples) {
+    const theta = thetaOf(s.x, s.z);
+    if (Math.abs(theta) <= 45 && Math.hypot(s.x, s.z) >= park.fenceDistance(theta) - 0.5) {
+      return s.y - park.fenceHeight(theta);
+    }
+  }
+  return null;
+}
+
+/** Whether any step of a path goes through the wall below its top. */
+function throughTheWall(path, park) {
+  const s = path.samples;
+  for (let i = 1; i < s.length; i++) {
+    if (wallContact(park, [s[i - 1].x, s[i - 1].y, s[i - 1].z], [s[i].x, s[i].y, s[i].z])) return true;
+  }
+  return false;
+}
+
+const homers = [
+  // 445 ft liner, 21 deg: past the spin cap, so it fell to `ground` and rolled
+  // through the wall from one foot short of it. The play this section is for.
+  ['Duran off Nance, Fenway', real('Home Run', 'Fenway Park', 109.0, 21, 445, 140.08, 19.31), true],
+  // 36 deg: carry peaks at ~2200 rpm and falls after, so the top of the spin
+  // range was not the longest flight and the bracket missed a reachable 410.
+  ['Mack, Nationals Park', real('Home Run', 'Nationals Park', 106.7, 36, 410, 160.26, 36.57), true],
+  // The number (363) is short of Target Field's modelled wall (371).
+  ['Vargas, Target Field', real('Home Run', 'Target Field', 102.9, 20, 363, 53.05, 68.07), false],
+  // Outflies its 355 with no spin at all: was an "intercept", frozen 80 ft up.
+  ["O'Hearn, PNC Park", real('Home Run', 'PNC Park', 102.4, 40, 355, 226.22, 95.25), false],
+  // Landed on its number but met the Monster 10 ft below the top on the way.
+  ['Contreras, Fenway', real('Home Run', 'Fenway Park', 104.3, 41, 376, 90.89, 50.03), false],
+];
+for (const [label, { ab, park }, onTheNumber] of homers) {
+  const params = ballParamsFromAtBat(ab);
+  const path = solveTrajectory(params, park);
+  const over = overWall(path, park);
+  check(`${label}: drawn as a home run`, path.gone && path.mode === 'homer', `mode ${path.mode}`);
+  check(
+    `  clears the wall`,
+    over != null && over >= 1.5,
+    `${over == null ? 'never reached it' : `${f1(over)} ft over`}, landed ${f1(path.carry)} ft`,
+  );
+  if (onTheNumber) {
+    check(
+      `  lands on the tracked distance`,
+      Math.abs(path.carry - params.distance) < 3,
+      `tracked ${f1(params.distance)}, landed ${f1(path.carry)}`,
+    );
+  }
+}
+const duran = solveTrajectory(ballParamsFromAtBat(homers[0][1].ab), homers[0][1].park);
+check(
+  'Duran needed less than 4500 rpm and no change to the air',
+  duran.spinRpm < 4500 && duran.dragScale == null,
+  `${Math.round(duran.spinRpm)} rpm`,
+);
+
+/* Off the wall. Caleb Durbin's 342 ft liner at Fenway projects to land 24 ft
+   behind the Green Monster, and was drawn flying straight through it. */
+{
+  const { ab, park } = real('Double', 'Fenway Park', 99.9, 20, 342, 62.62, 92.39);
+  const path = solveTrajectory(ballParamsFromAtBat(ab), park);
+  const at = path.wall;
+  const theta = at ? thetaOf(at.x, at.z) : 0;
+  check('a double off the Monster hits the wall', !!at && !path.gone, at ? `at ${f1(at.y)} ft up` : 'no contact');
+  check(
+    '  below the top of it',
+    !!at && at.y < park.fenceHeight(theta),
+    at ? `${f1(at.y)} of ${park.fenceHeight(theta)} ft` : '',
+  );
+  check(
+    '  and comes back toward the infield',
+    !!at && path.endDistance < Math.hypot(at.x, at.z) - 10,
+    at ? `hit at ${f1(Math.hypot(at.x, at.z))} ft, rests at ${f1(path.endDistance)} ft` : '',
+  );
+  check('  the marker is where it hit', !!at && Math.abs(path.trackedDistance - Math.hypot(at.x, at.z)) < 1);
+}
+
+/* A ball that stayed in play is not drawn clearing the wall, even when the
+   model's arc would have. Dillon Dingler's 412 ft double at Tropicana. */
+{
+  const { ab, park } = real('Double', 'Tropicana Field', 109.2, 24, 412, 95.55, 35.06);
+  const path = solveTrajectory(ballParamsFromAtBat(ab), park);
+  check('a double whose arc cleared the wall stays in the park', !path.gone && !!path.wall, `mode ${path.mode}`);
+}
+
+/* An inside-the-park home run stayed in the park. */
+{
+  const { ab, park } = real(
+    'Home Run', 'Wrigley Field', 98.0, 45, 358, 124.6, 51.96,
+    'Shea Langeliers hits an inside-the-park home run (16) on a fly ball to center field.',
+  );
+  const params = ballParamsFromAtBat(ab);
+  check('an inside-the-park home run is not flown out', params.homeRun === false && !solveTrajectory(params, park).gone);
+}
+
+/* The home-run flag is unknown, not false, before the play is over: a ball
+   in flight mid-play must not be held in the park on a guess. */
+check(
+  'no home-run flag before the result is known',
+  ballParamsFromAtBat({ ...homers[0][1].ab, result: 'At bat' }).homeRun === null,
+);
+
+/* Nothing goes through a wall below its top: every path above, every stub. */
+{
+  const all = [
+    ...homers.map(([, { ab, park }]) => [ab, park]),
+    ...[real('Double', 'Fenway Park', 99.9, 20, 342, 62.62, 92.39)].map(({ ab, park }) => [ab, park]),
+    ...liveAtBats.map((ab) => [ab, parkFor('Fenway Park')]),
+    ...atBats.map((ab) => [ab, parkFor('Fenway Park')]),
+  ];
+  const through = all.filter(([ab, park]) => {
+    const params = ballParamsFromAtBat(ab);
+    return params && throughTheWall(solveTrajectory(params, park), park);
+  });
+  check('no flight passes through a wall below its top', through.length === 0, `${through.length} did`);
+}
 
 console.log(`\n${failures === 0 ? 'all checks passed' : `${failures} CHECK(S) FAILED`}\n`);
 process.exit(failures === 0 ? 0 : 1);

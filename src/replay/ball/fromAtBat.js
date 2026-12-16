@@ -84,6 +84,14 @@ export function ballParamsFromAtBat(atBat) {
        states, not a guess about physics, and without it every routine fly out
        trundled another thirty feet as though it had been dropped. */
     caught: CAUGHT_ON_THE_FLY.test(atBat.result ?? ''),
+    /* Whether the ball left the park: true, false, or null while the play is
+       still going and the result is not an outcome yet. The second outcome
+       label the solver takes, for the same reason as `caught`: it is a fact
+       the feed states. A home run must be shown clearing the wall, and a ball
+       that stayed in play must not be, whatever the model's arc would have
+       done on its own. An inside-the-park home run stayed in the park, so it
+       is not one here. */
+    homeRun: homeRunOf(atBat),
     sprayKnown: hasCoords,
     distanceKnown: stated != null,
     /* Which number won, so the selftest and the lab can show when the stated
@@ -112,6 +120,17 @@ const clampSpray = (deg) => Math.max(-45, Math.min(45, deg));
    are deliberately NOT here: the ball reached the fielder along the ground,
    which the ground mode already models by stopping it there. */
 const CAUGHT_ON_THE_FLY = /fly\s?out|pop\s?out|line\s?out|sac(rifice)?\s?fly|flyball|caught/i;
+
+/* What `result` holds before a play is over (server/projection.py): no outcome
+   yet, so nothing is known about the wall either way. */
+const NO_OUTCOME = /^\s*(at bat|—|-)?\s*$/i;
+
+function homeRunOf(atBat) {
+  const result = atBat.result ?? '';
+  if (NO_OUTCOME.test(result)) return null;
+  if (!/home\s?run/i.test(result)) return false;
+  return !/inside[- ]the[- ]park/i.test(atBat.detail ?? '');
+}
 
 /** How far from home the hit grid says the play was made. */
 function coordinateDistance(coords) {

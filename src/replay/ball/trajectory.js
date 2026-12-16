@@ -36,6 +36,20 @@
                 then bounce and roll, solving the rolling friction to stop on
                 the number.
 
+     homer      The feed says the ball left the park. Then the one thing the
+                replay must get right is that it clears the wall, so this mode
+                lands the ball on the tracked distance where it can and past
+                the wall where it cannot, and never falls back to `ground` or
+                `intercept` — a home run drawn landing short and rolling
+                through the fence was the bug that added this mode.
+
+   THE WALL. A ball that meets the outfield wall below its top comes back off
+   it (see wallContact). The solve itself flies through walls: Statcast's
+   distance is a projection to where the ball would have come down on open
+   ground, so that is what the solve matches. The wall then interrupts the
+   flight that is drawn. A ball the feed says stayed in play is also kept from
+   clearing the wall in the model; see keepInPark.
+
    What is NOT modelled, and is a deliberate omission rather than an oversight:
    sidespin. A real ball hooks toward the foul line it was pulled to. Nothing
    in the feed measures it, so inventing a hook would be inventing data. The
@@ -45,7 +59,7 @@
    Units are feet, seconds, and slugs, consistent with field/spec.js.
 --------------------------------------------------------------------------- */
 
-import { thetaOf } from '../field/spec.js';
+import { thetaOf, polar } from '../field/spec.js';
 import { createPark } from '../field/park.js';
 
 /* --- Physical constants ------------------------------------------------- */
@@ -94,7 +108,13 @@ const CD = 0.385;
    Absolute calibration is the less critical half: the solver adjusts spin to
    hit a known distance, so an error here surfaces as an implausible spin in
    the result rather than as a wrong landing point. That is what `spinRpm` is
-   in the output for. */
+   in the output for.
+
+   Monotonic in lift is not the same as monotonic in carry. Above about 30
+   degrees, more backspin keeps lifting the ball but sends it up rather than
+   out: 106.7 mph at 36 degrees carries furthest at around 2200 rpm, and less
+   at 3800. The solver finds that peak (see `farthest`) rather than assuming
+   the top of the spin range is the longest flight. */
 const CL_MAX = 0.5;
 const S_HALF = 0.26;
 const liftCoefficient = (s) => (CL_MAX * s) / (S_HALF + s);
@@ -167,6 +187,43 @@ const LOFTED_ANGLE = 20; // degrees
    Past this the flight stops looking like a baseball, so it gives up. */
 const DRAG_BOUNDS = [1, 6];
 
+/* How far a fly ball's air may be thinned to reach its tracked distance when
+   no backspin in range gets it there. The drag coefficient is calibrated at
+   its limit (see CD), so the longest drives land a little past the model's
+   reach: in June 2026 a quarter of all home runs did, and fell to `ground`
+   mode, drawn landing short and rolling the rest. Home runs now have their
+   own solve; this is the same rescue for a fly ball that stayed in play, a
+   400 ft double to the center-field wall, so it flies into the wall instead
+   of rolling up to it. A few percent less drag is a smaller lie than a fly
+   ball that rolls 40 ft. Past this floor the ball really is short of the
+   number and `ground` takes it as before. */
+const FLY_DRAG_MIN = 0.8;
+
+/* A home run. It must clear the wall, so the solve gets more room than any
+   other ball: more spin, thinner air to reach a long number and thicker to
+   come down on a short one. A short number on a home run is common -- one
+   that lands in a front row above a high wall has a projected distance that
+   barely reaches it.
+
+   `pastWall` is where a home run lands at the least when the tracked number
+   is short of the park's wall in the model: five-number park outlines are a
+   few feet out in the corners, and the feed is right that it went out.
+   `clearance` is how far over the top of the wall it must pass. */
+const HOME_RUN = { spinMax: 4500, dragRange: [0.6, 1.6], pastWall: 10, clearance: 2 };
+
+/* A ball the feed says stayed in play, but whose modelled arc clears the wall,
+   is brought down until it meets the wall at least this far below the top.
+   This was 236 of 19,592 balls in play across June 2026, nearly all doubles
+   and triples, drawn as home runs. */
+const WALL_BALL_UNDER = 1.5; // ft
+
+/* Off the wall. The part of the ball's speed into the wall comes back at
+   `restitution`; the speed along it and the vertical speed keep `friction`.
+   One wall for every park: padding and the Monster's metal do differ, but
+   nothing in the feed measures a carom, and one plausible bounce is better
+   than thirty invented ones. */
+const WALL = { restitution: 0.45, friction: 0.8 };
+
 const DT = 1 / 480; // integration step
 const OUT_HZ = 120; // sample rate of the returned path
 const MAX_TIME = 15; // s, a hard stop so nothing can loop forever
@@ -183,6 +240,90 @@ const unit = (v) => {
   const n = norm(v);
   return n < 1e-9 ? [0, 0, 0] : [v[0] / n, v[1] / n, v[2] / n];
 };
+const lerp = (a, b, f) => a.map((c, k) => c + (b[k] - c) * f);
+
+/* --- The outfield wall --------------------------------------------------- */
+
+/**
+ * The wall's inward normal at angle `theta`: horizontal, pointing back toward
+ * home.
+ *
+ * Not the radial direction. That is right only for a wall that is an arc
+ * around home plate, and the walls that matter most are not: the Monster is a
+ * straight run at 37 degrees to the foul line, and a ball coming off it
+ * radially would come off at the wrong angle. The tangent from two nearby
+ * points on the wall gives the normal of whatever shape the park actually has.
+ */
+function wallNormal(park, theta) {
+  const e = 0.25;
+  const a = polar(theta - e, park.fenceDistance(theta - e));
+  const b = polar(theta + e, park.fenceDistance(theta + e));
+  let nx = -(b.z - a.z);
+  let nz = b.x - a.x;
+  const n = Math.hypot(nx, nz) || 1;
+  nx /= n;
+  nz /= n;
+  const mid = polar(theta, 1);
+  if (nx * mid.x + nz * mid.z > 0) {
+    nx = -nx;
+    nz = -nz;
+  }
+  return [nx, 0, nz];
+}
+
+/**
+ * Where a step from `a` to `b` reaches the outfield wall, or null if it does
+ * not. Only a step from inside to outside counts, and only in fair territory:
+ * once out, a ball does not meet the wall again from behind.
+ *
+ * Heights are left to the caller. See wallContact for a ball that hits it, and
+ * overTheWall for how far a flight clears it.
+ */
+function wallCrossing(park, a, b) {
+  const thetaB = thetaOf(b[0], b[2]);
+  if (Math.abs(thetaB) > 45) return null;
+  const outB = Math.hypot(b[0], b[2]) - (park.fenceDistance(thetaB) - BALL_RADIUS);
+  if (outB < 0) return null;
+  const outA = Math.hypot(a[0], a[2]) - (park.fenceDistance(thetaOf(a[0], a[2])) - BALL_RADIUS);
+  if (outA >= 0) return null;
+  const f = -outA / (outB - outA);
+  const at = lerp(a, b, f);
+  return { f, at, theta: thetaOf(at[0], at[2]) };
+}
+
+/** A step that hits the wall below its top, or null. `at` is nudged back off
+ *  the wall so the next step starts in front of it. */
+export function wallContact(park, a, b) {
+  const c = wallCrossing(park, a, b);
+  if (!c || c.at[1] >= park.fenceHeight(c.theta)) return null;
+  const normal = wallNormal(park, c.theta);
+  return { ...c, normal, at: [c.at[0] + normal[0] * 0.05, c.at[1], c.at[2] + normal[2] * 0.05] };
+}
+
+/** How far over (+) or under (-) the top of the wall a path passes, in ft;
+ *  null if it never reaches the wall. */
+function overTheWall(park, samples) {
+  for (let i = 1; i < samples.length; i++) {
+    const p = samples[i - 1];
+    const q = samples[i];
+    const c = wallCrossing(park, [p.x, p.y, p.z], [q.x, q.y, q.z]);
+    if (c) return c.at[1] - park.fenceHeight(c.theta);
+  }
+  return null;
+}
+
+/** Velocity coming off the wall. */
+function offTheWall(vel, normal) {
+  const into = vel[0] * normal[0] + vel[2] * normal[2]; // < 0: toward the wall
+  if (into >= 0) return vel;
+  const along = [vel[0] - into * normal[0], vel[2] - into * normal[2]];
+  const back = -into * WALL.restitution;
+  return [
+    along[0] * WALL.friction + back * normal[0],
+    vel[1] * WALL.friction,
+    along[1] * WALL.friction + back * normal[2],
+  ];
+}
 
 /* --- Integration -------------------------------------------------------- */
 
@@ -230,8 +371,12 @@ export function step(pos, vel, axis, spinRad, dragScale, dt, liftScale = 1) {
 /**
  * Fly the ball until it touches the ground, recording the path.
  * Returns the samples, the moment of first contact, and the state there.
+ *
+ * With `wall` (a park), the flight also ends if it hits the outfield wall
+ * below the top. Then `wall` in the result is the point of contact, `hangTime`
+ * is when it happened, and `vel` is already the velocity coming off it.
  */
-function flight({ exitVelo, launchAngle, sprayAngle, spinRpm, contactHeight, dragScale, origin }) {
+function flight({ exitVelo, launchAngle, sprayAngle, spinRpm, contactHeight, dragScale, origin, wall = null }) {
   const speed = (exitVelo * 5280) / 3600; // mph -> ft/s
   const theta = (launchAngle * Math.PI) / 180;
   const phi = (sprayAngle * Math.PI) / 180;
@@ -259,6 +404,21 @@ function flight({ exitVelo, launchAngle, sprayAngle, spinRpm, contactHeight, dra
   for (; t < MAX_TIME; i++) {
     const [nextPos, nextVel] = step(pos, vel, axis, spinRad, dragScale, DT);
 
+    const hit = wall && wallContact(wall, pos, nextPos);
+    if (hit) {
+      t += DT * hit.f;
+      const contact = { t, x: hit.at[0], y: hit.at[1], z: hit.at[2] };
+      samples.push(contact);
+      return {
+        samples,
+        hangTime: t,
+        pos: hit.at,
+        vel: offTheWall(lerp(vel, nextVel, hit.f), hit.normal),
+        grounded: false,
+        wall: contact,
+      };
+    }
+
     if (nextPos[1] <= BALL_RADIUS && nextVel[1] < 0) {
       // Land on the exact crossing rather than the step that overshot it.
       const f = (pos[1] - BALL_RADIUS) / (pos[1] - nextPos[1]);
@@ -281,11 +441,13 @@ function flight({ exitVelo, launchAngle, sprayAngle, spinRpm, contactHeight, dra
  * Bounce and roll from a ground contact until the ball stops.
  *
  * `rollFriction` is in g, and is the knob the ground mode solves on.
- * `maxDistance` stops the roll at the wall — without it a ball that lands near
- * the track keeps rolling straight through the fence and out into the stands,
- * which looks exactly as broken as it sounds.
+ * `wall` (a park) puts the outfield wall in the way: a ball that bounces or
+ * rolls into it comes back off it. Without one a ball that lands near the
+ * track keeps rolling straight through the fence and out into the stands,
+ * which looks exactly as broken as it sounds. Leave it out only for a ball
+ * that is already past the wall.
  */
-function groundPhase(start, startVel, startTime, surface, out, maxDistance = Infinity) {
+function groundPhase(start, startVel, startTime, surface, out, wall = null) {
   const rollFriction = surface.roll;
   let pos = [...start];
   let vel = [...startVel];
@@ -300,7 +462,11 @@ function groundPhase(start, startVel, startTime, surface, out, maxDistance = Inf
     if (bouncing) {
       // In the air between hops: gravity and drag only, spin is spent.
       const [nextPos, nextVel] = step(pos, vel, [0, 0, 0], 0, 1, DT);
-      if (nextPos[1] <= BALL_RADIUS && nextVel[1] < 0) {
+      const hit = wall && wallContact(wall, pos, nextPos);
+      if (hit) {
+        pos = hit.at;
+        vel = offTheWall(lerp(vel, nextVel, hit.f), hit.normal);
+      } else if (nextPos[1] <= BALL_RADIUS && nextVel[1] < 0) {
         pos = [nextPos[0], BALL_RADIUS, nextPos[2]];
         /* A ball does not bounce the same off every impact: it gives back
            less of a hard hit. A flat restitution sent steep chops (and every
@@ -317,12 +483,18 @@ function groundPhase(start, startVel, startTime, surface, out, maxDistance = Inf
       const decel = rollFriction * G * DT;
       const scale = Math.max(0, (speed - decel) / speed);
       vel = [vel[0] * scale, 0, vel[2] * scale];
-      pos = [pos[0] + vel[0] * DT, BALL_RADIUS, pos[2] + vel[2] * DT];
+      const next = [pos[0] + vel[0] * DT, BALL_RADIUS, pos[2] + vel[2] * DT];
+      const hit = wall && wallContact(wall, pos, next);
+      if (hit) {
+        pos = [hit.at[0], BALL_RADIUS, hit.at[2]];
+        vel = offTheWall(vel, hit.normal);
+      } else {
+        pos = next;
+      }
     }
 
     t += DT;
     if (i++ % every === 0) out.push({ t, x: pos[0], y: pos[1], z: pos[2] });
-    if (Math.hypot(pos[0], pos[2]) >= maxDistance) break; // into the wall
   }
   out.push({ t, x: pos[0], y: pos[1], z: pos[2] });
   return { t, pos };
@@ -357,6 +529,51 @@ function crossing(samples, d) {
 function truncate(samples, at) {
   return [...samples.slice(0, at.index), { t: at.t, x: at.x, y: at.y, z: at.z }];
 }
+
+/* --- Root finding ------------------------------------------------------- */
+
+/**
+ * Find where `g(x).y` reaches `goal` between `a` and `b`, given g at both ends
+ * (`ga`, `gb`) on opposite sides of the goal. Returns the evaluation closest to
+ * the goal: within `tol` unless `maxIter` ran out first.
+ *
+ * Every evaluation here is a whole flight, about a millisecond each, and every
+ * curve searched -- carry against spin, carry against drag, height at the wall
+ * against landing distance -- is smooth and monotonic across its bracket. That
+ * is the case regula falsi is fast on, and bisection is not. A bisection to a
+ * fraction of a foot took 13 to 30 flights; this takes 3 to 6. The Illinois
+ * step (halving the end that has not moved) keeps it from stalling when the
+ * curve bends, which a plain secant can.
+ */
+function seek(g, a, ga, b, gb, goal, tol, maxIter = 24) {
+  let fa = ga.y - goal;
+  let fb = gb.y - goal;
+  let best = Math.abs(fa) <= Math.abs(fb) ? ga : gb;
+  let side = 0;
+  for (let i = 0; i < maxIter && Math.abs(best.y - goal) > tol && fa !== fb; i++) {
+    const x = (a * fb - b * fa) / (fb - fa);
+    const gx = g(x);
+    const fx = gx.y - goal;
+    if (Math.abs(fx) < Math.abs(best.y - goal)) best = gx;
+    if (fx === 0) break;
+    if (fx * fb > 0) {
+      b = x;
+      fb = fx;
+      if (side === -1) fa /= 2;
+      side = -1;
+    } else {
+      a = x;
+      fa = fx;
+      if (side === 1) fb /= 2;
+      side = 1;
+    }
+  }
+  return best;
+}
+
+/* How close a solve lands to its number before it stops, ft. Well inside the
+   2 ft a solve must reach to count as solved. */
+const LAND_TOL = 0.25;
 
 function apexOf(samples) {
   let best = samples[0];
@@ -393,12 +610,20 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
     dragScale: p.dragScale ?? 1,
   };
 
-  const fly = (spinRpm) => flight({ ...base, spinRpm });
+  /* `drag` multiplies the park's own; `wall` is the park when the flight
+     being drawn should meet its wall. Every flight the solve MEASURES leaves
+     it out, because the number being matched is a projection to open ground
+     (see THE WALL, at the top of this file). */
+  const fly = (spinRpm, drag = 1, wall = null) =>
+    flight({ ...base, spinRpm, dragScale: base.dragScale * drag, wall });
   const nominal = p.spinRpm ?? nominalSpin(p.launchAngle);
 
   // The natural flight, before any distance is imposed on it.
   const natural = fly(nominal);
   const naturalCarry = groundDistance(natural.samples[natural.samples.length - 1]);
+
+  // The wall this ball is headed for.
+  const fenceAt = park.fenceDistance(base.sprayAngle);
 
   /**
    * Attach the measurements every caller wants to a solved path.
@@ -407,7 +632,9 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
    * happen, because which one the feed's distance refers to depends on the
    * mode: it is the touchdown on a `carry` ball, the resting place on a
    * `ground` ball, and the catch on an `intercept`. `trackedTime` is whichever
-   * of those this branch solved for, and `tracked` is the point to mark.
+   * of those this branch solved for, and `tracked` is the point to mark. On a
+   * ball that hit the wall it is the moment it hit: the touchdown the number
+   * describes is behind the wall, where the ball never got to.
    */
   const result = (solve) => {
     const end = solve.samples[solve.samples.length - 1];
@@ -425,6 +652,7 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
       !p.caught && touchdown.y <= BALL_RADIUS * 1.01 && beyondFence(park, touchdown);
     return {
       rollFriction: null,
+      wall: null, // where it hit the wall, if it did
       ...solve,
       apexHeight: apex.y,
       apexTime: apex.t,
@@ -439,28 +667,254 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
     };
   };
 
+  /* --- Landing on a number --------------------------------------------- */
+
+  const carryAt = (rpm, drag = 1) => {
+    const f = fly(rpm, drag);
+    const carry = groundDistance(f.samples[f.samples.length - 1]);
+    return { f, rpm, drag, carry, y: carry }; // `y`: what seek() reads
+  };
+
+  /**
+   * The longest flight with backspin up to `cap`.
+   *
+   * Carry rises with spin to a peak and, on a steep ball, falls after it (see
+   * liftCoefficient). So the top of the range is checked against a point just
+   * under it first. If carry is still rising there, the top is the peak, which
+   * is true of nearly every ball and costs one extra flight. Otherwise a
+   * golden-section search finds the peak, to within PEAK_RPM: carry is flat
+   * at the top (2000 and 2500 rpm both carry 412 ft at 106.7 mph and 36
+   * degrees), so finding it more exactly buys nothing.
+   */
+  const PEAK_RPM = 150;
+  function farthest(cap) {
+    const top = carryAt(cap);
+    if (cap <= 0 || top.carry >= carryAt(cap * 0.92).carry) return top;
+    const r = (Math.sqrt(5) - 1) / 2;
+    let a = 0;
+    let b = cap;
+    let m1 = carryAt(b - r * (b - a));
+    let m2 = carryAt(a + r * (b - a));
+    while (b - a > PEAK_RPM) {
+      if (m1.carry < m2.carry) {
+        a = m1.rpm;
+        m1 = m2;
+        m2 = carryAt(a + r * (b - a));
+      } else {
+        b = m2.rpm;
+        m2 = m1;
+        m1 = carryAt(b - r * (b - a));
+      }
+    }
+    return m1.carry >= m2.carry ? m1 : m2;
+  }
+
+  /** The backspin, between none and the peak, that lands on `target`. */
+  function spinFor(target, bracket) {
+    const { lo, peak } = bracket;
+    const best = seek((rpm) => carryAt(rpm), 0, lo, peak.rpm, peak, target, LAND_TOL);
+    return { ...best, reached: Math.abs(best.carry - target) < 2 };
+  }
+
+  /** The drag, at a fixed spin, that lands on `target`. Carry falls as drag
+   *  rises. Out of range it is the nearer bound, marked not reached. `known`
+   *  is a flight at this spin already flown, reused where it is an end. */
+  function dragFor(target, rpm, [lo, hi], known = null) {
+    const at = (drag) => (known && known.rpm === rpm && known.drag === drag ? known : carryAt(rpm, drag));
+    const thin = at(lo);
+    if (target >= thin.carry) return { ...thin, reached: target - thin.carry < 2 };
+    const thick = at(hi);
+    if (target <= thick.carry) return { ...thick, reached: thick.carry - target < 2 };
+    const best = seek((drag) => carryAt(rpm, drag), lo, thin, hi, thick, target, LAND_TOL);
+    return { ...best, reached: Math.abs(best.carry - target) < 2 };
+  }
+
+  /**
+   * Land on `target`: by spin where spin can do it, and otherwise by drag.
+   * Thinner air past the longest flight spin gives, thicker air short of the
+   * flight with no spin at all. `bracket` is those two flights, which do not
+   * depend on the target and so are flown once per solve.
+   */
+  function carryTo(target, bracket, [dragLo, dragHi]) {
+    const { lo, peak } = bracket;
+    if (target > peak.carry) return dragFor(target, peak.rpm, [dragLo, 1], peak);
+    if (target >= lo.carry) return spinFor(target, bracket);
+    return dragFor(target, Math.min(nominal, peak.rpm), [1, dragHi]);
+  }
+
+  /**
+   * The path drawn for a solved carry: the flight, then whatever the ball does
+   * after it -- off the wall, or bouncing and rolling where it came down.
+   */
+  function played(c, mode, solved) {
+    const extra = c.drag !== 1 ? { dragScale: base.dragScale * c.drag } : {};
+
+    /* A home run is solved to clear the wall and is drawn without one, so it
+       can never come back off it. A caught ball was caught before the wall. */
+    const meetsWall = !p.caught && mode !== 'homer';
+    const shown = meetsWall ? fly(c.rpm, c.drag, park) : c.f;
+    const samples = [...shown.samples];
+
+    if (shown.wall) {
+      groundPhase(shown.pos, shown.vel, shown.hangTime, SURFACES.field, samples, park);
+      return {
+        samples,
+        carry: c.carry,
+        hangTime: shown.hangTime,
+        trackedTime: shown.hangTime,
+        spinRpm: c.rpm,
+        rollFriction: SURFACES.field.roll,
+        wall: shown.wall,
+        mode,
+        solved,
+        ...extra,
+      };
+    }
+
+    /* The tracked distance is where the ball LANDED, and a play does not end
+       when the ball lands — it bounces and rolls until someone picks it up.
+       Ending the path at touchdown made every fly ball stop dead the instant
+       it hit the grass, which is the single most unnatural thing the replay
+       did. The landing point stays exactly on the tracked number; the roll
+       past it is simulated, because nothing in the feed describes it. */
+    const touchdown = samples[samples.length - 1];
+    const out = beyondFence(park, touchdown);
+    const surface = out ? SURFACES.seats : SURFACES.field;
+
+    /* A ball caught on the fly does not roll — a fielder ended the play at the
+       landing point. `caught` is an outcome the feed states outright, not a
+       physics guess, which is why it is allowed to steer this when the
+       trajectory label is not allowed to steer the mode. */
+    if (!p.caught) {
+      groundPhase(shown.pos, shown.vel, shown.hangTime, surface, samples, out ? null : park);
+    }
+
+    return {
+      samples,
+      carry: c.carry,
+      hangTime: shown.hangTime,
+      trackedTime: shown.hangTime, // the number describes the landing
+      spinRpm: c.rpm,
+      rollFriction: p.caught ? 0 : surface.roll,
+      mode,
+      solved,
+      ...extra,
+    };
+  }
+
+  /**
+   * A ball the feed says stayed in play, brought down until it meets the wall
+   * instead of clearing it.
+   *
+   * Statcast is right that it stayed in, and the model's arc is the thing that
+   * is off -- by a few feet of height at the wall, or a few feet of where a
+   * five-number park puts the wall. The flight that changes least is one
+   * that meets the wall just under the top: between WALL_BALL_UNDER and a
+   * couple of feet further down. Height at the wall rises smoothly with the
+   * landing distance, so search the landing distance between just past the
+   * wall, which meets it near the ground, and the solve's own.
+   *
+   * This used to be a bisection with a bisection inside it, about 135 flights
+   * and up to a quarter of a second on one ball; seek() does it in about 20.
+   */
+  function keepInPark(c, bracket, drags) {
+    const under = -WALL_BALL_UNDER;
+    const withOver = (x) => ({ ...x, y: overOf(x) });
+    const high = withOver(c);
+    if (p.homeRun !== false || p.caught || !(high.y > under)) return c;
+
+    const lowAt = fenceAt + 1;
+    const low = withOver(carryTo(lowAt, bracket, drags));
+    if (!(low.y <= under)) {
+      // A wall too low to meet below the top even landing at its foot: land
+      // it short of the wall instead.
+      return { ...carryTo(fenceAt - 5, bracket, drags), kept: true };
+    }
+    const best = seek(
+      (target) => withOver(carryTo(target, bracket, drags)),
+      lowAt, low, c.carry, high,
+      under - 1, 1,
+    );
+    return { ...(best.y <= under ? best : low), kept: true };
+  }
+
+  /** Height over (+) or under (-) the top of the wall where a carry meets it.
+   *  One that comes down before the wall counts as under it by the whole
+   *  wall, which keeps the measure monotonic for seek(). */
+  function overOf(x) {
+    return overTheWall(park, x.f.samples) ?? -park.fenceHeight(base.sprayAngle) - 1;
+  }
+
+  /**
+   * A home run: over the wall, always.
+   *
+   * Lands on the tracked number when the number is past the wall, and
+   * `pastWall` beyond the wall when the park's modelled wall is further out
+   * than the number. Then, if the flight does not clear the top by
+   * `clearance`, it is sent further out until it does -- a low liner into a
+   * high wall can land past it and still meet it on the way. Height at the
+   * wall rises with the landing distance, so that is a seek() for a flight
+   * clearing by `clearance` to `clearance` + 3 ft, within HR_REACH further out.
+   */
+  const HR_REACH = 120; // ft
+  function homeRun() {
+    const bracket = { lo: carryAt(0), peak: farthest(HOME_RUN.spinMax) };
+    const want = hasDistance ? distance : naturalCarry;
+    const target = Math.max(want, fenceAt + HOME_RUN.pastWall);
+    const withOver = (x) => ({ ...x, y: overOf(x) });
+    let c = withOver(carryTo(target, bracket, HOME_RUN.dragRange));
+    if (c.y < HOME_RUN.clearance) {
+      const far = withOver(carryTo(target + HR_REACH, bracket, HOME_RUN.dragRange));
+      if (far.y < HOME_RUN.clearance) {
+        c = far; // as far over as it can be sent; drawn without a wall regardless
+      } else {
+        const best = seek(
+          (t) => withOver(carryTo(t, bracket, HOME_RUN.dragRange)),
+          target, c, target + HR_REACH, far,
+          HOME_RUN.clearance + 1.5, 1.5,
+        );
+        c = best.y >= HOME_RUN.clearance ? best : far;
+      }
+    }
+    return played(c, 'homer', c.reached && Math.abs(c.carry - want) < 2);
+  }
+
   const distance = p.distance;
-  if (!Number.isFinite(distance) || distance <= 0) {
-    // Nothing to match — the natural flight is the honest answer.
+  const hasDistance = Number.isFinite(distance) && distance > 0;
+
+  /* A home run never takes the modes below. Every one of them can leave it
+     short of the wall: `ground` rolls it there, `intercept` stops it in the
+     air, and a plain carry onto a number the park's wall is beyond lands it
+     in front. In June 2026 those put 71 of 1031 home runs inside the park. */
+  if (p.homeRun && !p.caught) return result(homeRun());
+
+  if (!hasDistance) {
+    // Nothing to match — the natural flight is the honest answer. It still
+    // meets the wall if it gets there below the top.
+    const shown = p.caught ? natural : fly(nominal, 1, park);
+    const samples = [...shown.samples];
+    if (shown.wall) groundPhase(shown.pos, shown.vel, shown.hangTime, SURFACES.field, samples, park);
     return result({
-      samples: natural.samples,
+      samples,
       carry: naturalCarry,
-      hangTime: natural.hangTime,
+      hangTime: shown.hangTime,
       spinRpm: nominal,
+      wall: shown.wall ?? null,
       mode: 'natural',
       solved: true,
     });
   }
 
-  /* The spin bounds bracket everything. Carry is monotonic in spin (see the
-     note on liftCoefficient), so these two flights alone decide the mode:
+  /* The spin bounds bracket everything. Carry rises with spin up to a peak
+     (see farthest), so these two flights alone decide the mode:
 
        distance < zero-spin carry  the ball outflies the number even with no
                                    lift at all, so it never landed there —
                                    it was intercepted
        within the bracket          solvable: land it exactly on the number
-       distance > max-spin carry   no backspin could carry it that far, so the
-                                   number includes ground travel
+       distance > peak carry       no backspin could carry it that far, so the
+                                   number includes ground travel -- unless it
+                                   is a fly ball a little thinner air reaches
 
      Order matters and is the opposite of what it looks like. Checking
      intercept first — "was it still airborne at `distance`?" — reads as the
@@ -468,17 +922,21 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
      distances, so it captured almost everything: a 428 ft home run came back
      as a catch 34 ft in the air. Carry is the common case and must be tried
      first; intercept is only for balls that beat the number with zero lift. */
-  const carryAt = (rpm) => {
-    const f = fly(rpm);
-    return { f, carry: groundDistance(f.samples[f.samples.length - 1]) };
-  };
   const spinMax = maxSpinFor(p.launchAngle);
-  const lo = carryAt(0);
-  const hi = carryAt(spinMax);
+  const bracket = { lo: carryAt(0), peak: farthest(spinMax) };
+  const { lo, peak } = bracket;
+  const flyDrags = [FLY_DRAG_MIN, HOME_RUN.dragRange[1]];
+
+  /* A ball nobody caught whose number reaches the wall. It is not an
+     intercept even if it outflies the number with no spin: nobody was out
+     there to intercept it. The wall stopped it, and the carry below flies it
+     into the wall. Without this a double off the Monster stopped dead in the
+     air behind it. */
+  const atWall = !p.caught && distance >= fenceAt - 2;
 
   // 1. INTERCEPT — it flew past the number, so the number is where it was
   // caught. Fly the nominal arc and stop there; that height is the catch.
-  if (distance < lo.carry) {
+  if (distance < lo.carry && !atWall) {
     const hit = crossing(natural.samples, distance);
 
     /* ...unless that height is out of reach. On a lofted ball this was most
@@ -517,82 +975,36 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
 
   /** Bring a caught ball down on `target` by solving drag; null if it can't. */
   function landOn(target) {
-    const flyWith = (dragScale) => {
-      const f = flight({ ...base, dragScale: base.dragScale * dragScale, spinRpm: nominal });
-      return { f, carry: groundDistance(f.samples[f.samples.length - 1]) };
-    };
-    if (flyWith(DRAG_BOUNDS[1]).carry > target) return null;
-    let a = DRAG_BOUNDS[0];
-    let b = DRAG_BOUNDS[1];
-    let best = flyWith(a);
-    for (let i = 0; i < 30 && b - a > 0.001; i++) {
-      const mid = (a + b) / 2;
-      best = flyWith(mid);
-      if (best.carry > target) a = mid; // still too far: more drag
-      else b = mid;
-    }
+    const flyWith = (drag) => carryAt(nominal, drag);
+    const thick = flyWith(DRAG_BOUNDS[1]);
+    if (thick.carry > target) return null;
+    // The thin end is the natural flight, already flown: nominal spin, drag 1.
+    const thin = { f: natural, rpm: nominal, drag: DRAG_BOUNDS[0], carry: naturalCarry, y: naturalCarry };
+    const best = seek(flyWith, DRAG_BOUNDS[0], thin, DRAG_BOUNDS[1], thick, target, LAND_TOL);
     return {
       samples: best.f.samples,
       carry: best.carry,
       hangTime: best.f.hangTime,
       trackedTime: best.f.hangTime,
       spinRpm: nominal,
-      dragScale: base.dragScale * ((a + b) / 2),
+      dragScale: base.dragScale * best.drag,
       mode: 'caught',
       solved: Math.abs(best.carry - target) < 2,
     };
   }
 
-  // 2. CARRY — land it exactly on the number by solving backspin.
-  if (distance >= lo.carry && distance <= hi.carry) {
-    let a = 0;
-    let b = spinMax;
-    let best = hi;
-    for (let i = 0; i < 40 && b - a > 0.5; i++) {
-      const mid = (a + b) / 2;
-      best = carryAt(mid);
-      if (best.carry < distance) a = mid;
-      else b = mid;
-    }
-    const spinRpm = (a + b) / 2;
-
-    /* The tracked distance is where the ball LANDED, and a play does not end
-       when the ball lands — it bounces and rolls until someone picks it up.
-       Ending the path at touchdown made every fly ball stop dead the instant
-       it hit the grass, which is the single most unnatural thing the replay
-       did. The landing point stays exactly on the tracked number; the roll
-       past it is simulated, because nothing in the feed describes it. */
-    const landed = best.f;
-    const samples = [...landed.samples];
-    const touchdown = samples[samples.length - 1];
-    const out = beyondFence(park, touchdown);
-    const surface = out ? SURFACES.seats : SURFACES.field;
-
-    /* A ball caught on the fly does not roll — a fielder ended the play at the
-       landing point. `caught` is an outcome the feed states outright, not a
-       physics guess, which is why it is allowed to steer this when the
-       trajectory label is not allowed to steer the mode. */
-    if (!p.caught) {
-      groundPhase(
-        landed.pos,
-        landed.vel,
-        landed.hangTime,
-        surface,
-        samples,
-        out ? Infinity : park.fenceDistance(thetaOf(touchdown.x, touchdown.z)),
-      );
-    }
-
-    return result({
-      samples,
-      carry: best.carry,
-      hangTime: landed.hangTime,
-      trackedTime: landed.hangTime, // the number describes the landing
-      spinRpm,
-      rollFriction: p.caught ? 0 : surface.roll,
-      mode: 'carry',
-      solved: Math.abs(best.carry - distance) < 2,
-    });
+  // 2. CARRY — land it exactly on the number by solving backspin, or, for a
+  // fly ball just past the model's reach, by thinning the air (FLY_DRAG_MIN).
+  let carried = null;
+  if ((distance >= lo.carry || atWall) && distance <= peak.carry) {
+    carried = carryTo(distance, bracket, flyDrags);
+  } else if (distance > peak.carry && !p.caught && p.launchAngle >= LOFTED_ANGLE) {
+    const thinner = dragFor(distance, peak.rpm, [FLY_DRAG_MIN, 1], peak);
+    if (thinner.reached) carried = thinner;
+  }
+  if (carried) {
+    const kept = keepInPark(carried, bracket, flyDrags);
+    return result(played(kept, 'carry', kept.reached && !kept.kept));
   }
 
   /* 3. CAUGHT, BUT OUT OF REACH — the feed says a fielder caught it on the
@@ -628,12 +1040,28 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
   }
 
   // 4. GROUND — it lands well short of the number, so the number includes
-  // bounce and roll. Solve the rolling friction that stops it there.
+  // bounce and roll. Solve the rolling friction that stops it there. The
+  // flight is the same for every friction tried, so it is flown once, and
+  // with the wall in it: a ball that reaches the wall comes back off it.
+  const grounder = fly(nominal, 1, park);
   const rollTo = (friction) => {
-    const f = fly(nominal);
-    const samples = [...f.samples];
-    groundPhase(f.pos, f.vel, f.hangTime, { ...SURFACES.field, roll: friction }, samples);
-    return { f, samples, total: groundDistance(samples[samples.length - 1]) };
+    const samples = [...grounder.samples];
+    groundPhase(
+      grounder.pos,
+      grounder.vel,
+      grounder.hangTime,
+      { ...SURFACES.field, roll: friction },
+      samples,
+      park,
+    );
+    /* How far it got, not where it stopped. With the wall in the way a slick
+       enough roll reaches it and comes back, so the resting place stops
+       growing as friction falls and the bisection below loses its footing.
+       The furthest point still does, and the trim below ends the path the
+       first time it gets there. */
+    let total = 0;
+    for (const s of samples) total = Math.max(total, groundDistance(s));
+    return { samples, total };
   };
 
   let a = 0.02; // slick, rolls a long way
@@ -644,10 +1072,11 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
     return result({
       samples: run.samples,
       carry: naturalCarry,
-      hangTime: run.f.hangTime,
+      hangTime: grounder.hangTime,
       spinRpm: nominal,
       rollFriction: a,
       trackedTime: undefined, // the number is where it came to rest
+      wall: grounder.wall ?? null,
       mode: 'ground',
       solved: false,
     });
@@ -665,9 +1094,10 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
   return result({
     samples,
     carry: naturalCarry,
-    hangTime: run.f.hangTime,
+    hangTime: grounder.hangTime,
     spinRpm: nominal,
     rollFriction: (a + b) / 2,
+    wall: grounder.wall ?? null,
     mode: 'ground',
     solved: true,
   });
