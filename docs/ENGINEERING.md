@@ -2036,6 +2036,81 @@ club opens the numbers behind its record (`ProjectedStandings.jsx`).
   position first (missed by more), last season's run differential as an
   extra input (helps 0.15 wins; it would not be a projection from players).
 
+### Opening Day: the projections freeze, the page goes live
+
+The page has two lives a year, decided by `server/season_phase.py` from
+MLB's season dates (`/v1/seasons/{y}`; Opening Day is the first regular-season
+game on the schedule that was not cancelled or postponed, cached six hours):
+
+| from | to | the page |
+|---|---|---|
+| the day after the World Series | the day before Opening Day | next season's projections, as above |
+| Opening Day | the last day of the World Series | live standings and odds (`LiveStandings.jsx`) |
+
+If MLB's dates cannot be read, the page stays as it is all winter. Times are
+Eastern (UTC−4), so a night game on the West Coast counts on its own day.
+
+**Why Opening Day.** Rosters are set that day (in a lockout year,
+transactions may run right up to it), and a projection that kept following
+the roster after the games began would quietly absorb what the games said.
+So the projections stop changing on Opening Day and stay as they were, for
+checking later.
+
+**The frozen copy** (`server/preseason.py`). Every player's projection and
+every club's record, built from the 40-man rosters on Opening Day (MLB's
+`roster?date=`) with the season before as the base. Rebuilding gives the same
+answer whenever it runs, as long as the stats for the season before don't
+change, so the server rebuilds it on demand; `scripts/freeze_preseason.py
+--season Y` writes it to `server/models/preseason/Y.json` to commit, which
+then wins over the rebuild for good. `GET
+/api/projections/preseason?season=Y` serves it with what has happened since:
+each hitter's wRC+ and PA, each pitcher's FIP-, innings and WAR, each club's
+record, the wins that record would reach over 162 games, and how far that is
+from the projection. The page is `/projections/preseason?season=Y`, linked
+from the live standings, with a season picker once there is more than one.
+
+**Player cards** show the projection for the season the page is on
+(`season_phase.projection_base`): all winter, the coming season; from Opening
+Day, the same season, frozen, beside what he has done; an older card keeps
+projecting the season after it.
+
+**Live standings** (`server/live_standings.py`, `GET /api/projections` in
+live mode). Each club starts from its Opening Day projection and moves toward
+what its games say:
+
+* **Strength.** What the games say is mostly run differential (60%), the
+  rest the record: 0.5 + RD / G / runs per win, and W / G. The two are
+  blended with the projection as prior + G / (G + 80) × (games − prior), so
+  after 80 games they count the same. The doubt left is
+  0.084 × √(80 / (G + 80)) in winning percentage, 13.7 wins at the start.
+* **The rest of the schedule** (MLB's, deduplicated: a postponed game is
+  listed twice under one gamePk, and the made-up date is kept) is played 5,000
+  times: each club's strength drawn from what is known about it, each game
+  by log5 with the home side's edge (53.1%) as an odds ratio. Division winners
+  and wild cards go by wins, ties to the head-to-head record among the tied
+  clubs, then to chance; three wild cards and two byes a league from 2022
+  (two and none before), and the bracket played out (3, 5, 7, 7) for the
+  pennant and title. Once no games remain, one run and no bracket.
+* **Updated as games end.** `LiveBoard` reads the schedule at most every two
+  minutes and rebuilds only when the fingerprint of the games played (count,
+  sum of gamePks, total runs) changes; the seed is that fingerprint, so the
+  same games give the same odds. The page asks again every two minutes.
+* **Fitted** by `scripts/backtest_live_standings.py --cache <folder> --write`
+  on 2017–2026 (not 2020), from held-out March-roster projections and each
+  season's real schedule, checked weekly: k and the run weight minimise the
+  miss in final wins; the doubt starts from the projection's own miss less
+  luck (7.8 wins) and is widened (×1.75) to the best Brier score, because a
+  club's strength changes during a season (injuries, trades). Final-wins RMSE
+  6.3 against 6.7 for the projection alone and 11.1 for the record's pace;
+  playoff odds Brier 0.108 against 0.116 for the projection alone and 0.124
+  for the standings alone, and they land where they say they will (clubs given
+  35% made it 36% of the time; 85% made it 79%).
+
+`?asOf=YYYY-MM-DD` runs the whole page as of a past day, live standings,
+frozen projections and all, so a past season can be checked against the code.
+Only a development server honours it: one on a loopback address, or with
+`ALLOW_AS_OF=1`.
+
 ### Where the numbers come from
 
 Every board is fetched down to a single PA / inning / throw — small samples

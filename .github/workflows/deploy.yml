@@ -63,6 +63,7 @@ jobs:
           python server/ratingstest.py
           python server/forecasttest.py
           python server/situationtest.py
+          python server/livetest.py
 
       - name: Skip deploy (Heroku not configured)
         if: env.HEROKU_APP == '' || env.HEROKU_API_KEY == ''

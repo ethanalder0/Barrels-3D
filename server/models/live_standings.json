@@ -1,0 +1,127 @@
+{
+ "k": 80,
+ "tau": 0.0844,
+ "runWeight": 0.6,
+ "homeWinPct": 0.5313,
+ "runsPerWin": 10.622,
+ "fit": {
+  "seasons": [
+   2017,
+   2026
+  ],
+  "skipped": [
+   2020
+  ],
+  "clubWeeks": 6990,
+  "finalWinsRmse": {
+   "live model": {
+    "byGames": {
+     "0-19": 9.38,
+     "20-49": 7.99,
+     "50-89": 6.58,
+     "90-129": 4.35,
+     "130-162": 2.28
+    },
+    "all": 6.26
+   },
+   "projection alone": {
+    "byGames": {
+     "0-19": 9.58,
+     "20-49": 8.52,
+     "50-89": 7.11,
+     "90-129": 4.86,
+     "130-162": 2.46
+    },
+    "all": 6.66
+   },
+   "record pace alone": {
+    "byGames": {
+     "0-19": 24.43,
+     "20-49": 12.44,
+     "50-89": 7.85,
+     "90-129": 4.58,
+     "130-162": 2.29
+    },
+    "all": 11.1
+   },
+   "run differential alone": {
+    "byGames": {
+     "0-19": 20.45,
+     "20-49": 11.15,
+     "50-89": 7.63,
+     "90-129": 4.49,
+     "130-162": 2.27
+    },
+    "all": 9.73
+   }
+  },
+  "brier": {
+   "live model": {
+    "playoffs": 0.1076,
+    "division": 0.0835
+   },
+   "projection alone": {
+    "playoffs": 0.1163,
+    "division": 0.0894
+   },
+   "standings alone": {
+    "playoffs": 0.124,
+    "division": 0.1
+   }
+  },
+  "calibration": [
+   {
+    "predicted": 0.021,
+    "happened": 0.018,
+    "clubs": 444
+   },
+   {
+    "predicted": 0.151,
+    "happened": 0.141,
+    "clubs": 149
+   },
+   {
+    "predicted": 0.246,
+    "happened": 0.193,
+    "clubs": 114
+   },
+   {
+    "predicted": 0.351,
+    "happened": 0.355,
+    "clubs": 107
+   },
+   {
+    "predicted": 0.45,
+    "happened": 0.442,
+    "clubs": 77
+   },
+   {
+    "predicted": 0.549,
+    "happened": 0.608,
+    "clubs": 79
+   },
+   {
+    "predicted": 0.65,
+    "happened": 0.7,
+    "clubs": 60
+   },
+   {
+    "predicted": 0.748,
+    "happened": 0.783,
+    "clubs": 69
+   },
+   {
+    "predicted": 0.851,
+    "happened": 0.785,
+    "clubs": 79
+   },
+   {
+    "predicted": 0.971,
+    "happened": 0.994,
+    "clubs": 172
+   }
+  ],
+  "checkpoints": "the 1st of May to September",
+  "tauScale": 1.75
+ }
+}

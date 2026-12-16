@@ -8,6 +8,9 @@ import TeamLogo from './TeamLogo.jsx';
    (server/team_projection.py), and for one club, every number behind its
    record: each part in runs, how far it is from the league, its weight, and
    the players and playing time it comes from.
+
+   With `frozenOn`, the standings as projected on that Opening Day
+   (server/preseason.py), with each club's record since and the pace it is on.
 --------------------------------------------------------------------------- */
 
 const PARTS = [
@@ -25,18 +28,21 @@ const signed = (v, places = 0) => {
   return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(places)}`;
 };
 const name = (abbr) => teamFor(abbr)?.fullName ?? abbr;
+const dayOf = (iso) =>
+  iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '';
 
-export default function ProjectedStandings({ standings, club, onClub }) {
+export default function ProjectedStandings({ standings, club, onClub, frozenOn = null }) {
   if (!standings) {
     return <p className="atbats__empty">Standings are unavailable right now.</p>;
   }
   if (club && standings.clubs[club]) {
-    return <ClubBreakdown standings={standings} abbr={club} onBack={() => onClub(null)} />;
+    return <ClubBreakdown standings={standings} abbr={club} frozenOn={frozenOn} onBack={() => onClub(null)} />;
   }
   const { clubs } = standings;
+  const since = frozenOn && Object.values(clubs).some((c) => c.actual);
   return (
     <>
-      <div className="pstand">
+      <div className={since ? 'pstand pstand--since' : 'pstand'}>
         {DIVISIONS.map((division) => {
           const rows = division.teams
             .filter((t) => clubs[t])
@@ -58,6 +64,16 @@ export default function ProjectedStandings({ standings, club, onClub }) {
                     <th scope="col" title="Projected run differential">
                       Diff
                     </th>
+                    {since && (
+                      <>
+                        <th scope="col" className="pstand__since" title="Its record so far">
+                          Now
+                        </th>
+                        <th scope="col" title="Wins that record would finish with over 162 games, against the projection">
+                          Pace
+                        </th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -76,6 +92,16 @@ export default function ProjectedStandings({ standings, club, onClub }) {
                         <td>{c.l}</td>
                         <td>{gb ? gb : '—'}</td>
                         <td data-sign={c.runDiff >= 0 ? 'up' : 'down'}>{signed(c.runDiff)}</td>
+                        {since && (
+                          <>
+                            <td className="pstand__since">{c.actual ? `${c.actual.w}–${c.actual.l}` : '—'}</td>
+                            <td
+                              data-sign={c.actual?.paceVsProjection >= 0 ? 'up' : 'down'}
+                              title={c.actual ? `${signed(c.actual.paceVsProjection, 1)} against the projection` : ''}>
+                              {c.actual?.pace != null ? Math.round(c.actual.pace) : '—'}
+                            </td>
+                          </>
+                        )}
                       </tr>
                     );
                   })}
@@ -85,18 +111,22 @@ export default function ProjectedStandings({ standings, club, onClub }) {
           );
         })}
       </div>
-      <StandingsFoot standings={standings} />
+      <StandingsFoot standings={standings} frozenOn={frozenOn} />
     </>
   );
 }
 
-function StandingsFoot({ standings }) {
+function StandingsFoot({ standings, frozenOn }) {
   const fit = standings.fit;
   return (
     <p className="projections__foot">
-      Every club’s {standings.target} from its 40-man roster today: each player’s projection, over the playing time he
-      can expect, added up in runs. The thirty records add up to as many wins as losses. Rosters are read again every
-      hour, so signings and trades move these as they happen.
+      {frozenOn
+        ? `Every club’s ${standings.target} as projected on Opening Day, ${dayOf(frozenOn)}, from its 40-man roster ` +
+          'that day: each player’s projection, over the playing time he can expect, added up in runs. These no longer ' +
+          'change. Now is its record so far, and Pace the wins that record would finish with over a full season.'
+        : `Every club’s ${standings.target} from its 40-man roster today: each player’s projection, over the playing ` +
+          'time he can expect, added up in runs. The thirty records add up to as many wins as losses. Rosters are read ' +
+          'again every hour, so signings and trades move these as they happen.'}
       {fit &&
         ` Tested on ${fit.seasons[0]}–${fit.seasons[1]} from each December's rosters, a projection missed a club's ` +
           `wins by ${fit.mae.toFixed(1)} on average, and ${Math.round(fit.within10 * 100)}% landed within 10.`}{' '}
@@ -105,7 +135,7 @@ function StandingsFoot({ standings }) {
   );
 }
 
-function ClubBreakdown({ standings, abbr, onBack }) {
+function ClubBreakdown({ standings, abbr, frozenOn, onBack }) {
   const { actions } = useAppState();
   const c = standings.clubs[abbr];
   const team = teamFor(abbr);
@@ -150,7 +180,7 @@ function ClubBreakdown({ standings, abbr, onBack }) {
           <TeamLogo abbr={abbr} size={64} className="pmast__logo" />
           <div className="pmast__who">
             <p className="u-kicker">
-              {standings.target} projection · {division?.name}
+              {standings.target} projection{frozenOn ? `, Opening Day` : ''} · {division?.name}
               {place ? ` · ${place}${['st', 'nd', 'rd'][place - 1] ?? 'th'}` : ''}
             </p>
             <h2 className="pmast__name">{name(abbr)}</h2>
@@ -162,6 +192,12 @@ function ClubBreakdown({ standings, abbr, onBack }) {
             <span className="pclub__sub">
               {signed(c.runDiff)} runs · {c.rs} scored, {c.ra} allowed
             </span>
+            {frozenOn && c.actual && (
+              <span className="pclub__sub">
+                So far {c.actual.w}–{c.actual.l}, on pace for {Math.round(c.actual.pace)} (
+                {signed(c.actual.paceVsProjection, 1)})
+              </span>
+            )}
           </div>
         </div>
       </div>

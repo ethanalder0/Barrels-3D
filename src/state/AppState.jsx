@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
-import { KEPT, pageOf, readUrl, writeUrl } from './urlState.js';
+import { INITIAL_PROJECTIONS, KEPT, pageOf, readUrl, writeUrl } from './urlState.js';
 import { atBats, defaultGameId } from '../data/stubs.js';
 import { readReplayOptions } from '../data/liveClient.js';
 import { readFavorites, toggleFavorite, writeFavorites } from '../data/favorites.js';
@@ -49,6 +49,9 @@ const initialState = {
   // What the Players page is showing, kept here so a trip to a live game does
   // not lose the filters. See data/playerBoard.js.
   playersView: fromAddress.playersView ?? INITIAL_VIEW,
+  // What the Projections page shows: the page as it is now, or a season's
+  // Opening Day projections ({ preseason, season, tab, club }). See urlState.js.
+  projectionsView: fromAddress.projectionsView ?? INITIAL_PROJECTIONS,
   /* Favourite clubs, as feed abbreviations, most recently picked last. Seeded
      from localStorage so the app opens already following them — the only state
      here that outlives the tab. See data/favorites.js. */
@@ -84,6 +87,8 @@ function reducer(state, action) {
         screen: action.screen,
         followLatest: action.screen === 'live' ? true : state.followLatest,
         highlights: null,
+        // The menu opens Projections on the page as it is now, not on a past season.
+        projectionsView: action.screen === 'projections' ? INITIAL_PROJECTIONS : state.projectionsView,
       };
     case 'selectGame':
       return {
@@ -138,6 +143,7 @@ function reducer(state, action) {
         ...action.patch,
         entered: state.entered || action.patch.entered,
         playersView: action.patch.playersView ?? state.playersView,
+        projectionsView: action.patch.projectionsView ?? state.projectionsView,
         leaderboard: action.patch.leaderboard ?? state.leaderboard,
         selectedGameId: action.patch.selectedGameId ?? state.selectedGameId,
         scoreboardDate: action.patch.scoreboardDate ?? state.scoreboardDate,
@@ -145,6 +151,8 @@ function reducer(state, action) {
       };
     case 'setPlayersView':
       return { ...state, playersView: { ...state.playersView, ...action.patch } };
+    case 'setProjectionsView':
+      return { ...state, screen: 'projections', projectionsView: { ...INITIAL_PROJECTIONS, ...action.view } };
     case 'openPlayer':
       return { ...state, playerCardId: action.playerId };
     case 'closePlayer':
@@ -186,7 +194,7 @@ export function AppStateProvider({ children }) {
     if (url === here) return;
     if (pageOf(url) !== pageOf(here)) window.history.pushState(null, '', url);
     else window.history.replaceState(null, '', url);
-  }, [state.entered, state.screen, state.playersView, state.playerCardId, state.leaderboard,
+  }, [state.entered, state.screen, state.playersView, state.projectionsView, state.playerCardId, state.leaderboard,
     state.selectedGameId, state.scoreboardDate, kept]);
 
   useEffect(() => {
@@ -210,6 +218,7 @@ export function AppStateProvider({ children }) {
       openLeaderboard: (groupId, categoryId) =>
         dispatch({ type: 'openLeaderboard', groupId, categoryId }),
       setPlayersView: (patch) => dispatch({ type: 'setPlayersView', patch }),
+      setProjectionsView: (view) => dispatch({ type: 'setProjectionsView', view }),
       openPlayer: (playerId) => dispatch({ type: 'openPlayer', playerId }),
       closePlayer: () => dispatch({ type: 'closePlayer' }),
       setSetting: (key, value) => dispatch({ type: 'setSetting', key, value }),

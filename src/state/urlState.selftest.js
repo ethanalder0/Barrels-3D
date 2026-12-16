@@ -6,7 +6,7 @@
 --------------------------------------------------------------------------- */
 
 import { INITIAL_VIEW, PRESETS, makeFilter, presetPatch } from '../data/playerBoard.js';
-import { pageOf, readUrl, writeUrl } from './urlState.js';
+import { INITIAL_PROJECTIONS, pageOf, readUrl, writeUrl } from './urlState.js';
 
 let failures = 0;
 function check(label, ok, detail = '') {
@@ -115,6 +115,19 @@ check('a Speed filter wins over the replay speed', writeUrl({ ...base, screen: '
 check('opening a card is a new page', pageOf('/players?player=1') !== pageOf('/players'));
 check('a new club is a new page', pageOf('/players?team=SEA') !== pageOf('/players?team=NYY'));
 check('moving a slider is not', pageOf('/players?range=70') === pageOf('/players?range=75'));
+
+console.log('projections');
+check('the page as it is now', writeUrl({ ...base, screen: 'projections', projectionsView: INITIAL_PROJECTIONS }) === '/projections');
+check('...and back', sameView(at('/projections').projectionsView, INITIAL_PROJECTIONS) && at('/projections').screen === 'projections');
+const pre = { preseason: true, season: 2027, tab: 'teams', club: 'SEA' };
+const pr = roundTrip({ screen: 'projections', projectionsView: pre });
+check('a season\'s Opening Day projections, one club open', pr.url === '/projections/preseason?season=2027&tab=teams&club=SEA' && sameView(pr.back.projectionsView, pre), pr.url);
+check('hitters is the bare tab', writeUrl({ ...base, screen: 'projections', projectionsView: { ...pre, tab: 'hitters', club: null } }) === '/projections/preseason?season=2027');
+check('a club only on the standings', writeUrl({ ...base, screen: 'projections', projectionsView: { ...pre, tab: 'pitchers' } }) === '/projections/preseason?season=2027&tab=pitchers');
+check('no season: the latest', at('/projections/preseason').projectionsView.season === null && at('/projections/preseason').screen === 'projections');
+check('a bad season or tab is ignored', at('/projections/preseason?season=27&tab=bats').projectionsView.season === null && at('/projections/preseason?season=27&tab=bats').projectionsView.tab === null);
+check('the date override rides along', writeUrl({ ...base, screen: 'projections', projectionsView: INITIAL_PROJECTIONS }, { asOf: '2026-07-01' }) === '/projections?asOf=2026-07-01');
+check('another season is a new page', pageOf('/projections/preseason?season=2026') !== pageOf('/projections/preseason?season=2027'));
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll passed.');
 process.exit(failures ? 1 : 0);

@@ -7645,6 +7645,84 @@ button.psentence__term:hover {
   }
 }
 
+/* Projected standings beside what has happened since (a frozen season). */
+.pstand--since {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+}
+
+.pstand__table .pstand__since {
+  border-left: 1px solid var(--c-hair);
+  padding-left: 8px;
+  white-space: nowrap;
+}
+
+/* Live standings: each league's three divisions, with the odds shaded by how
+   likely they are. */
+.lstand__pre {
+  white-space: nowrap;
+}
+
+.lstand__league .psection__title {
+  margin-top: 24px;
+}
+
+.lstand__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: 20px 28px;
+  padding-top: 8px;
+}
+
+.lstand__table tbody th.pstand__club {
+  width: auto;
+}
+
+.lstand__table .pstand__name span {
+  white-space: nowrap;
+}
+
+.lstand__odds {
+  min-width: 52px;
+  background: color-mix(in srgb, var(--c-good) calc(var(--p) * 28%), transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.lstand__row--open th,
+.lstand__row--open td {
+  border-bottom-color: transparent;
+}
+
+.lstand__detail td {
+  padding: 0 0 12px;
+  text-align: left;
+}
+
+.lstand__club {
+  padding: 10px 12px;
+  background: var(--c-paper-2);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.lstand__club p {
+  margin: 0 0 6px;
+}
+
+.lstand__club .players__how {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .lstand__narrow {
+    display: none;
+  }
+
+  .lstand__odds {
+    min-width: 44px;
+  }
+}
+
 .about {
   max-width: 880px;
   padding-bottom: 24px;

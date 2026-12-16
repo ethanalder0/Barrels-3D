@@ -85,6 +85,12 @@ the players up into a projected record for every club. Pick a club for the
 runs behind it, player by player. It rebuilds every hour, so a signing or
 trade reaches the standings when the roster changes.
 
+On Opening Day the projections freeze, and the page becomes the season
+under way: every club's record, the record it is headed for, and its odds of
+the division, the playoffs, a bye and the title, updated as games end. The
+Opening Day projections stay a click away, beside what every player and club
+has done since. After the World Series, the page projects the next season.
+
 ### Favourite teams and dark mode
 
 ![Picking favourite teams and switching to dark mode](docs/gifs/settings.gif)
@@ -159,6 +165,11 @@ palette, and team logos switch to versions drawn for dark backgrounds.
   equal its losses.
 - Every projection has an 80% range, checked to hold 80% of the time in the
   backtest.
+- **Live standings and odds** from Opening Day: each club's projection blended
+  with its run differential and record, and the rest of the schedule played
+  5,000 times. Its playoff odds beat both the projection alone and the
+  standings alone over 2017–2026.
+- **Frozen Opening Day projections** for every season, next to what happened.
 
 ## How it works
 
@@ -342,6 +353,10 @@ python server/forecasttest.py
 python server/situationtest.py
 ```
 
+```bash
+python server/livetest.py
+```
+
 ## Refitting the models
 
 The fitted models live in `server/models/` and are refitted once a year,
@@ -364,6 +379,10 @@ python scripts/build_playing_time.py
 
 ```bash
 python scripts/backtest_team_projection.py --cache <folder> --when december --write
+```
+
+```bash
+python scripts/backtest_live_standings.py --cache <folder> --write
 ```
 
 ```bash
@@ -390,7 +409,10 @@ What works today:
   pitcher, in every park.
 - Player cards, ratings, player and team stats, leaderboards and favourite
   teams.
-- Next season's projections for players and the projected standings.
+- Next season's projections for players and the projected standings, and
+  from Opening Day, live standings with odds and the frozen preseason
+  projections. The live side has only been run against past seasons so far;
+  2027 is its first season for real.
 
 Not done yet:
 - **No fielders or runners.** Only the batter and pitcher are on the field.
