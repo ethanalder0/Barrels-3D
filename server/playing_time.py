@@ -18,9 +18,10 @@ scripts/build_playing_time.py into models/playing_time.json.
 
 from __future__ import annotations
 
-import json
-import sys
+from functools import lru_cache
 from pathlib import Path
+
+import model_files
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "playing_time.json"
 STRETCH = {2020: 162 / 60}
@@ -57,26 +58,14 @@ def pitcher_features(arms: dict, pid: str, target: int, age: int, injured: bool,
     return [*ip, starter, _age_terms(age)[1], il, ip[0] * starter, il * ip[0]]
 
 
-def predict(coef: dict, names, values) -> float:
-    return coef["const"] + sum(coef[n] * v for n, v in zip(names, values))
-
-
 def expected_pa(model: dict, values: list[float]) -> float:
-    return min(max(predict(model["hitters"], HITTER_FEATURES, values), 0.0), MAX_PA)
+    return min(max(model_files.linear(model["hitters"], HITTER_FEATURES, values), 0.0), MAX_PA)
 
 
 def expected_ip(model: dict, values: list[float]) -> float:
-    return min(max(predict(model["pitchers"], PITCHER_FEATURES, values), 0.0), MAX_IP)
+    return min(max(model_files.linear(model["pitchers"], PITCHER_FEATURES, values), 0.0), MAX_IP)
 
 
-_cache: dict = {}
-
-
+@lru_cache(maxsize=1)
 def load_model() -> dict | None:
-    if "model" not in _cache:
-        try:
-            _cache["model"] = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            sys.stderr.write(f"[playing_time] no model at {MODEL_PATH}: {exc}\n")
-            _cache["model"] = None
-    return _cache["model"]
+    return model_files.load_json(MODEL_PATH, "playing_time")

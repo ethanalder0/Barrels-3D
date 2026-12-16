@@ -94,17 +94,7 @@ a {
   border: 0;
 }
 
-/* The mono kicker used all over the app for section labels. */
-.u-eyebrow {
-  font-family: var(--font-num);
-  font-size: var(--t-xs);
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--c-text-muted);
-}
-
-/* The same, in press red: the kicker above a headline. */
+/* The mono kicker above a headline, in press red. */
 .u-kicker {
   font-family: var(--font-num);
   font-size: 12px;
@@ -177,53 +167,11 @@ a {
   color: var(--c-paper);
 }
 
-.btn--block {
-  width: 100%;
-}
-
 .btn--sm {
   height: 30px;
   padding: 0 var(--s-3);
   font-size: 12px;
   letter-spacing: 0.08em;
-}
-
-/* --- Fields ----------------------------------------------------------- */
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.field__label {
-  font-size: var(--t-sm);
-  font-weight: 600;
-  color: var(--c-text-muted);
-}
-
-.field__input {
-  height: 44px;
-  padding: 0 var(--s-4);
-  background: var(--c-surface);
-  border: 1px solid var(--c-line-strong);
-  border-radius: var(--r-md);
-  transition: border-color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
-}
-
-.field__input::placeholder {
-  color: var(--c-text-faint);
-}
-
-.field__input:hover {
-  border-color: var(--c-accent-soft);
-}
-
-.field__input:focus {
-  outline: none;
-  border-color: var(--c-accent);
-  box-shadow: 0 0 0 3px var(--c-accent-softer);
 }
 
 /* --- Chips / pills ----------------------------------------------------- */

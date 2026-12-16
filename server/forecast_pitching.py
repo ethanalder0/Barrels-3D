@@ -49,15 +49,17 @@ much further below it than above: that is where the injuries are.
 
 from __future__ import annotations
 
-import json
 import sys
 import threading
 import time
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from statistics import NormalDist
 
 import mlb_api
+import model_files
+from mlb_api import innings
 import statcast
 import stuff_model
 from forecast import age_on
@@ -95,17 +97,6 @@ def _num(v):
     try:
         return float(v)
     except (TypeError, ValueError):
-        return None
-
-
-def innings(text) -> float | None:
-    """'123.1' -> 123.333: the digit after the point counts outs."""
-    if text is None:
-        return None
-    whole, _, outs = str(text).partition(".")
-    try:
-        return int(whole) + int(outs or 0) / 3
-    except ValueError:
         return None
 
 
@@ -273,8 +264,9 @@ def innings_features(seasons: dict, pid: str, target: int, age: int):
     return [*ips, starter, max(age, INNINGS_AGE) - INNINGS_AGE, ips[0] * starter]
 
 
-def predict(coef: dict, names, values) -> float:
-    return coef["const"] + sum(coef[n] * v for n, v in zip(names, values))
+# The linear models here (innings, FIP-, WAR) are evaluated the shared way;
+# kept under this name because the build scripts and tests call fp.predict.
+predict = model_files.linear
 
 
 def war_of(model: dict, ip: float, fip_minus: float, starter: float) -> float:
@@ -313,17 +305,9 @@ def project(model: dict, seasons: dict, pid: str, target: int, age: int) -> dict
 
 # --- the card ------------------------------------------------------------------------------
 
-_model_cache: dict = {}
-
-
+@lru_cache(maxsize=1)
 def load_model() -> dict | None:
-    if "model" not in _model_cache:
-        try:
-            _model_cache["model"] = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            sys.stderr.write(f"[forecast_pitching] no model at {MODEL_PATH}: {exc}\n")
-            _model_cache["model"] = None
-    return _model_cache["model"]
+    return model_files.load_json(MODEL_PATH, "forecast_pitching")
 
 
 def forecast(person_id, birth: str | None, season_year: int) -> dict | None:

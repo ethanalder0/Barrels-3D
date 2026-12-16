@@ -61,8 +61,7 @@ def get(path: str) -> dict:
 
 
 def innings(text) -> float:
-    whole, _, outs = str(text or "0").partition(".")
-    return int(whole or 0) + int(outs or 0) / 3
+    return mlb_api.innings(text) or 0.0
 
 
 def standings(season: int) -> dict[int, dict]:

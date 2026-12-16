@@ -310,7 +310,6 @@ const PITCHES = [
   ['EP', 55.0, 0.1, 2.2, 'R'],
 ];
 
-let previousTime = 0;
 for (const [code, velo, x, z, hand] of PITCHES) {
   const r = solvePitch({ velo, plateX: x, plateZ: z, hand, code });
   console.log(

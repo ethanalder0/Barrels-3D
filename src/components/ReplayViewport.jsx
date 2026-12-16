@@ -250,6 +250,15 @@ function situationView(atBat, reveal, live) {
   };
 }
 
+/** Send one setting to the engine as a `barrels:<name>` event on the mount,
+    now and whenever it changes. `detail` must be a primitive: it is the
+    effect's only dependency. */
+function useMountEvent(mountRef, name, detail) {
+  useEffect(() => {
+    mountRef.current?.dispatchEvent(new CustomEvent(`barrels:${name}`, { detail, bubbles: true }));
+  }, [mountRef, name, detail]);
+}
+
 export default function ReplayViewport({
   atBat,
   quality,
@@ -647,47 +656,13 @@ export default function ReplayViewport({
   const hud = picked ?? (following && held ? held : hudRef.current);
   const highlightAt = highlights && atBat ? live.atBats.findIndex((ab) => ab.id === atBat.id) : -1;
 
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:quality', { detail: quality, bubbles: true }),
-    );
-  }, [quality]);
-
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:camera', { detail: camera ?? 'catcher', bubbles: true }),
-    );
-  }, [camera]);
-
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:zoom', { detail: zoom ?? 1, bubbles: true }),
-    );
-  }, [zoom]);
-
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:night', { detail: !!night, bubbles: true }),
-    );
-  }, [night]);
-
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:trail', { detail: trail !== false, bubbles: true }),
-    );
-  }, [trail]);
-
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:zone', { detail: zone !== false, bubbles: true }),
-    );
-  }, [zone]);
-
-  useEffect(() => {
-    mountRef.current?.dispatchEvent(
-      new CustomEvent('barrels:sound', { detail: sound !== false, bubbles: true }),
-    );
-  }, [sound]);
+  useMountEvent(mountRef, 'quality', quality);
+  useMountEvent(mountRef, 'camera', camera ?? 'catcher');
+  useMountEvent(mountRef, 'zoom', zoom ?? 1);
+  useMountEvent(mountRef, 'night', !!night);
+  useMountEvent(mountRef, 'trail', trail !== false);
+  useMountEvent(mountRef, 'zone', zone !== false);
+  useMountEvent(mountRef, 'sound', sound !== false);
 
   useEffect(() => {
     mountRef.current?.dispatchEvent(

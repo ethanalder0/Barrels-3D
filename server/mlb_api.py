@@ -193,6 +193,18 @@ def get_people(person_ids: list) -> dict[str, dict]:
     return out
 
 
+def innings(text) -> float | None:
+    """'123.1' -> 123.333: the digit after the point counts outs. None for a
+    missing or unreadable value."""
+    if text is None:
+        return None
+    whole, _, outs = str(text).partition(".")
+    try:
+        return int(whole) + int(outs or 0) / 3
+    except ValueError:
+        return None
+
+
 def get_league_totals(season: int) -> dict:
     """A season's league runs, plate appearances and innings, and the number of clubs."""
     def totals(group):
@@ -201,14 +213,10 @@ def get_league_totals(season: int) -> dict:
         resp.raise_for_status()
         return resp.json()["stats"][0]["splits"]
     hitting, pitching = totals("hitting"), totals("pitching")
-
-    def innings(text):
-        whole, _, outs = str(text or "0").partition(".")
-        return int(whole or 0) + int(outs or 0) / 3
     return {"clubs": len(hitting),
             "runs": sum(s["stat"].get("runs") or 0 for s in hitting),
             "pa": sum(s["stat"].get("plateAppearances") or 0 for s in hitting),
-            "ip": sum(innings(s["stat"].get("inningsPitched")) for s in pitching)}
+            "ip": sum(innings(s["stat"].get("inningsPitched")) or 0 for s in pitching)}
 
 
 def get_birth_dates(person_ids: list) -> dict[str, str]:

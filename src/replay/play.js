@@ -28,6 +28,7 @@ import { solveTrajectory } from './ball/trajectory.js';
 import { foulBack } from './ball/foul.js';
 import { solvePitch, pitchParams } from './pitch/trajectory.js';
 import { FINISH_TAIL, WINDUP_LEAD_IN } from './tuning.js';
+import { finalPitch } from './follow.js';
 
 /** The pitch to show for an at-bat: the last one, in either payload shape. */
 export function lastPitch(atBat) {
@@ -41,13 +42,6 @@ export function lastPitch(atBat) {
     return null;
   }
   return Number.isFinite(atBat.pitch?.plate?.x) ? atBat.pitch : null;
-}
-
-/** The last pitch thrown, whether or not it carries a plate location. */
-function finalPitch(atBat) {
-  const list = Array.isArray(atBat?.pitches) ? atBat.pitches : null;
-  if (list?.length) return list[list.length - 1];
-  return atBat?.pitch ?? null;
 }
 
 /**

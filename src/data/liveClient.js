@@ -59,10 +59,6 @@ async function getJSON(path, { signal } = {}) {
   return res.json();
 }
 
-export function fetchHealth(opts) {
-  return getJSON('/health', opts);
-}
-
 /**
  * Today's scoreboard.
  *

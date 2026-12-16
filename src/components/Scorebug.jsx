@@ -1,6 +1,7 @@
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import PlayerName from './PlayerName.jsx';
 import TeamLogo from './TeamLogo.jsx';
+import { ordinal } from '../replay/interlude.js';
 
 /**
  * The score band across the top of the live page, in three columns split by
@@ -181,10 +182,4 @@ function LineScore({ game, lineScore }) {
       </tbody>
     </table>
   );
-}
-
-function ordinal(n) {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }

@@ -18,7 +18,7 @@
 --------------------------------------------------------------------------- */
 
 import { polar } from './spec.js';
-import { PARKS, PARK_BY_TEAM, venueKey, venueMatch } from '../../data/parks.js';
+import { PARKS, PARK_BY_TEAM, venueMatch } from '../../data/parks.js';
 import { OUTLINES } from './outlines.js';
 
 /* The park the engine falls back to: a plausible symmetric one, and the exact
@@ -404,12 +404,6 @@ export function allParks() {
   return Object.values(PARKS)
     .map((data) => createPark(withOutline(data)))
     .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** One park by its venue key, or null. */
-export function parkByKey(key) {
-  const data = PARKS[venueKey(key)];
-  return data ? createPark(withOutline(data)) : null;
 }
 
 /**

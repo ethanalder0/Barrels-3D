@@ -781,14 +781,6 @@
   padding: 1px 5px;
 }
 
-/* A one-pixel seam: dashed stitch line used as a divider accent. */
-.seam-rule {
-  height: 1px;
-  background-image: linear-gradient(90deg, var(--c-line-strong) 40%, transparent 0);
-  background-size: 8px 1px;
-  background-repeat: repeat-x;
-}
-
 /* --- Live screen grid ----------------------------------------------------
    The score band across the top, then two columns: the replay, its batted-
    ball numbers and the box score on the left; the play picker and the game
@@ -1356,27 +1348,6 @@
   aspect-ratio: auto;
   max-height: none;
   background: #000;
-}
-
-.panel__iconbtn {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm);
-  display: grid;
-  place-items: center;
-  color: var(--c-text-muted);
-  border: 1px solid var(--c-line);
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.panel__iconbtn:hover {
-  background: var(--c-accent-softer);
-  color: var(--c-text);
-}
-
-.panel__iconbtn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 /* --- Replay HUD -------------------------------------------------------------
@@ -2188,29 +2159,12 @@
   opacity: 0.55;
 }
 
-/* Panels that stack a fixed head over a scrolling body. */
-.panel--column {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
 /* Empty state inside a panel. The name predates the panels that use it. */
 .atbats__empty {
   padding: var(--s-6);
   text-align: center;
   color: var(--c-text-faint);
   font-size: var(--t-sm);
-}
-
-.chip--score {
-  background: var(--c-seam-soft);
-  color: var(--c-seam);
-}
-
-.chip--warn {
-  background: var(--c-warn-soft);
-  color: var(--c-warn-ink);
 }
 
 /* --- Select ----------------------------------------------------------------

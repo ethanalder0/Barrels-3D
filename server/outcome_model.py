@@ -22,6 +22,8 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
+from model_files import leaf
+
 MODEL_FILE = Path(__file__).resolve().parent / "models" / "outcome_trees.json"
 
 # Home plate on MLB's hit grid. The same numbers as prepare.py and the app's
@@ -39,25 +41,6 @@ def _model() -> dict | None:
     return json.loads(MODEL_FILE.read_text(encoding="utf-8"))
 
 
-def _leaf(tree: dict, x: list[float]) -> float:
-    """Walk one tree. Nodes are [feature, threshold, left, right, default_left,
-    missing]; a child below zero is leaf ~child. Missing values follow
-    LightGBM's own rule: NaN goes the default way on a node trained with NaNs,
-    and counts as 0.0 on any other."""
-    nodes, leaves = tree["n"], tree["v"]
-    i = 0
-    while i >= 0:
-        feature, threshold, left, right, default_left, missing = nodes[i]
-        value = x[feature]
-        if math.isnan(value) and missing != "NaN":
-            value = 0.0
-        if (missing == "NaN" and math.isnan(value)) or (missing == "Zero" and value == 0.0):
-            i = left if default_left else right
-        else:
-            i = left if value <= threshold else right
-    return leaves[~i]
-
-
 def probabilities(features: list[float]) -> list[float] | None:
     """Class probabilities for one row in the model's own feature order."""
     model = _model()
@@ -66,7 +49,7 @@ def probabilities(features: list[float]) -> list[float] | None:
     k = model["num_class"]
     raw = [0.0] * k
     for t, tree in enumerate(model["trees"]):
-        raw[t % k] += _leaf(tree, features)  # trees cycle through the classes
+        raw[t % k] += leaf(tree, features)  # trees cycle through the classes
     top = max(raw)
     exp = [math.exp(r - top) for r in raw]
     total = sum(exp)

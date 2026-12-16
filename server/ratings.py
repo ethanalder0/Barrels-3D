@@ -560,12 +560,6 @@ GROUPS = {
     "pitching": "Pitching",
 }
 
-# How a fielding role's attributes add up to one glove, for OVERALL.
-FIELDING_WEIGHTS = {
-    "IF": {"range": .6, "arm": .4},
-    "OF": {"range": .5, "arm": .25, "jump": .25},
-    "C": {"framing": .6, "blocking": .2, "throwing": .2},
-}
 RUNNING_WEIGHTS = {"speed": .5, "baserunning": .5}
 # Hitter OVERALL is three parts in runs over a full season, added up the way
 # WAR adds its own: BAT from xwOBA, DEFENSE from fielding run value plus the

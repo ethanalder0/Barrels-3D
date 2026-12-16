@@ -47,7 +47,6 @@
 
   /* --- Baseball semantics ------------------------------------------------- */
   --c-seam: var(--c-red);
-  --c-seam-soft: #edd5cc;
   --c-live: var(--c-red);
   --c-leather: #e9d9c1;
 
@@ -108,8 +107,6 @@
   --c-glass: rgba(243, 239, 230, 0.85);     /* the splash hint pill */
   --c-knob: var(--c-paper);                 /* switch handle */
   --c-drop: rgba(74, 56, 36, 0.2);          /* drop-shadow on the swing art */
-  --c-warn-soft: #f1e3c4;
-  --c-warn-ink: #7a5a12;
 
   /* Text drawn ON a filled swatch (the strike-zone dots). These need their own
      names because the fills invert between themes: seam is dark in light mode
@@ -225,7 +222,6 @@
 
   --c-accent-hover: #f07a60;
   --c-accent-soft: #4a2a20;
-  --c-seam-soft: #3b2320;
   --c-leather: #3a2f24;
 
   --c-good: #83b788;
@@ -242,8 +238,6 @@
   --c-group-hitting: #7ea6cc;
   --c-group-running: #d9a441;
   --c-group-fielding: #c9806f;
-  --c-warn-soft: #3a2e1c;
-  --c-warn-ink: #e5b877;
   --c-on-seam: #2a1512; /* seam lifts to a light red here, so the label darkens */
 
   --c-glow-fade: rgba(22, 19, 14, 0);

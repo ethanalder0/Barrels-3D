@@ -24,9 +24,10 @@ break in inches; gaps are this pitch minus his primary fastball.
 from __future__ import annotations
 
 import json
-import math
 from functools import lru_cache
 from pathlib import Path
+
+from model_files import leaf
 
 MODEL_FILE = Path(__file__).resolve().parent / "models" / "stuff_trees.json"
 
@@ -51,34 +52,12 @@ def _model() -> dict | None:
     return model
 
 
-def _leaf(tree: dict, x: list[float]) -> float:
-    """Walk one tree. Nodes are [feature, threshold, left, right, default_left,
-    missing]; a child below zero is leaf ~child. A categorical node's threshold
-    is the set of category indices that go left; anything else, including a
-    missing value, goes right -- LightGBM's own rule."""
-    nodes, leaves = tree["n"], tree["v"]
-    i = 0
-    while i >= 0:
-        feature, threshold, left, right, default_left, missing = nodes[i]
-        value = x[feature]
-        if isinstance(threshold, frozenset):
-            i = left if not math.isnan(value) and int(value) in threshold else right
-            continue
-        if math.isnan(value) and missing != "NaN":
-            value = 0.0
-        if (missing == "NaN" and math.isnan(value)) or (missing == "Zero" and value == 0.0):
-            i = left if default_left else right
-        else:
-            i = left if value <= threshold else right
-    return leaves[~i]
-
-
 def predict(features: list[float]) -> float | None:
     """Raw model output for one row in the model's own feature order."""
     model = _model()
     if model is None:
         return None
-    return sum(_leaf(t, features) for t in model["trees"])
+    return sum(leaf(t, features) for t in model["trees"])
 
 
 def _num(v) -> float:

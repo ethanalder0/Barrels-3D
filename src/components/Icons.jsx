@@ -97,23 +97,6 @@ export function IconCube({ size = 18 }) {
   );
 }
 
-/* A favourite club. `filled` is the followed state — the outline alone is too
-   easy to miss in a grid of thirty, so the two states differ in fill, not just
-   in colour. */
-export function IconStar({ size = 16, filled = false }) {
-  return (
-    <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
-      <path
-        d="M8 1.6l1.94 3.93 4.34.63-3.14 3.06.74 4.32L8 11.5l-3.88 2.04.74-4.32L1.72 6.16l4.34-.63L8 1.6Z"
-        fill={filled ? 'currentColor' : 'none'}
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 /* Play and stop, for the highlights button. */
 export function IconPlay({ size = 12, stop = false }) {
   return (

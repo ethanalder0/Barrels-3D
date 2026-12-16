@@ -7,7 +7,8 @@ import { INITIAL_VIEW } from '../data/playerBoard.js';
 
 /* ---------------------------------------------------------------------------
    One store for everything that crosses a screen boundary: which screen is up,
-   whether we're signed in, the selected game / at-bat / player, and settings.
+   whether we're past the splash, the selected game / at-bat / player, and
+   settings.
 
    The replay engine only ever needs to read `selectedAtBatId` (and the at-bat
    object it resolves to). ReplayViewport re-broadcasts that as a DOM event so

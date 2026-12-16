@@ -44,16 +44,17 @@ already covers them -- the band holds 80-81% for every career length up to
 
 from __future__ import annotations
 
-import json
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 from statistics import NormalDist
 
 import mlb_api
+import model_files
 import ratings
 import statcast
 
@@ -235,17 +236,9 @@ def band_sd(model: dict, pa: float = BAND_PA) -> float:
     return max(b["c0"] + b["c1"] / pa, 1.0) ** 0.5
 
 
-_model_cache: dict = {}
-
-
+@lru_cache(maxsize=1)
 def load_model() -> dict | None:
-    if "model" not in _model_cache:
-        try:
-            _model_cache["model"] = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            sys.stderr.write(f"[forecast] no model at {MODEL_PATH}: {exc}\n")
-            _model_cache["model"] = None
-    return _model_cache["model"]
+    return model_files.load_json(MODEL_PATH, "forecast")
 
 
 def forecast(person_id, birth: str | None, season_year: int) -> dict | None:

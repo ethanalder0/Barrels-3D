@@ -22,7 +22,7 @@
    pitch in the app.
 --------------------------------------------------------------------------- */
 
-import { PLATE_DEPTH, IN } from '../field/spec.js';
+import { PLATE_DEPTH } from '../field/spec.js';
 import { BALL_RADIUS, step } from '../ball/trajectory.js';
 import { PITCH_MOVEMENT } from '../tuning.js';
 
@@ -232,5 +232,3 @@ export function pitchParams(pitch, atBat) {
     code: pitch.code ?? null,
   };
 }
-
-export const PITCH_IN = IN; // re-export for callers that size things in inches

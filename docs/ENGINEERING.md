@@ -64,15 +64,15 @@ state, the pitch feed renders the event stream.
 | `statcast.py` | Baseball Savant season leaderboards (xBA, xERA, sprint speed, OAA, arsenal) |
 | `ratings.py` | player-card ratings: sample-adjusted percentiles, 20–80 grades, bands |
 | `mlb_api.py` | HTTP client (schedule, feed/live, timestamps) |
+| `model_files.py` | reading `models/*.json`; the shared linear and LightGBM-tree evaluators |
 | `game_state.py` | pitch/at-bat change detection — from the live_score prototype, unchanged |
-| `formatter.py` | terminal view of events — from the prototype, unchanged |
 | `selftest.py` | offline check of the extractor (no network) |
 | `ratingstest.py` | offline check of the percentile engine (no network) |
 | `situationtest.py` | offline check of the game state around each at-bat, for picked replays (no network) |
 | `smoketest.py` | live check of the projection, the engine payload, and feed lifecycle |
 
-`game_state.py`, `formatter.py` and `selftest.py` came from the `live_score`
-prototype as-is. `mlb_api.py` gained schedule hydration and timecode support.
+`game_state.py` and `selftest.py` came from the `live_score` prototype as-is.
+`mlb_api.py` gained schedule hydration and timecode support.
 Everything else is new.
 
 Polling is state-aware: 8s while a game is live, 45s before first pitch, and it
@@ -99,37 +99,64 @@ own, and it adds no dependency on either end.
 
 ```
 main.jsx                   root + providers
-App.jsx                    auth gate and screen switch
+App.jsx                    splash gate and screen switch
+audio/
+  crack.js                 contact sounds: three recorded tiers, synth fallback
+hooks/
+  useReducedMotion.js      the OS reduce-motion preference, live
 state/
-  AppState.jsx             UI state (screen, auth, selection, settings)
+  AppState.jsx             UI state (screen, selection, settings, favourites)
   LiveDataProvider.jsx     the backend connection; falls back to stubs
+  urlState.js              every screen as a shareable URL, and back
   connectionLabel.js       feed state → header chip
 data/
   liveClient.js            REST + EventSource client
   headshots.js             player id → MLB headshot URL
-  stubs.js                 placeholder data / offline fallback
+  stubs.js                 offline fallback in the backend's shape
+  teams.js  parks.js       generated (scripts/build_team_assets.py, build_parks.py)
+  teamStyle.js             club colours as CSS custom properties
+  favorites.js             followed clubs, kept in localStorage
+  gameStatus.js            small readings of a game's state for the scoreboards
+  gameLeaders.js           this game's hardest hit, fastest swing, hardest thrown
+  playerBoard.js           the Players page's filtering and ranking, no React
+  playerSearch.js          player search matching, no React, no network
+  ratingScale.js           percentiles or 20-80 grades, per browser
+  ratingsReport.js(.json)  the How Overall works numbers (build_ratings_report.py)
 screens/
-  SplashScreen.jsx         splash → swing animation → login card
+  SplashScreen.jsx         splash → swing animation → into the app
   HomeScreen.jsx           landing page: intro, today's slate, league leaders
   LiveGameScreen.jsx       scorebug + viewport + box score + rail
   GameListScreen.jsx       game picker
   LeaderboardScreen.jsx    one leaderboard, fifty deep
+  PlayersScreen.jsx        player and team stats: filters, table, club views
+  ProjectionsScreen.jsx    next season's projections and projected standings
+  RatingsAboutScreen.jsx   How Overall works
   SettingsScreen.jsx       preferences
 components/
+  AppHeader.jsx            app bar: nav, game switcher, search, connection
+  GameMenu.jsx  StatsMenu.jsx   the app bar's game switcher and Stats menu
   Scorebug.jsx             line score, count, outs, real base runners
   ReplayViewport.jsx       ← the engine mount point and its contract
-  StrikeZone.jsx           2D pitch-location plot for the selected at-bat
-  AtBatList.jsx            at-bat feed, follows the live at-bat
-  PitchFeed.jsx            the raw event stream (formatter.py, on screen)
+  ReplayHud.jsx            broadcast furniture drawn over the 3D stage
+  ReplayInterlude.jsx      the card over the replay between plays
+  ActionReplay.jsx         pick any play of the game to replay
+  BattedBallStrip.jsx      the selected play's exit velo, angle, distance, barrel
+  GameLeaders.jsx          this game's best, each row replays its event
+  TeamCompare.jsx          team batting stats side by side
+  BoxScore.jsx
   PlayerCard.jsx           the flippable card, in a modal over the game
   PlayerSearch.jsx         find a player: header box, and Compare with on a card
   PlayerCardFront.jsx      portrait, overall, four headline ratings
   PlayerCardBack.jsx       ratings wheel and rows, bio, season line, Statcast, arsenal
   RatingsWheel.jsx         the pizza-chart wheel: one slice per attribute, with bands
+  MiniWheel.jsx            the same wheel at table-row size
   PlayerHeadshot.jsx       MLB headshot from a player id, with fallback
   PlayerName.jsx           any player name → their card
   CardEdges.jsx            the stamp's perforated edge and inner frame
-  BoxScore.jsx  AppHeader.jsx  Icons.jsx
+  PlayersFilters.jsx  PlayersTable.jsx  TeamViews.jsx   the Players page
+  ProjectedStandings.jsx   projected standings and one club's breakdown
+  Scatter.jsx              scatterplot with its fitted line (How Overall works)
+  TeamLogo.jsx  Icons.jsx
 styles/
   tokens.css               every colour, space, radius, duration
   fonts.css                self-hosted card typefaces
@@ -1185,8 +1212,8 @@ spin does en route.
 **The sign of `plate.x` is not guessed.** `server/projection.py` establishes it
 empirically — 9 of 9 hit-by-pitches to right-handed batters had pX < 0, so
 negative pX is the third-base side, which is this engine's `-X`. It maps
-straight across with no flip, and `StrikeZone.jsx` already depends on the same
-convention.
+straight across with no flip, and the crossing mark in `src/replay/strikezone.js`
+uses the same convention.
 
 ### A ball in play arrives twice
 
@@ -2175,14 +2202,11 @@ should do.
 
 ## Strike zone / pitch location
 
-`StrikeZone.jsx` plots every pitch of the selected at-bat where it crossed the
-front of home plate — the broadcast-style box. It is drawn in real units and
-scaled only at the end, so the picture is honest: the zone is 17 inches wide,
-dots are true baseball diameter (2.9"), and a pitch reads as a strike exactly
-when the ball clips the zone.
-
-It is a 2D stand-in. Nothing else depends on it, so the replay engine can
-supersede it or run alongside it as a readout.
+The replay draws the zone and each pitch's crossing mark in the 3D scene
+(`src/replay/strikezone.js`), flat on the front edge of home plate where the
+crossing is measured. It is in real units: the zone is 17 inches wide and the
+ball is true size (2.9"), so a pitch reads as a strike exactly when the ball
+clips the zone. (It began as a 2D plot, `StrikeZone.jsx`, since removed.)
 
 **Where the numbers come from.** MLB tracks every pitch with Hawk-Eye optical
 cameras and publishes the fit in `pitchData`:

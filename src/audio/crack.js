@@ -33,7 +33,7 @@
 
 let ctx = null;
 let noiseBuffer = null;
-let saturationCurves = {};
+const saturationCurves = {};
 
 /* --- Recorded samples -----------------------------------------------------
    Every number below is MEASURED off the decoded file, not assumed, because
@@ -111,7 +111,7 @@ function ensureSample(ac, variant) {
   if (!sampleDecodes[variant]) {
     sampleDecodes[variant] = fetchSample(variant)
       // decodeAudioData detaches the buffer it is given, so hand it a copy —
-      // otherwise a second decode (after disposeAudio) gets an empty one.
+      // otherwise a second decode gets an empty one.
       .then((bytes) => ac.decodeAudioData(bytes.slice(0)))
       .then((buf) => {
         sampleBuffers[variant] = buf;
@@ -236,8 +236,6 @@ const PRESETS = {
     ],
   },
 };
-
-export const CONTACT_VARIANTS = Object.keys(PRESETS);
 
 /* --- Context plumbing ---------------------------------------------------- */
 
@@ -463,21 +461,6 @@ export function playSynthContact(variant = 'barrel', { volume = 1, delay = 0 } =
   thud.stop(t + preset.thud.decay + 0.05);
 }
 
-/** Flush contact — the loud one. */
-export function playBarrelCrack(opts) {
-  playContact('barrel', opts);
-}
-
-/** Off the sweet spot — the dull one. */
-export function playMuffledContact(opts) {
-  playContact('muffled', opts);
-}
-
-/** A mishit — the quiet thunk. */
-export function playMiffedContact(opts) {
-  playContact('miffed', opts);
-}
-
 /* ---------------------------------------------------------------------------
    THE THRESHOLDS  <-- the one place contact tiers are decided.
 
@@ -511,11 +494,6 @@ export function contactVariantFor({ exitVelo, isFoul = false } = {}) {
   return 'miffed';
 }
 
-/** Convenience: pick the variant from a batted ball and play it. */
-export function playContactFor(batted, opts) {
-  playContact(contactVariantFor(batted), opts);
-}
-
 /**
  * The bat cutting air just before contact — a short filtered noise swell.
  * Deliberately quiet; it exists to give the crack somewhere to land.
@@ -543,23 +521,4 @@ export function playSwoosh({ volume = 0.5, delay = 0, duration = 0.22 } = {}) {
   src.connect(filter).connect(gain).connect(ac.destination);
   src.start(t);
   src.stop(t + duration + 0.05);
-}
-
-/** Close the context (e.g. on unmount) so we don't leak an audio graph. */
-export function disposeAudio() {
-  // Not every context type has close() — OfflineAudioContext doesn't in Chrome,
-  // which matters because rendering these sounds offline is how they get tested.
-  if (ctx && ctx.state !== 'closed' && typeof ctx.close === 'function') {
-    try {
-      ctx.close();
-    } catch {
-      /* already closing */
-    }
-  }
-  ctx = null;
-  saturationCurves = {};
-  // Decoded buffers belong to the context being closed; drop them so the next
-  // context re-decodes. The fetched bytes are kept, so this costs no network.
-  Object.keys(sampleBuffers).forEach((k) => delete sampleBuffers[k]);
-  Object.keys(sampleDecodes).forEach((k) => delete sampleDecodes[k]);
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import TeamLogo from './TeamLogo.jsx';
 import { IconCamera, IconFullscreen } from './Icons.jsx';
+import { finalPitch } from '../replay/follow.js';
 
 /* ---------------------------------------------------------------------------
    REPLAY HUD — the broadcast furniture drawn over the 3D stage.
@@ -435,9 +436,3 @@ function Stat({ label, value, unit, pending }) {
     </span>
   );
 }
-
-function finalPitch(atBat) {
-  const list = Array.isArray(atBat?.pitches) ? atBat.pitches : null;
-  return list?.length ? list[list.length - 1] : (atBat?.pitch ?? null);
-}
-

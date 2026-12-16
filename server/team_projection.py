@@ -33,7 +33,6 @@ trade reaches the standings when the roster changes.
 
 from __future__ import annotations
 
-import json
 import sys
 import threading
 import time
@@ -42,6 +41,7 @@ from pathlib import Path
 import forecast
 import forecast_pitching
 import mlb_api
+import model_files
 import playing_time
 
 FULL_PA = 688
@@ -121,11 +121,7 @@ def standings(clubs: dict[str, dict], model: dict, league: dict, games: int = GA
 
 
 def load_model() -> dict | None:
-    try:
-        return json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        sys.stderr.write(f"[team_projection] no model at {MODEL_PATH}: {exc}\n")
-        return None
+    return model_files.load_json(MODEL_PATH, "team_projection")
 
 
 _injured: dict[int, tuple[float, set]] = {}

@@ -1,7 +1,8 @@
 /* ---------------------------------------------------------------------------
-   Placeholder data. Nothing here is wired to a backend yet — the shapes below
-   are the contract the real feed should eventually satisfy, so swapping in a
-   fetch layer means replacing this module and nothing else.
+   Placeholder data: the offline fallback. When the backend cannot be reached,
+   LiveDataProvider serves these in the same shape server/projection.py emits,
+   so every component renders one shape whether the data is live or not. The
+   field lab (field.html) and the ball self-test also replay these at-bats.
 --------------------------------------------------------------------------- */
 
 export const games = [
@@ -297,7 +298,3 @@ export const players = {
     batted: { avgExitVelo: 91.7, hardHitPct: 43.9, barrelPct: 9.1, maxDistance: 436 },
   },
 };
-
-export function getPlayer(id) {
-  return players[id] ?? null;
-}

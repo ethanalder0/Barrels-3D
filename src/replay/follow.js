@@ -28,6 +28,13 @@
    every snapshot; the selftest drives it with fabricated ones.
 --------------------------------------------------------------------------- */
 
+/** The last pitch thrown, in either payload shape (a `pitches` list or the
+    older single `pitch`), whether or not it carries a plate location. */
+export function finalPitch(atBat) {
+  const list = Array.isArray(atBat?.pitches) ? atBat.pitches : null;
+  return list?.length ? list[list.length - 1] : (atBat?.pitch ?? null);
+}
+
 /** A pitch's identity: its at-bat and its number within it. */
 export function pitchId(atBat, index) {
   const number = atBat.pitches[index]?.number;
