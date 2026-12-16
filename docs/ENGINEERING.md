@@ -1896,10 +1896,13 @@ part plus luck that shrinks with PA, fitted on the backtest's misses. It holds
 
 Choices that could change:
 
-* **Actual wRC+ is left out on purpose.** The user wanted the projection to
-  rest on the bat. Adding past actual wRC+ improves the typical miss only from
-  about 21.8 to 21.7: it carries speed (infield hits) and hit-by-pitches that
-  the bat does not. Inputs of their own for those are the cleaner way back in.
+* **Actual wRC+ is left out on purpose.** The projection rests on the bat,
+  so it says what a hitter's contact and approach are worth rather than
+  echoing last season's results, luck included. Leaving out past actual wRC+
+  costs little: adding it improves the typical miss only from about 21.8 to
+  21.7, and what it adds is speed (infield hits) and hit-by-pitches, which
+  the bat does not measure. Inputs of their own for those are the cleaner way
+  back in.
 * **No park factors.** The target is park-adjusted and xwOBA does not depend on
   the park, so a factor would count the park twice. Left open: a pull hitter's
   side of his home park (pulled air by handedness and park).
@@ -1932,9 +1935,11 @@ reuses the seasons the card's ratings already hold.
   about 32% of seasons drop out). The first version fitted every season and
   projected the average with injuries in it: a 190-inning ace came out near
   140, which is right across thirty aces and wrong for each one, and dragged
-  their WAR down with it. The user chose the healthy season, unlabelled on the
-  card; the injury risk is in the WAR band. Pitchers who did not pitch the
-  next year without an injury (released, demoted, retired) still count as 0.
+  their WAR down with it. For one pitcher a full season is the likeliest
+  outcome, so the card projects the healthy season. It is not labelled "if
+  healthy", because a projection assumes that already; the injury risk is in
+  the WAR band. Pitchers who did not pitch the next year without an injury
+  (released, demoted, retired) still count as 0.
   The fit leans almost entirely on last season (0.69 of it, 0.84 for a
   starter, plus 8; −2.2 a year past 30), so a healthy 190-inning starter
   projects about 175. Starts as extra inputs, and the season before last when
