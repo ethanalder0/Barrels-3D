@@ -13,19 +13,25 @@
      /teams?cat=stuff                   the team leaderboard
      /leaders?group=hitting&cat=wrcPlus one league leaderboard in full
      /ratings                           How Overall works
+     /projections                       projections: the coming season all winter,
+                                        live standings from Opening Day
+     /projections/preseason?season=2027 a season's Opening Day projections
+       ...&tab=teams&club=SEA           ... on the standings, one club open
      /settings
      ...&player=669257                  any of these with a player card open
 
    Rating values in the URL are always percentiles, whatever scale the page is
    showing, so a link means the same thing to everyone. ?replay, ?speed and
-   ?gamePk are the existing replay options; they ride along unchanged. Speed is
+   ?gamePk are the existing replay options; they ride along unchanged, as does
+   ?asOf, which runs the Projections page as of a past day on a development
+   server. Speed is
    also a rating: on /players it is the rating unless a replay is running, and
    a Speed filter wins over carrying the replay speed.
 --------------------------------------------------------------------------- */
 
 import { INITIAL_VIEW, POSITIONS, PRESETS, activePreset, makeFilter, presetPatch } from '../data/playerBoard.js';
 
-export const KEPT = ['replay', 'speed', 'gamePk'];
+export const KEPT = ['replay', 'speed', 'gamePk', 'asOf'];
 
 const PATHS = {
   home: '/',
@@ -38,6 +44,12 @@ const PATHS = {
   leaderboard: '/leaders',
 };
 const SCREENS = Object.fromEntries(Object.entries(PATHS).map(([screen, path]) => [path, screen]));
+const PRESEASON_PATH = '/projections/preseason';
+const SEASON = /^\d{4}$/;
+const TABS = ['hitters', 'pitchers', 'teams'];
+
+/** What the Projections page shows: the current page, or a season's Opening Day projections. */
+export const INITIAL_PROJECTIONS = { preseason: false, season: null, tab: null, club: null };
 
 // Everything else in a /players query is a rating.
 const RESERVED = new Set([
@@ -106,7 +118,8 @@ export function readUrl(pathname, search) {
   const params = new URLSearchParams(search);
   const path = (pathname || '/').replace(/\/+$/, '') || '/';
   const teamsView = path === '/teams';
-  const screen = teamsView ? 'players' : SCREENS[path] ?? 'home';
+  const preseasonView = path === PRESEASON_PATH;
+  const screen = teamsView ? 'players' : preseasonView ? 'projections' : SCREENS[path] ?? 'home';
 
   const out = {
     screen,
@@ -115,6 +128,16 @@ export function readUrl(pathname, search) {
   };
   if (DATE.test(params.get('date') ?? '')) out.scoreboardDate = params.get('date');
   if (screen === 'players') out.playersView = readPlayersView(params, teamsView);
+  if (screen === 'projections') {
+    out.projectionsView = preseasonView
+      ? {
+          preseason: true,
+          season: SEASON.test(params.get('season') ?? '') ? Number(params.get('season')) : null,
+          tab: TABS.includes(params.get('tab')) ? params.get('tab') : null,
+          club: TEAM.test(params.get('club') ?? '') ? params.get('club') : null,
+        }
+      : { ...INITIAL_PROJECTIONS };
+  }
   if (screen === 'live' && ID.test(params.get('game') ?? '')) out.selectedGameId = params.get('game');
   if (screen === 'leaderboard' && params.get('group') && params.get('cat')) {
     out.leaderboard = { groupId: params.get('group'), categoryId: params.get('cat') };
@@ -166,6 +189,13 @@ export function writeUrl(state, kept = {}) {
   let path = PATHS[state.screen] ?? '/';
 
   if (state.screen === 'players') path = writePlayersView(state.playersView ?? INITIAL_VIEW, params);
+  if (state.screen === 'projections' && state.projectionsView?.preseason) {
+    const view = state.projectionsView;
+    path = PRESEASON_PATH;
+    if (view.season) params.set('season', String(view.season));
+    if (view.tab && view.tab !== 'hitters') params.set('tab', view.tab);
+    if (view.club && view.tab === 'teams') params.set('club', view.club);
+  }
   if (state.screen === 'live' && state.selectedGameId && ID.test(String(state.selectedGameId))) {
     params.set('game', String(state.selectedGameId));
   }
@@ -189,5 +219,6 @@ export function writeUrl(state, kept = {}) {
 export function pageOf(url) {
   const [path, query = ''] = url.split('?');
   const params = new URLSearchParams(query);
-  return [path, params.get('player') ?? '', params.get('team') ?? '', params.get('preset') ?? ''].join('|');
+  return [path, params.get('player') ?? '', params.get('team') ?? '', params.get('preset') ?? '',
+    params.get('season') ?? '', params.get('club') ?? ''].join('|');
 }

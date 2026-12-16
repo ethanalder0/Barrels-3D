@@ -11,7 +11,13 @@ backend stays `python server/app.py` with no extra install.
     GET /api/players/ratings            every player's ratings and every club's
                                         numbers, for the Players page. 202 while
                                         it is still being worked out.
-    GET /api/projections?season=YYYY    next season's projection for everyone on a roster
+    GET /api/projections                all winter: the coming season's projection
+                                        for everyone on a roster, and standings;
+                                        from Opening Day: live standings and odds
+    GET /api/projections/preseason?season=YYYY
+                                        a season's projections as they stood on
+                                        its Opening Day, with what has happened since
+        ...&asOf=YYYY-MM-DD             either, as of a day (development only)
     GET /api/player/<personId>          one player card: bio, season line,
                                         percentile ability ratings, season
                                         Statcast, and a pitcher's arsenal
@@ -42,7 +48,7 @@ import re
 import sys
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -51,8 +57,11 @@ import forecast_board as forecast_board_mod
 import forecast_pitching as forecast_pitching_mod
 import game_statcast
 import leaders as leaders_mod
+import live_standings
 import mlb_api
+import preseason
 import projection
+import season_phase
 import team_projection
 import ratings as ratings_mod
 import static_files
@@ -114,6 +123,22 @@ REPLAY_SPEED_RANGE = (1.0, 30.0)
 # Seasons the backend will ask upstream about. Statcast starts in 2015.
 FIRST_SEASON = 2015
 
+# Live standings: how often to look for newly finished games while someone is
+# reading the page. Only a finished game rebuilds the odds.
+LIVE_CHECK = 120.0
+LIVE_RETRY = 60.0
+LIVE_KEYS_MAX = 8
+
+# ?asOf=YYYY-MM-DD runs the Projections page as of that day, so the live
+# standings can be built and checked against a past season. Development only:
+# main() turns it on for a server on loopback, or with ALLOW_AS_OF=1.
+ALLOW_AS_OF = False
+
+# The baseball day: US Eastern, daylight time, which covers the season. On a
+# host whose clock is UTC, Opening Day would otherwise start at 8 pm the
+# evening before.
+BASEBALL_TZ = timezone(timedelta(hours=-4))
+
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 # Only set when the API is called from a different origin. Same-origin in
@@ -153,6 +178,18 @@ def _season(query) -> int:
 
 def _today() -> str:
     return datetime.now().astimezone().strftime("%Y-%m-%d")
+
+
+def _baseball_today() -> date:
+    return datetime.now(BASEBALL_TZ).date()
+
+
+def _as_of(query) -> date:
+    """The day the Projections page is judged by: today, or ?asOf= where allowed."""
+    asked = (query.get("asOf") or [""])[0]
+    if ALLOW_AS_OF and _DATE.match(asked):
+        return date.fromisoformat(asked)
+    return _baseball_today()
 
 
 def _scoreboard(date_str: str):
@@ -393,24 +430,150 @@ def _board_rows(season: int) -> list[dict]:
     return projection.board_rows(people, _teams(season), clubs)
 
 
-def _build_forecast_board(season: int) -> dict:
-    """Next season's projection for everyone on a roster. Over the winter the
-    new season has rosters but no games, so it projects from the last one
-    played, as the Players page rates it."""
-    base = season
-    played = forecast_mod.season(season)
-    if (played is None or len(played.rows) < 100) and season > FIRST_SEASON:
-        base = season - 1
-    births = {str(p["id"]): p.get("birthDate") for p in _roster_people(season) if p.get("id")}
-    board = forecast_board_mod.build(_board_rows(season), births, base)
+def _build_forecast_board(target: int) -> dict:
+    """The coming season's projection for everyone on a roster today, made from
+    the season before it. This is the page all winter, until Opening Day
+    (season_phase.py)."""
+    base = target - 1
+    rosters = min(target, datetime.now().year)   # in December the new season has no rosters yet
+    births = {str(p["id"]): p.get("birthDate") for p in _roster_people(rosters) if p.get("id")}
+    board = forecast_board_mod.build(_board_rows(rosters), births, base)
     # Next season's standings, from every club's 40-man roster today. A
     # supporting part of the page: if it fails, the players' projections stand.
     try:
-        board["standings"] = team_projection.build(base, _teams(season), ratings_mod.fielding_runs(base))
+        board["standings"] = team_projection.build(base, _teams(rosters), ratings_mod.fielding_runs(base))
     except Exception as exc:
         sys.stderr.write(f"[projections] standings failed: {type(exc).__name__}: {exc}\n")
         board["standings"] = None
+    dates = season_phase.season_dates(target) or {}
+    board["mode"] = "upcoming"
+    board["openingDay"] = dates["openingDay"].isoformat() if dates.get("openingDay") else None
+    board["preseasonSeasons"] = _preseason_seasons(_baseball_today())
     return board
+
+
+def _preseason_seasons(as_of: date) -> list[int]:
+    """Seasons whose Opening Day projections can be opened, newest first: every
+    stored one, and the season under way."""
+    seasons = set(preseason.stored_seasons())
+    ph = season_phase.phase(as_of)
+    if ph["mode"] == "live":
+        seasons.add(ph["season"])
+    return sorted((s for s in seasons if s <= as_of.year), reverse=True)
+
+
+def _preseason_snapshot(season: int) -> dict | None:
+    """The projections frozen on `season`'s Opening Day, or None if it has not come."""
+    dates = season_phase.season_dates(season)
+    if not dates or not dates.get("openingDay"):
+        return None
+    day = dates["openingDay"].isoformat()
+    base = season - 1
+    rated = {}
+
+    def fielding_of(pid):  # rating last season's fielders is slow: only if a rebuild needs it
+        if "of" not in rated:
+            rated["of"] = ratings_mod.fielding_runs(base)
+        return rated["of"](pid)
+    return preseason.get(season, day, _teams(season), fielding_of)
+
+
+def _build_preseason_page(key: tuple[int, str]) -> dict:
+    """Opening Day's projections for a season, with what everyone has done since."""
+    season, as_of_text = key
+    as_of = date.fromisoformat(as_of_text)
+    snap = _preseason_snapshot(season)
+    if snap is None:
+        raise ValueError(f"no Opening Day for {season}")
+    try:
+        records = live_standings.records_by_abbr(season, as_of, _teams(season))
+    except Exception as exc:
+        sys.stderr.write(f"[preseason] {season} records failed: {type(exc).__name__}: {exc}\n")
+        records = None
+    page = preseason.with_actuals(snap, records)
+    ph = season_phase.phase(as_of)
+    page["mode"] = "preseason"
+    page["asOf"] = as_of_text
+    page["seasons"] = _preseason_seasons(as_of)
+    page["live"] = ph["mode"] == "live" and ph["season"] == season   # the season under way
+    return page
+
+
+def _build_live(key: tuple[int, str]) -> dict:
+    """Live standings and odds for the season under way, as of a day."""
+    season, as_of_text = key
+    as_of = date.fromisoformat(as_of_text)
+    dates = season_phase.season_dates(season) or {}
+    priors = None
+    try:
+        snap = _preseason_snapshot(season)
+        clubs = ((snap or {}).get("standings") or {}).get("clubs") or {}
+        priors = {abbr: c["winsExact"] for abbr, c in clubs.items()} or None
+    except Exception as exc:
+        # The odds can still be worked out from the games alone; the page says so.
+        sys.stderr.write(f"[live] preseason {season} failed: {type(exc).__name__}: {exc}\n")
+    iso = {k: v.isoformat() if v else None for k, v in dates.items()}
+    payload = live_standings.build(season, as_of, _teams(season), priors, iso)
+    payload["preseasonSeasons"] = _preseason_seasons(as_of)
+    return payload
+
+
+class LiveBoard:
+    """The live standings, rebuilt whenever a game ends.
+
+    While anyone is reading the page it looks at MLB's schedule at most every
+    LIVE_CHECK seconds; only when the set of finished games has changed does it
+    run the season again (several seconds of CPU), off the request thread, one
+    build at a time. Readers always get the last good copy.
+    """
+
+    def __init__(self, make, name: str):
+        self._make, self._name = make, name
+        self._lock = threading.Lock()
+        self._built: dict[tuple, tuple[float, tuple, bytes, bytes]] = {}   # key -> (checked, fp, body, gz)
+        self._running: set[tuple] = set()
+        self._failed: dict[tuple, float] = {}
+
+    def get(self, key: tuple) -> tuple[bytes, bytes] | None:
+        now = time.monotonic()
+        with self._lock:
+            hit = self._built.get(key)
+            due = (not hit or now - hit[0] >= LIVE_CHECK) and key not in self._running
+            if due and now - self._failed.get(key, -LIVE_RETRY) >= LIVE_RETRY:
+                self._running.add(key)
+                threading.Thread(target=self.refresh, args=(key, hit),
+                                 name=f"{self._name}-board", daemon=True).start()
+        return (hit[2], hit[3]) if hit else None
+
+    def failed(self, key: tuple) -> bool:
+        with self._lock:
+            return key in self._failed and key not in self._running and key not in self._built
+
+    def refresh(self, key: tuple, hit) -> None:
+        season, as_of_text = key
+        try:
+            played, _ = live_standings.split(live_standings.schedule(season), date.fromisoformat(as_of_text))
+            fp = live_standings.fingerprint(played)
+            if hit and hit[1] == fp:
+                with self._lock:
+                    self._built[key] = (time.monotonic(), *hit[1:])
+                return
+            payload = self._make(key)
+            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            packed = gzip.compress(body, compresslevel=6)
+            with self._lock:
+                self._built[key] = (time.monotonic(), tuple(payload.get("fingerprint") or fp), body, packed)
+                self._failed.pop(key, None)
+                # A key a day: keep the newest few.
+                for old in sorted(self._built, key=lambda k: self._built[k][0])[:-LIVE_KEYS_MAX]:
+                    del self._built[old]
+        except Exception as exc:
+            sys.stderr.write(f"[{self._name}] {key} failed: {type(exc).__name__}: {exc}\n")
+            with self._lock:
+                self._failed[key] = time.monotonic()
+        finally:
+            with self._lock:
+                self._running.discard(key)
 
 
 def _build_player_board(season: int) -> dict:
@@ -436,7 +599,12 @@ def _warm(season: int) -> None:
     BOARD.get(season)
     forecast_mod.warm(season)
     forecast_pitching_mod.warm(season)
-    FORECASTS.get(season)
+    today = _baseball_today()
+    ph = season_phase.phase(today)
+    if ph["mode"] == "live":
+        LIVE.get((ph["season"], today.isoformat()))
+    else:
+        FORECASTS.get(ph["season"])
 
 
 def _player(person_id: int, season: int) -> dict | None:
@@ -456,16 +624,24 @@ def _player(person_id: int, season: int) -> dict | None:
     # request failing.
     card.update(ratings_mod.profile(person_id, card["isPitcher"], season))
     card["sabermetrics"] = _sabermetrics(season).get(str(person_id))
-    # Next season: wRC+ for a hitter; FIP-, innings and WAR for a pitcher.
-    # Like profile(), never raises.
+    # The projection the Projections page shows for him: the coming season all
+    # winter, and from Opening Day this season's, as it stood that day, with
+    # what he has done since (season_phase.projection_base). wRC+ for a
+    # hitter; FIP-, innings and WAR for a pitcher. Like profile(), never raises.
     project = forecast_pitching_mod if card["isPitcher"] else forecast_mod
-    card["forecast"] = project.forecast(person_id, person.get("birthDate"), season)
+    try:
+        base = season_phase.projection_base(season, _baseball_today())
+    except Exception:
+        base = season
+    card["forecast"] = project.forecast(person_id, person.get("birthDate"), base)
     _remember(_player_cache, key, card)
     return card
 
 
 BOARD = PlayerBoard(_build_player_board, "players")
 FORECASTS = PlayerBoard(_build_forecast_board, "projections")
+PRESEASON = PlayerBoard(_build_preseason_page, "preseason")
+LIVE = LiveBoard(_build_live, "live")
 
 
 def _snapshot(game_pk: int) -> dict:
@@ -609,12 +785,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
 
             if path == "/api/projections":
-                season = _season(query)
-                ready = FORECASTS.get(season)
+                # All winter, the coming season's projections, rebuilt hourly;
+                # from Opening Day, the live standings (season_phase.py).
+                as_of = _as_of(query)
+                ph = season_phase.phase(as_of)
+                if ph["mode"] == "live":
+                    board, key = LIVE, (ph["season"], as_of.isoformat())
+                else:
+                    board, key = FORECASTS, ph["season"]
+                ready = board.get(key)
                 if ready:
                     return self._encoded_json(*ready)
-                if FORECASTS.failed(season):
+                if board.failed(key):
                     return self._json({"error": "projections are unavailable right now"}, status=503,
+                                      headers={"Retry-After": "60"})
+                return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            if path == "/api/projections/preseason":
+                # A season's projections as they stood on its Opening Day, with
+                # what everyone has done since.
+                as_of = _as_of(query)
+                seasons = _preseason_seasons(as_of)
+                asked = (query.get("season") or [""])[0]
+                season = int(asked) if asked else (seasons[0] if seasons else None)
+                # Public: the stored seasons and the one under way. A development
+                # server can rebuild any season since Statcast's second.
+                if season is None or (season not in seasons
+                                      and not (ALLOW_AS_OF and FIRST_SEASON < season <= as_of.year)):
+                    return self._json({"error": "no frozen projections for that season"}, status=404)
+                key = (season, as_of.isoformat())
+                ready = PRESEASON.get(key)
+                if ready:
+                    return self._encoded_json(*ready)
+                if PRESEASON.failed(key):
+                    return self._json({"error": "those projections are unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
 
@@ -743,6 +947,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=int(env_port or DEFAULT_PORT))
     parser.add_argument("--host", default=os.environ.get("HOST") or ("0.0.0.0" if env_port else "127.0.0.1"))
     args = parser.parse_args()
+
+    global ALLOW_AS_OF
+    ALLOW_AS_OF = args.host in ("127.0.0.1", "localhost", "::1") or os.environ.get("ALLOW_AS_OF") == "1"
 
     server = Server((args.host, args.port), Handler)
     # Player-card ratings need three seasons of Savant boards; fetch them now

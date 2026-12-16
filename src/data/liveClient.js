@@ -146,21 +146,60 @@ export function loadPlayerBoard() {
   return playerBoard;
 }
 
+/* ?asOf=YYYY-MM-DD in the address runs the Projections page as of that day.
+   Only a development server honours it (server/app.py); it rides along in the
+   address as you move around (urlState.js KEPT). */
+function withAsOf(path) {
+  const asOf = new URLSearchParams(window.location.search).get('asOf');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf ?? '')) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}asOf=${asOf}`;
+}
+
 /**
- * Next season's projection for everyone on a roster, for the Projections page:
- * `{ season, target, hitters: [...], pitchers: [...] }`. Built in the
- * background like the ratings, so it may answer `{ building: true }` first.
+ * The Projections page. All winter, the coming season for everyone on a
+ * roster, `{ mode: 'upcoming', season, target, hitters, pitchers, standings }`;
+ * from Opening Day, live standings and odds, `{ mode: 'live', clubs, ... }`.
+ * Built in the background like the ratings, so it may answer
+ * `{ building: true }` first.
  */
 let forecastBoard = null;
 
 export function loadForecastBoard() {
   if (!forecastBoard) {
-    forecastBoard = pollBoard('/projections', 'projections').catch((err) => {
+    forecastBoard = pollBoard(withAsOf('/projections'), 'projections').catch((err) => {
       forecastBoard = null;
       throw err;
     });
   }
   return forecastBoard;
+}
+
+/** The same page fetched again, for the live standings as games end. */
+export async function refreshForecastBoard() {
+  const payload = await pollBoard(withAsOf('/projections'), 'projections');
+  forecastBoard = Promise.resolve(payload);
+  return payload;
+}
+
+/**
+ * A season's projections as they stood on its Opening Day, with what each
+ * player and club has done since. `season` null means the latest there is.
+ */
+const preseasonBoards = new Map();
+
+export function loadPreseason(season) {
+  const key = season ?? 'latest';
+  if (!preseasonBoards.has(key)) {
+    const qs = season ? `?season=${encodeURIComponent(season)}` : '';
+    preseasonBoards.set(
+      key,
+      pollBoard(withAsOf(`/projections/preseason${qs}`), 'preseason projections').catch((err) => {
+        preseasonBoards.delete(key);
+        throw err;
+      }),
+    );
+  }
+  return preseasonBoards.get(key);
 }
 
 /** One player card for someone outside the current game (e.g. a league leader). */

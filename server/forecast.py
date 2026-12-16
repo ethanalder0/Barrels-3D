@@ -18,10 +18,10 @@ together with the band and the backtest that justifies both.
 WHY THE BAT ONLY. Feeding last season's actual wRC+ back in helps a little
 (the typical miss falls from about 21.8 to 21.7 wRC+ points in the backtest):
 it carries skills the bat does not measure, such as infield hits from speed
-and getting hit by pitches. The user chose to project from the bat alone, so
-the projection says what his quality of contact and approach are worth. Adding
-actual wRC+, or speed and hit-by-pitch inputs of their own, is the obvious
-next step if that ever changes.
+and getting hit by pitches. It also brings back last season's luck, for a gain
+that small. Projecting from the bat alone says what his quality of contact and
+approach are worth. Speed and hit-by-pitch inputs of their own would be the
+cleaner way to add what the bat misses.
 
 NO PARK FACTORS. The target, wRC+, is already park-adjusted, and xwOBA is
 judged off the bat, so the park never enters the inputs. Applying a park

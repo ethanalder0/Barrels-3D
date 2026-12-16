@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
-import { loadForecastBoard } from '../data/liveClient.js';
+import { loadForecastBoard, loadPreseason, refreshForecastBoard } from '../data/liveClient.js';
+import LiveStandings from '../components/LiveStandings.jsx';
 import PlayerHeadshot from '../components/PlayerHeadshot.jsx';
 import ProjectedStandings from '../components/ProjectedStandings.jsx';
 import TeamLogo from '../components/TeamLogo.jsx';
 
 /* ---------------------------------------------------------------------------
-   Projections: next season for everyone on a roster, in one sortable table,
-   and every club's record from them (Standings, ProjectedStandings.jsx).
+   Projections. The page has two lives a year (server/season_phase.py):
+
+     All winter   the coming season for everyone on a roster, in one sortable
+                  table, and every club's record from them (Standings,
+                  ProjectedStandings.jsx). Rebuilt hourly as rosters change.
+     From Opening Day   live standings with each club's odds (LiveStandings.jsx),
+                  updated as games end. The projections stop changing that
+                  day, and stay a click away: /projections/preseason shows them
+                  as they stood, beside what everyone has done since.
 
    The numbers are the ones on each card's Projection section (server/
    forecast.py and forecast_pitching.py), gathered by server/forecast_board.py.
@@ -17,6 +25,7 @@ import TeamLogo from '../components/TeamLogo.jsx';
 --------------------------------------------------------------------------- */
 
 const PAGE = 50;
+const LIVE_REFRESH_MS = 120000;
 
 const COLUMNS = {
   hitters: [
@@ -34,23 +43,43 @@ const COLUMNS = {
   ],
 };
 
+// On a frozen season, what each player has done since, beside the projection.
+const ACTUAL_COLUMNS = {
+  hitters: [
+    { key: 'actualWrc', label: 'Actual', title: 'His wRC+ so far this season', actual: true },
+    { key: 'actualPA', label: 'PA', title: 'Plate appearances so far', actual: true },
+  ],
+  pitchers: [
+    { key: 'actualWar', label: 'WAR so far', title: 'His WAR so far this season', decimal: true, actual: true },
+    { key: 'actualFip', label: 'FIP- so far', title: 'His FIP- so far this season', actual: true },
+    { key: 'actualIP', label: 'IP so far', title: 'Innings so far this season', decimal: true, actual: true },
+  ],
+};
+
 // Lower is better for these, so they sort ascending first.
-const ASCENDING = new Set(['fipMinus', 'age', 'name']);
+const ASCENDING = new Set(['fipMinus', 'actualFip', 'age', 'name']);
 
 const DEFAULT_SORT = { hitters: 'wrcPlus', pitchers: 'war' };
 
 const show = (value, decimal) => (value == null ? '—' : decimal ? value.toFixed(1) : String(value));
 
+const longDate = (iso) =>
+  iso
+    ? new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+    : '';
+
 export default function ProjectionsScreen() {
+  const { state } = useAppState();
+  if (state.projectionsView?.preseason) return <PreseasonScreen view={state.projectionsView} />;
+  return <CurrentScreen />;
+}
+
+/** The page as it is today: the coming season, or the live standings. */
+function CurrentScreen() {
   const { mode } = useLiveData();
+  const { actions } = useAppState();
   const [board, setBoard] = useState(null);
   const [error, setError] = useState(null);
-  const [pool, setPool] = useState('hitters');
-  const [role, setRole] = useState('all');
-  const [team, setTeam] = useState('');
-  const [sort, setSort] = useState({ key: DEFAULT_SORT.hitters, dir: -1 });
-  const [shown, setShown] = useState(PAGE);
-  const [club, setClub] = useState(null);
 
   useEffect(() => {
     if (mode === 'demo') return undefined;
@@ -63,9 +92,108 @@ export default function ProjectionsScreen() {
     };
   }, [mode]);
 
+  // The live standings move as games end: ask again every couple of minutes.
+  const live = board?.mode === 'live';
+  useEffect(() => {
+    if (!live) return undefined;
+    const timer = setInterval(() => {
+      refreshForecastBoard()
+        .then(setBoard)
+        .catch(() => {}); // keep showing the last good copy
+    }, LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [live]);
+
+  if (live) {
+    return (
+      <LiveStandings
+        live={board}
+        onPreseason={(club) =>
+          actions.setProjectionsView({
+            preseason: true,
+            season: board.season,
+            tab: club ? 'teams' : null,
+            club: club ?? null,
+          })
+        }
+      />
+    );
+  }
+  return <ProjectionBoard board={board} error={error} demo={mode === 'demo'} />;
+}
+
+/** A season's projections as they stood on Opening Day. */
+function PreseasonScreen({ view }) {
+  const { mode } = useLiveData();
+  const { actions } = useAppState();
+  const [board, setBoard] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (mode === 'demo') return undefined;
+    let cancelled = false;
+    setBoard(null);
+    setError(null);
+    loadPreseason(view.season)
+      .then((payload) => !cancelled && setBoard(payload))
+      .catch((err) => !cancelled && setError(err.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, view.season]);
+
+  return (
+    <ProjectionBoard
+      board={board}
+      error={error}
+      demo={mode === 'demo'}
+      frozen
+      season={view.season}
+      pool={view.tab ?? 'hitters'}
+      club={view.club}
+      onView={(patch) => actions.setProjectionsView({ ...view, ...patch })}
+      onBack={() => actions.navigate('projections')}
+    />
+  );
+}
+
+/**
+ * The projections, player by player and in the standings. `frozen` is a
+ * season's Opening Day copy, with what has happened since; its tab and open
+ * club live in the address (onView), so a link opens on them.
+ */
+function ProjectionBoard({
+  board,
+  error,
+  demo,
+  frozen = false,
+  season: pinnedSeason = null,
+  pool: pinnedPool,
+  club: pinnedClub,
+  onView,
+  onBack,
+}) {
+  const [ownPool, setOwnPool] = useState('hitters');
+  const [ownClub, setOwnClub] = useState(null);
+  const [role, setRole] = useState('all');
+  const [team, setTeam] = useState('');
+  const pool = frozen ? pinnedPool : ownPool;
+  const club = frozen ? pinnedClub : ownClub;
+  const [sort, setSort] = useState({ key: DEFAULT_SORT[pool] ?? DEFAULT_SORT.hitters, dir: -1 });
+  const [shown, setShown] = useState(PAGE);
+
+  const setClub = (next) => {
+    if (frozen) onView({ tab: 'teams', club: next });
+    else setOwnClub(next);
+    window.scrollTo({ top: 0 });
+  };
+
   const pickPool = (next) => {
-    setPool(next);
-    setClub(null);
+    if (frozen) onView({ tab: next, club: null });
+    else {
+      setOwnPool(next);
+      setOwnClub(null);
+    }
     if (DEFAULT_SORT[next]) setSort({ key: DEFAULT_SORT[next], dir: -1 });
     setShown(PAGE);
   };
@@ -75,7 +203,18 @@ export default function ProjectionsScreen() {
     setShown(PAGE);
   };
 
-  const all = board?.[pool] ?? [];
+  const all = useMemo(() => {
+    const list = board?.[pool] ?? [];
+    if (!frozen) return list;
+    return list.map((r) => ({
+      ...r,
+      actualWrc: r.actual?.wrcPlus ?? null,
+      actualPA: r.actual?.pa ?? null,
+      actualWar: r.actual?.war ?? null,
+      actualFip: r.actual?.fipMinus ?? null,
+      actualIP: r.actual?.ip ?? null,
+    }));
+  }, [board, pool, frozen]);
   const teams = useMemo(() => [...new Set(all.map((r) => r.team).filter(Boolean))].sort(), [all]);
   const rows = useMemo(() => {
     const kept = all.filter(
@@ -91,21 +230,48 @@ export default function ProjectionsScreen() {
     });
   }, [all, team, role, pool, sort]);
 
-  const columns = COLUMNS[pool];
+  const columns = pool === 'teams' ? [] : [...COLUMNS[pool], ...(frozen ? ACTUAL_COLUMNS[pool] : [])];
+  // An upcoming board projects `target` from `season`; a frozen one is `season`, from `base`.
+  const target = frozen ? (board?.season ?? pinnedSeason) : board?.target;
+  const from = frozen ? board?.base : board?.season;
+
+  let deck;
+  if (frozen) {
+    deck = board
+      ? `Every projection as it stood on Opening Day, ${longDate(board.frozenOn)}, beside what has happened since.`
+      : 'Every projection as it stood on Opening Day.';
+  } else if (pool === 'teams') {
+    deck = `Every club’s ${target ?? 'next season'}, from its roster today.`;
+  } else {
+    deck = `${board ? `Every big leaguer’s ${target}, ` : 'Next season, '}projected from what he can do.`;
+  }
 
   return (
     <div className="players projections">
+      {frozen && (
+        <button type="button" className="pmast__all pclub__back" onClick={onBack}>
+          <span aria-hidden="true">←</span> {board?.live ? 'Live standings' : 'Projections'}
+        </button>
+      )}
       <div className="page-head">
         <div>
-          <h1>Projections</h1>
-          <p className="page-head__deck">
-            {pool === 'teams'
-              ? `Every club’s ${board?.target ?? 'next season'}, from its roster today.`
-              : `${board ? `Every big leaguer’s ${board.target}, ` : 'Next season, '}projected from what he can do.`}
-          </p>
+          <h1>{frozen ? `${target ?? ''} preseason projections`.trim() : 'Projections'}</h1>
+          <p className="page-head__deck">{deck}</p>
         </div>
         <div className="page-head__aside players__aside">
-          {board && <span className="players__season">From the {board.season} season</span>}
+          {board && !frozen && <span className="players__season">From the {from} season</span>}
+          {board && frozen && board.seasons?.length > 1 && (
+            <label className="projections__team">
+              <span>Season</span>
+              <select value={board.season} onChange={(e) => onView({ season: Number(e.target.value), club: null })}>
+                {board.seasons.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="segmented" role="group" aria-label="Hitters, pitchers or standings">
             <button type="button" aria-pressed={pool === 'hitters'} onClick={() => pickPool('hitters')}>
               Hitters
@@ -120,19 +286,23 @@ export default function ProjectionsScreen() {
         </div>
       </div>
 
-      {mode === 'demo' && <p className="atbats__empty">Projections need the live backend.</p>}
-      {mode !== 'demo' && error && (
+      {demo && <p className="atbats__empty">Projections need the live backend.</p>}
+      {!demo && error && (
         <p className="notice">
           Couldn’t load the projections: <code>{error}</code>
         </p>
       )}
-      {mode !== 'demo' && !error && !board && <p className="atbats__empty">Projecting the league…</p>}
+      {!demo && !error && !board && (
+        <p className="atbats__empty">{frozen ? 'Opening the Opening Day projections…' : 'Projecting the league…'}</p>
+      )}
 
       {board && pool === 'teams' && (
-        <ProjectedStandings standings={board.standings} club={club} onClub={(next) => {
-          setClub(next);
-          window.scrollTo({ top: 0 });
-        }} />
+        <ProjectedStandings
+          standings={board.standings}
+          club={club}
+          onClub={setClub}
+          frozenOn={frozen ? board.frozenOn : null}
+        />
       )}
 
       {board && pool !== 'teams' && (
@@ -194,6 +364,9 @@ export default function ProjectionsScreen() {
                 'seasons, and his age; innings from his last three seasons; WAR from both. '}
             Ranges hold {board.bandLevel}% of past projections. Players with no big-league{' '}
             {pool === 'hitters' ? 'plate appearances' : 'pitches'} in the last three seasons are not projected.
+            {frozen &&
+              ` These are the projections as they stood on Opening Day, from each club's 40-man roster that day, and ` +
+                `they do not change. What each player has done is this season's, so far.`}
           </p>
         </>
       )}

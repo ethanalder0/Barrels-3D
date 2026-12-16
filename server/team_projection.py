@@ -142,11 +142,13 @@ def _injured_list(season: int) -> set[str]:
         return got
 
 
-def build(base: int, teams: dict, fielding_of) -> dict | None:
+def build(base: int, teams: dict, fielding_of, on: str | None = None) -> dict | None:
     """Every club's projected record for the season after `base`.
 
     teams: team id -> MLB team record (abbreviation, name, division).
     fielding_of: person id -> Defense + Legs in runs per full season, or None.
+    on: read the 40-man rosters as of this date (YYYY-MM-DD) instead of today,
+    which is how the Opening Day projection is made again (preseason.py).
     None if a model is missing; raises if MLB's API does.
     """
     model, pt_model = load_model(), playing_time.load_model()
@@ -154,7 +156,7 @@ def build(base: int, teams: dict, fielding_of) -> dict | None:
         return None
     target = base + 1
     league = league_rates(mlb_api.get_league_totals(base))
-    rosters = {tid: mlb_api.get_roster(tid) for tid in teams}
+    rosters = {tid: mlb_api.get_roster(tid, on=on) for tid in teams}
     ids = sorted({pid for r in rosters.values() for pid in r})
     people = mlb_api.get_people(ids)
     bats = forecast.history(base)
