@@ -10,14 +10,20 @@ Three projections, each a small fitted model, made one after another:
      Age (three straight pieces, as for hitters) and how much he has started
      rather than relieved come in beside them.
   2. INNINGS FOR A HEALTHY SEASON: his last three seasons of innings (2020's
-     stretched to a full season), whether he starts, and age, fitted only on
+     stretched to a full season), whether he starts, age, and for a reliever
+     how high his leverage was (clubs keep using the ones they trust late),
+     fitted only on
      seasons a pitcher spent off the injured list. A card is about one
      pitcher, and for one pitcher a full season is the likely outcome; an
      average with every injury in it (a 180-inning starter projected near
      140) describes nobody. The injury risk lives in the WAR band instead.
   3. WAR, from the two: innings times a rate per nine set by his FIP- and his
      role, fitted on MLB's own WAR (FanGraphs' FIP-based version), so the
-     scale is theirs.
+     scale is theirs. Relief innings count (1 + leverage) / 2, as FanGraphs
+     counts them: leverage is gmLI, how tense the game is when he comes in
+     (1 is average; a closer's is near 1.8). Next season's is projected from
+     his last two seasons' leverage, his saves, holds and games finished, and
+     his projected FIP- (good relievers get the late innings).
 
 WHY ABILITY ONLY. The hitter projection uses the bat and not past wRC+; this
 is its pitcher version, and here it is not even a sacrifice. In the backtest
@@ -34,8 +40,15 @@ is good cannot be explained on a card.
 NO PARK FACTORS: FIP- is already park-adjusted, and none of the inputs depend
 on the park (barrels are judged off the bat, not by where the ball landed).
 
-WHAT IS NOT IN IT. Leverage: a closer's WAR here is a middle reliever's at the
-same FIP- and innings. Rookies: nobody without an MLB pitch in the last three
+WHY LEVERAGE. Without it a closer's WAR was a middle reliever's at the same
+FIP- and innings, and FanGraphs' is not: run on 2026's actual innings and
+FIP-, the formula without leverage gave 18 relievers 1.5+ WAR to MLB's 24,
+and 25 with it. The projections were further off, because leverage was also
+missing from them: the 30 relievers projected best for 2026 averaged 0.80
+WAR against 1.03 actual. Their FIP- was not the problem -- projected FIP-
+for relievers lands where it should (actual on projected, slope 0.96).
+
+WHAT IS NOT IN IT. Rookies: nobody without an MLB pitch in the last three
 seasons is projected. Roles: a starter who loses his rotation spot over the
 winter is still projected as a starter.
 
@@ -80,7 +93,10 @@ MIN_BAND_BF = 100              # the FIP- model is fitted on 100+ batters faced
 INPUTS = {"k": "kPct", "bb": "bbPct", "gb": "groundBallPct", "barrel": "barrelPct",
           "zoneContact": "zoneContactPct", "stuff": None}
 RATE_FEATURES = (*INPUTS, "young", "older", "decline", "starter")
-INNINGS_FEATURES = ("ip1", "ip2", "ip3", "starter", "aging", "ip1Starter")
+INNINGS_FEATURES = ("ip1", "ip2", "ip3", "starter", "aging", "ip1Starter", "reliefLeverage")
+LEVERAGE_FEATURES = ("gmli1", "gmli2", "saves", "holds", "finishes", "fipMinus")
+LEVERAGE_GAMES = 20.0          # relief games of average leverage blended into each season's
+LEVERAGE_RANGE = (0.6, 2.2)    # projected gmLI is kept inside what relievers actually get
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "forecast_pitching.json"
 
 PAST_TTL = 7 * 24 * 3600.0
@@ -147,13 +163,15 @@ def from_statcast(season: int, sc, saber: list, lines: list) -> SeasonArms:
         row = rows.setdefault(pid, {"pitches": 0})
         if pid and bf >= (row.get("bf") or 0):    # one line per pitcher; keep the fullest
             row.update({"ip": innings(st.get("inningsPitched")), "bf": bf,
-                        "g": _num(st.get("gamesPitched")), "gs": _num(st.get("gamesStarted"))})
+                        "g": _num(st.get("gamesPitched")), "gs": _num(st.get("gamesStarted")),
+                        "sv": _num(st.get("saves")) or 0.0, "hld": _num(st.get("holds")) or 0.0,
+                        "gf": _num(st.get("gamesFinished")) or 0.0})
     for split in saber:
         pid = str(((split.get("player") or {}).get("id")) or "")
         st = split.get("stat") or {}
         if pid:
             rows.setdefault(pid, {"pitches": 0}).update(
-                {"fipMinus": _num(st.get("fipMinus")), "war": _num(st.get("war"))})
+                {"fipMinus": _num(st.get("fipMinus")), "war": _num(st.get("war")), "gmli": _num(st.get("gmli"))})
     return SeasonArms(season, rows)
 
 
@@ -261,7 +279,11 @@ def innings_features(seasons: dict, pid: str, target: int, age: int):
     starter = starter_share(seasons, pid, target)
     starter = 0.0 if starter is None else starter
     # ip1Starter: a starter's last season carries further than a reliever's.
-    return [*ips, starter, max(age, INNINGS_AGE) - INNINGS_AGE, ips[0] * starter]
+    # reliefLeverage: clubs keep using the relievers they trust late. Without
+    # it, healthy relievers in high-leverage roles projected 44 innings and
+    # pitched 56.
+    lev = leverage_features(seasons, pid, target, 100.0)[0]
+    return [*ips, starter, max(age, INNINGS_AGE) - INNINGS_AGE, ips[0] * starter, (1 - starter) * lev]
 
 
 # The linear models here (innings, FIP-, WAR) are evaluated the shared way;
@@ -269,10 +291,37 @@ def innings_features(seasons: dict, pid: str, target: int, age: int):
 predict = model_files.linear
 
 
-def war_of(model: dict, ip: float, fip_minus: float, starter: float) -> float:
-    """WAR from innings, FIP- and role: innings / 9 times a rate per nine."""
+def leverage_features(seasons: dict, pid: str, target: int, fip_minus: float) -> list[float]:
+    """Leverage inputs in LEVERAGE_FEATURES order: each of the last two
+    seasons' gmLI above 1, pulled toward 1 by relief games / (games +
+    LEVERAGE_GAMES); last season's saves, holds and games finished per game;
+    his projected FIP- against 100, in hundreds."""
+    lev = []
+    for k in (1, 2):
+        row = (seasons.get(target - k) or SeasonArms(0, {})).rows.get(pid) or {}
+        relief = (row.get("g") or 0) - (row.get("gs") or 0)
+        gmli = row.get("gmli")
+        lev.append(0.0 if gmli is None or relief <= 0 else (gmli - 1) * relief / (relief + LEVERAGE_GAMES))
+    last = (seasons.get(target - 1) or SeasonArms(0, {})).rows.get(pid) or {}
+    g = last.get("g") or 0
+    rates = [(last.get(k) or 0.0) / g if g else 0.0 for k in ("sv", "hld", "gf")]
+    return [*lev, *rates, (fip_minus - 100) / 100]
+
+
+def leverage_of(model: dict, seasons: dict, pid: str, target: int, fip_minus: float) -> float:
+    """His projected gmLI in relief. 1 (average) without a leverage model."""
+    if "leverage" not in model:
+        return 1.0
+    got = 1.0 + predict(model["leverage"], LEVERAGE_FEATURES, leverage_features(seasons, pid, target, fip_minus))
+    return min(max(got, LEVERAGE_RANGE[0]), LEVERAGE_RANGE[1])
+
+
+def war_of(model: dict, ip: float, fip_minus: float, starter: float, gmli: float = 1.0) -> float:
+    """WAR from innings, FIP-, role and leverage: innings / 9 times a rate per
+    nine, with the relief share of his innings counted (1 + gmLI) / 2."""
     w = model["war"]
-    return ip / 9 * (w["base"] + w["starter"] * starter + w["fipMinus"] * (fip_minus - 100))
+    rate = w["base"] + w["starter"] * starter + w["fipMinus"] * (fip_minus - 100)
+    return ip / 9 * rate * (starter + (1 - starter) * (1 + gmli) / 2)
 
 
 def fip_sd(model: dict, bf: float) -> float:
@@ -299,8 +348,9 @@ def project(model: dict, seasons: dict, pid: str, target: int, age: int) -> dict
     inn = innings_features(seasons, pid, target, age)
     ip = max(predict(model["innings"], INNINGS_FEATURES, inn), 0.0) if inn else 0.0
     starter = rate[0][-1]
-    war = war_of(model, ip, fip_minus, starter)
-    return {"fipMinus": fip_minus, "ip": ip, "war": war, "starter": starter}
+    gmli = leverage_of(model, seasons, pid, target, fip_minus)
+    war = war_of(model, ip, fip_minus, starter, gmli)
+    return {"fipMinus": fip_minus, "ip": ip, "war": war, "starter": starter, "leverage": gmli}
 
 
 # --- the card ------------------------------------------------------------------------------
@@ -334,7 +384,8 @@ def forecast(person_id, birth: str | None, season_year: int) -> dict | None:
                "band": [round(got["fipMinus"] - z * sd), round(got["fipMinus"] + z * sd)],
                "ip": round(got["ip"]), "war": round(got["war"], 1),
                "warBand": [round(lo, 1), round(hi, 1)], "bandLevel": round(BAND * 100),
-               "role": "starter" if got["starter"] >= 0.5 else "reliever"}
+               "role": "starter" if got["starter"] >= 0.5 else "reliever",
+               "leverage": round(got["leverage"], 2)}
         # A season already played (or under way) can be checked against him.
         if target <= datetime.now().year:
             row = (season(target) or SeasonArms(0, {})).rows.get(pid) or {}

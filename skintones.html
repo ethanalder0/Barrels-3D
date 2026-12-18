@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Barrels 3D — skin tone picker</title>
+    <!--
+      Dev server only (npm run dev, then /skintones.html). One headshot at a
+      time; press the tone that matches and the next player comes up. Every
+      pick is written to src/data/skinTones.json as it is made — see
+      scripts/skinToneDesk.js for that half, and src/replay/player/skinTones.js
+      for why the file holds tone numbers rather than colours.
+
+        1-9, 0      pick tone 1-10
+        → or S      skip (nothing recorded)
+        ← or ⌫      back to the previous player, to change a pick
+        Del         clear this player's pick
+
+      The team dropdown narrows the list to one club (and remembers it); each
+      club shows how many players it still needs.
+    -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #14171c; color: #e8e6e1;
+             font: 14px/1.5 ui-sans-serif, system-ui, sans-serif;
+             display: grid; place-items: center; }
+      main { width: min(760px, 96vw); padding: 24px 0; }
+      header { display: flex; justify-content: space-between; align-items: baseline;
+               gap: 12px; margin-bottom: 14px; }
+      h1 { font-size: 14px; margin: 0; color: #f6c85f; letter-spacing: .02em; }
+      .controls { display: flex; gap: 10px; align-items: center; font-size: 12px; color: #8a94a3; }
+      input, select, button { font: inherit; color: #e8e6e1; background: #222932;
+                              border: 1px solid #3a424d; border-radius: 6px; padding: 4px 8px; }
+      input[type='number'] { width: 72px; }
+      button { cursor: pointer; }
+      button:hover { background: #2c343f; }
+
+      .stage { display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start; }
+      /* Mid grey behind the cut-out: the neutral ground for judging a colour,
+         neither the dark page nor white pushing the face lighter or darker. */
+      .photo { width: 360px; height: 360px; border-radius: 10px; background: #808080;
+               display: grid; place-items: center; overflow: hidden; position: relative; }
+      .photo img { width: 100%; height: 100%; object-fit: contain; }
+      .photo .msg { color: #1b1b1b; font-size: 13px; padding: 20px; text-align: center; }
+      .who { font-size: 22px; font-weight: 650; margin: 0; }
+      .meta { color: #8a94a3; font-size: 13px; margin: 2px 0 16px; }
+      .current { font-size: 12px; color: #8a94a3; min-height: 18px; margin-bottom: 8px; }
+      .current b { color: #f6c85f; }
+
+      .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+      .swatch { height: 64px; border-radius: 8px; border: 2px solid transparent;
+                display: flex; align-items: flex-end; justify-content: flex-start;
+                padding: 4px 7px; font: 600 13px ui-monospace, monospace; cursor: pointer; }
+      .swatch:hover { border-color: #5b6573; }
+      .swatch.on { border-color: #f6c85f; box-shadow: 0 0 0 2px #f6c85f inset; }
+      .swatch span { background: rgba(0,0,0,.45); color: #fff; border-radius: 4px; padding: 0 5px; }
+
+      .actions { display: flex; gap: 8px; margin-top: 14px; }
+      .keys { margin-top: 14px; font-size: 11px; color: #6c7583; }
+      kbd { font: 11px ui-monospace, monospace; border: 1px solid #3a424d; border-radius: 4px;
+            padding: 0 4px; color: #aab3bf; }
+
+      footer { margin-top: 18px; display: flex; justify-content: space-between; gap: 12px;
+               font-size: 12px; color: #8a94a3; }
+      .bar { height: 4px; background: #222932; border-radius: 2px; margin-top: 16px; overflow: hidden; }
+      .bar i { display: block; height: 100%; background: #f6c85f; width: 0; transition: width .2s; }
+      .note { font-size: 12px; color: #e0b57a; min-height: 18px; margin-top: 10px; }
+      .note.bad { color: #e08a7a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Skin tone picker</h1>
+        <div class="controls">
+          <label>season <input id="season" type="number" min="2000" max="2100" /></label>
+          <select id="team" aria-label="team"><option value="">all teams</option></select>
+          <select id="mode">
+            <option value="unpicked">not picked yet</option>
+            <option value="all">everyone</option>
+          </select>
+          <button id="reload" type="button">load</button>
+        </div>
+      </header>
+
+      <div class="stage">
+        <div class="photo" id="photo"><div class="msg">loading players…</div></div>
+        <div>
+          <p class="who" id="who">—</p>
+          <p class="meta" id="meta">&nbsp;</p>
+          <div class="current" id="current"></div>
+          <div class="swatches" id="swatches"></div>
+          <div class="actions">
+            <button id="back" type="button">← back</button>
+            <button id="skip" type="button">skip →</button>
+            <button id="clear" type="button">clear pick</button>
+          </div>
+          <div class="keys">
+            <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> pick ·
+            <kbd>→</kbd>/<kbd>S</kbd> skip ·
+            <kbd>←</kbd>/<kbd>⌫</kbd> back ·
+            <kbd>Del</kbd> clear
+          </div>
+          <div class="note" id="note"></div>
+        </div>
+      </div>
+
+      <div class="bar"><i id="bar"></i></div>
+      <footer>
+        <span id="progress"></span>
+        <span id="session"></span>
+      </footer>
+    </main>
+
+    <script type="module">
+      import { REFERENCE, TONE_COUNT } from '/src/replay/player/skinToneScale.js';
+      import { TEAMS } from '/src/data/teams.js';
+
+      const $ = (id) => document.getElementById(id);
+
+      const PREFETCH = 4;
+
+      /* Straight from statsapi, not through the dev server: see the note at
+         the top of scripts/skinToneDesk.js for why. `fields` trims 1.6 MB of
+         biography to the 150 KB this page uses. */
+      const STATSAPI = 'https://statsapi.mlb.com/api/v1/sports/1/players';
+      const FIELDS = 'people,id,fullName,currentTeam,primaryPosition,abbreviation';
+      const TIMEOUT_MS = 20_000;
+
+      const teamById = new Map(Object.values(TEAMS).map((t) => [t.id, t]));
+      const teamAbbr = (id) => teamById.get(id)?.abbr ?? '—';
+      /* The dropdown's value for a player: his club's abbreviation, or 'FA' for
+         anyone statsapi lists with no club (or one teams.js does not know). */
+      const teamKey = (p) => (teamById.has(p.teamId) ? teamAbbr(p.teamId) : 'FA');
+      const TEAM_STORE = 'skintones.team';
+
+      let players = [];        // the season's list, in queue order
+      let picks = {};          // id -> tone, as the file holds them
+      let queue = [];          // indexes into players still to show
+      let pos = -1;            // where in the queue we are
+      let history = [];        // queue positions shown with a photo, ascending
+      /* Real photos and stand-ins met in the current list. Stand-ins are
+         skipped as they come (they cost ~40 ms each); these only decide what
+         the end of the list says. There used to be a stop after 12 stand-ins
+         in a row, but in the lockout most clubs open with more than that, so
+         it fired on nearly every team. */
+      let seen = { real: 0, standIn: 0 };
+      const photos = new Map(); // id -> Promise<{ url, standIn }>
+      const session = { picked: 0, skipped: 0, standIns: 0 };
+
+      /* ---- the swatches ---------------------------------------------- */
+
+      $('swatches').innerHTML = REFERENCE.map(
+        (hex, i) =>
+          `<div class="swatch" data-tone="${i + 1}" style="background:${hex}" title="tone ${i + 1}">` +
+          `<span>${(i + 1) % 10}</span></div>`,
+      ).join('');
+      $('swatches').addEventListener('click', (e) => {
+        const tone = Number(e.target.closest('.swatch')?.dataset.tone);
+        if (tone) pick(tone);
+      });
+
+      /* ---- photos, through the dev server so stand-ins can be told apart */
+
+      function photo(id) {
+        if (!photos.has(id)) {
+          photos.set(
+            id,
+            fetch(`/__skintones/photo/${id}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).then(async (res) => {
+              if (!res.ok) throw new Error(`photo ${res.status}`);
+              const standIn = res.headers.get('X-Placeholder') === '1';
+              return { url: URL.createObjectURL(await res.blob()), standIn };
+            }).catch((e) => {
+              photos.delete(id); // let a later visit try again
+              throw e;
+            }),
+          );
+        }
+        return photos.get(id);
+      }
+
+      const prefetch = () => {
+        for (let i = pos + 1; i <= pos + PREFETCH && i < queue.length; i += 1) {
+          photo(players[queue[i]].id).catch(() => {});
+        }
+      };
+
+      /* ---- moving through the queue ---------------------------------- */
+
+      const current = () => (pos >= 0 && pos < queue.length ? players[queue[pos]] : null);
+
+      async function show(at, { fromBack = false } = {}) {
+        pos = at;
+        note('');
+        if (pos >= queue.length) return finished();
+        const p = players[queue[pos]];
+        $('who').textContent = p.name;
+        $('meta').textContent = `${teamAbbr(p.teamId)} · ${p.pos} · #${p.id}`;
+        renderPick(p);
+        $('photo').innerHTML = '<div class="msg">loading…</div>';
+        prefetch();
+
+        let shot;
+        try {
+          shot = await photo(p.id);
+        } catch (e) {
+          if (current() !== p) return;
+          note(`couldn't load ${p.name}'s photo (${e.message}) — skipping`, true);
+          return show(pos + 1);
+        }
+        if (current() !== p) return; // moved on while it loaded
+
+        /* A stand-in is skipped without a pick — unless we came back to him on
+           purpose, in which case show it and let the pick stand or be cleared. */
+        if (shot.standIn && !fromBack) {
+          session.standIns += 1;
+          seen.standIn += 1;
+          renderFooter();
+          $('photo').innerHTML =
+            `<div class="msg">skipping placeholder photos… (${seen.standIn})</div>`;
+          return show(pos + 1);
+        }
+        seen.real += 1;
+        if (!history.includes(pos)) history.push(pos);
+        $('photo').innerHTML = `<img alt="${p.name}" src="${shot.url}" />`;
+      }
+
+      async function pick(tone) {
+        const p = current();
+        if (!p) return;
+        await save(p, tone);
+        session.picked += 1;
+        show(pos + 1);
+      }
+
+      async function clearPick() {
+        const p = current();
+        if (!p || picks[p.id] == null) return;
+        await save(p, null);
+        renderPick(p);
+      }
+
+      async function save(p, tone) {
+        const res = await fetch('/__skintones/pick', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: p.id, tone }),
+        });
+        if (!res.ok) {
+          note(`save failed (${res.status}) — nothing was written for ${p.name}`, true);
+          throw new Error('save failed');
+        }
+        if (tone == null) delete picks[p.id];
+        else picks[p.id] = tone;
+        renderTeams();
+        renderFooter();
+      }
+
+      function skip() {
+        if (!current()) return;
+        session.skipped += 1;
+        show(pos + 1);
+      }
+
+      /* The last player before this one that was shown with a photo. Stand-ins
+         and failed loads were never shown, so back steps over them. */
+      function back() {
+        const prev = history.filter((h) => h < pos).at(-1);
+        if (prev == null) return note('nothing to go back to');
+        show(prev, { fromBack: true });
+      }
+
+      /* ---- rendering ------------------------------------------------- */
+
+      function renderPick(p) {
+        const tone = picks[p.id];
+        for (const el of $('swatches').children) {
+          el.classList.toggle('on', Number(el.dataset.tone) === tone);
+        }
+        $('current').innerHTML = tone ? `picked: <b>tone ${tone}</b>` : '';
+      }
+
+      function renderFooter() {
+        const team = $('team').value;
+        const inView = team ? players.filter((p) => teamKey(p) === team) : players;
+        const total = inView.length;
+        const done = inView.filter((p) => picks[p.id] != null).length;
+        const everyone = players.filter((p) => picks[p.id] != null).length;
+        $('progress').textContent =
+          `${team ? `${team}: ` : ''}${done.toLocaleString()} of ${total.toLocaleString()} players have a tone` +
+          (team ? ` · all teams: ${everyone.toLocaleString()} of ${players.length.toLocaleString()}` : '');
+        $('bar').style.width = total ? `${(100 * done) / total}%` : '0';
+        $('session').textContent =
+          `this session: ${session.picked} picked · ${session.skipped} skipped · ` +
+          `${session.standIns} placeholder photos skipped`;
+      }
+
+      function note(text, bad = false) {
+        $('note').textContent = text;
+        $('note').className = bad ? 'note bad' : 'note';
+      }
+
+      function finished() {
+        const blocked = seen.real === 0 && seen.standIn > 0;
+        $('who').textContent = blocked ? 'No real photos here' : 'All done';
+        $('meta').textContent = blocked
+          ? 'Every photo left in this list is an MLB placeholder (the lockout pulls player likenesses).'
+          : 'Nobody left in this list.';
+        $('current').textContent = '';
+        $('photo').innerHTML = blocked
+          ? `<div class="msg">${seen.standIn} placeholder photos skipped. Nothing was recorded for them.</div>`
+          : `<div class="msg">✓${seen.standIn ? ` (${seen.standIn} placeholder photos skipped)` : ''}</div>`;
+      }
+
+
+      /* ---- loading --------------------------------------------------- */
+
+      async function getJson(url) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || `${res.status}`);
+        return body;
+      }
+
+      async function load() {
+        const status = (text) => ($('photo').innerHTML = `<div class="msg">${text}</div>`);
+        const season = Number($('season').value) || new Date().getFullYear();
+        try {
+          status('loading the player list…');
+          const { people = [] } = await getJson(`${STATSAPI}?season=${season}&fields=${FIELDS}`);
+          if (!people.length) throw new Error(`no players listed for ${season}`);
+          const list = people.map((p) => ({
+            id: String(p.id),
+            name: p.fullName,
+            teamId: p.currentTeam?.id ?? null,
+            pos: p.primaryPosition?.abbreviation ?? '',
+          }));
+
+          status('checking which photos are placeholders…');
+          const probe = list.slice(0, 4).map((p) => p.id).join(',');
+          ({ picks = {} } = await getJson(`/__skintones/picks?probe=${probe}`));
+
+          // By club, then name: a club at a time is easier to keep track of.
+          players = list.sort(
+            (a, b) =>
+              teamAbbr(a.teamId).localeCompare(teamAbbr(b.teamId)) ||
+              a.name.localeCompare(b.name),
+          );
+        } catch (e) {
+          const why = e.name === 'TimeoutError' ? 'timed out after 20 s' : e.message;
+          status(`couldn't load: ${why}. Press “load” to try again.`);
+          return;
+        }
+        renderTeams();
+        buildQueue();
+      }
+
+      /* Who is up, from the list already loaded: the team and "not picked yet"
+         filters. No network, so switching teams is instant. */
+      function buildQueue() {
+        const all = $('mode').value === 'all';
+        const team = $('team').value;
+        queue = players
+          .map((p, i) => i)
+          .filter((i) => !team || teamKey(players[i]) === team)
+          .filter((i) => all || picks[players[i].id] == null);
+        history = [];
+        seen = { real: 0, standIn: 0 };
+        renderFooter();
+        show(0);
+      }
+
+      /* The team dropdown, with how many players each club still needs. Kept
+         current as picks are made, so a finished club is easy to see. */
+      function renderTeams() {
+        const select = $('team');
+        const chosen = select.value || localStorage.getItem(TEAM_STORE) || '';
+        const counts = new Map();
+        for (const p of players) {
+          const k = teamKey(p);
+          const c = counts.get(k) ?? { total: 0, left: 0 };
+          c.total += 1;
+          if (picks[p.id] == null) c.left += 1;
+          counts.set(k, c);
+        }
+        const label = (k, name) => {
+          const c = counts.get(k);
+          return `${k} · ${name} — ${c.left ? `${c.left} left` : 'done ✓'}`;
+        };
+        const clubs = Object.values(TEAMS)
+          .filter((t) => counts.has(t.abbr))
+          .sort((a, b) => a.abbr.localeCompare(b.abbr))
+          .map((t) => `<option value="${t.abbr}">${label(t.abbr, t.name)}</option>`);
+        if (counts.has('FA')) clubs.push(`<option value="FA">${label('FA', 'no club')}</option>`);
+        select.innerHTML = '<option value="">all teams</option>' + clubs.join('');
+        select.value = counts.has(chosen) ? chosen : '';
+      }
+
+      $('season').value = new Date().getFullYear();
+      $('reload').onclick = load;
+      /* Blur after a change: a focused <select> swallows the number keys, and
+         the very next thing anyone does after choosing a team is press one. */
+      $('mode').onchange = (e) => {
+        e.target.blur();
+        buildQueue();
+      };
+      $('team').onchange = (e) => {
+        localStorage.setItem(TEAM_STORE, e.target.value);
+        e.target.blur();
+        buildQueue();
+      };
+      $('skip').onclick = skip;
+      $('back').onclick = back;
+      $('clear').onclick = clearPick;
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.matches('input, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (/^[0-9]$/.test(e.key)) {
+          const tone = e.key === '0' ? 10 : Number(e.key);
+          if (tone <= TONE_COUNT) pick(tone);
+        } else if (e.key === 'ArrowRight' || e.key === 's' || e.key === 'S') skip();
+        else if (e.key === 'ArrowLeft' || e.key === 'Backspace') back();
+        else if (e.key === 'Delete') clearPick();
+        else return;
+        e.preventDefault();
+      });
+
+      load();
+    </script>
+  </body>
+</html>

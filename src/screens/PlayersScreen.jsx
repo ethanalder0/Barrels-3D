@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
-import { loadPlayerBoard } from '../data/liveClient.js';
+import { loadPlayerBoard, loadPlayerStats } from '../data/liveClient.js';
 import {
   PAGE_SIZE,
   activePreset,
@@ -16,9 +16,11 @@ import {
   subjectOf,
 } from '../data/playerBoard.js';
 import { readScale, saveScale } from '../data/ratingScale.js';
+import { STAT_CATEGORIES, defaultStatSort, rateFloor, sortByStat, statColumns } from '../data/statColumns.js';
 import { teamFor } from '../data/teamStyle.js';
 import PlayersFilters, { Presets, TeamCategories } from '../components/PlayersFilters.jsx';
 import PlayersTable from '../components/PlayersTable.jsx';
+import StatsTable from '../components/StatsTable.jsx';
 import { TeamBoard, TeamRoster, TeamStrip } from '../components/TeamViews.jsx';
 
 /* ---------------------------------------------------------------------------
@@ -27,6 +29,10 @@ import { TeamBoard, TeamRoster, TeamStrip } from '../components/TeamViews.jsx';
    The server sends everyone's ratings once and this page does the filtering.
    Rating the whole league takes the server a while after it restarts, so the
    first load may wait (loadPlayerBoard keeps asking).
+
+   The list shows Overall (the ratings) by default, or the same players by one
+   stat category from the back of their cards (statColumns.js, StatsTable.jsx),
+   fetched the first time one is opened.
 
    What is being shown lives in the app store, not here, so leaving for a live
    game and coming back finds the same filters. The scale is the card's own
@@ -70,6 +76,26 @@ export default function PlayersScreen() {
   };
 
   const board = useMemo(() => (payload ? prepareBoard(payload) : null), [payload]);
+
+  // A stat category: Overall unless the list's pool has the one asked for
+  // (pitchers have no Speed & defense).
+  const pool = view.pool ?? 'hitters';
+  const categories = STAT_CATEGORIES[pool] ?? STAT_CATEGORIES.hitters;
+  const stat = categories.some(([id]) => id === view.stat) ? view.stat : 'overall';
+  const [statSheet, setStatSheet] = useState(null);
+  const [sheetError, setSheetError] = useState(null);
+  const season = board?.season;
+  useEffect(() => {
+    if (stat === 'overall' || season == null || mode === 'demo') return undefined;
+    let cancelled = false;
+    setSheetError(null);
+    loadPlayerStats(season)
+      .then((got) => !cancelled && setStatSheet(got))
+      .catch((err) => !cancelled && setSheetError(err.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [stat, season, mode]);
 
   const onSort = useCallback(
     (key) => {
@@ -165,17 +191,35 @@ export default function PlayersScreen() {
                 <TeamRoster board={board} view={view} scale={scale} onChange={change} onSort={onSort} />
               )}
               {view.view !== 'teams' && !isRoster(view) && (
+                <div className="segmented pstats__cats" role="group" aria-label="Stat category">
+                  {categories.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={stat === id}
+                      onClick={() => change({ stat: id, statSort: null, limit: PAGE_SIZE })}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {view.view !== 'teams' && !isRoster(view) && (
                 <Results
                   board={board}
                   view={view}
                   scale={scale}
                   found={found}
+                  stat={stat}
+                  sheet={statSheet?.season === season ? statSheet : null}
+                  sheetError={sheetError}
                   onChange={change}
                   onSort={onSort}
                   onOpenFilters={() => setSheet(true)}
                 />
               )}
-              {view.view !== 'teams' && <Legend scale={scale} pitchers={view.pool === 'pitchers'} />}
+              {view.view !== 'teams' && (stat === 'overall' || isRoster(view)) && (
+                <Legend scale={scale} pitchers={view.pool === 'pitchers'} />
+              )}
             </div>
           </div>
         </>
@@ -192,7 +236,7 @@ function SheetButton({ view, onOpen }) {
   );
 }
 
-function Results({ board, view, scale, found, onChange, onSort, onOpenFilters }) {
+function Results({ board, view, scale, found, stat, sheet, sheetError, onChange, onSort, onOpenFilters }) {
   const team = teamFor(view.team);
   const pool = view.pool ?? 'hitters';
   const preset = activePreset(view);
@@ -209,12 +253,38 @@ function Results({ board, view, scale, found, onChange, onSort, onOpenFilters })
   const currentSort = sortChoices.includes(view.sort.key) ? view.sort.key : 'ovr';
   const sortName = currentSort === 'ovr' ? 'Overall' : board.meta[currentSort]?.label;
 
+  // A stat category orders by its own columns, kept apart from the ratings sort.
+  const statMode = stat !== 'overall';
+  const columns = statColumns(pool, stat, view.pos);
+  const statSort =
+    view.statSort && (view.statSort.key === 'name' || columns.some((c) => c.key === view.statSort.key))
+      ? view.statSort
+      : defaultStatSort(columns);
+  const statCol = columns.find((c) => c.key === statSort?.key) ?? null;
+  const floor = rateFloor(board.games, pool === 'pitchers');
+  const statRows = useMemo(
+    () => (statMode && sheet ? sortByStat(shown, sheet[pool] ?? {}, statSort, statCol, floor) : []),
+    [statMode, sheet, shown, pool, statSort, statCol, floor],
+  );
+  const onStatSort = (key) => {
+    const col = columns.find((c) => c.key === key);
+    const dir = statSort.key === key ? -statSort.dir : key === 'name' || col?.low ? 1 : -1;
+    onChange({ statSort: { key, dir }, limit: PAGE_SIZE });
+  };
+  const statName = columns.find((c) => c.key === statSort?.key)?.label ?? 'name';
+
   return (
     <>
       <div className="presults__head">
         <div className="presults__said">
           <p className="u-kicker">
-            {preset ? `Preset · ${preset.name}` : isFiltered(view) ? 'Your filters' : 'Sorted by overall'}
+            {preset
+              ? `Preset · ${preset.name}`
+              : isFiltered(view)
+                ? 'Your filters'
+                : statMode
+                  ? `Sorted by ${statName}`
+                  : 'Sorted by overall'}
           </p>
           <h2 className="psentence" aria-live="polite">
             {parts.map((part, i) =>
@@ -250,6 +320,7 @@ function Results({ board, view, scale, found, onChange, onSort, onOpenFilters })
         <button
           type="button"
           className="presults__sort"
+          hidden={statMode}
           onClick={() => {
             const next = sortChoices[(sortChoices.indexOf(currentSort) + 1) % sortChoices.length];
             onChange({ sort: { key: next, dir: -1 } });
@@ -274,7 +345,29 @@ function Results({ board, view, scale, found, onChange, onSort, onOpenFilters })
         </div>
       )}
 
-      {!none && (
+      {!none && statMode && sheetError && (
+        <p className="notice">
+          Couldn’t load the stats: <code>{sheetError}</code>
+        </p>
+      )}
+      {!none && statMode && !sheet && !sheetError && <p className="atbats__empty">Gathering every player’s stats…</p>}
+      {!none && statMode && sheet && (
+        <StatsTable
+          rows={statRows.slice(0, view.limit)}
+          sheet={sheet[pool] ?? {}}
+          columns={columns}
+          sort={statSort}
+          onSort={onStatSort}
+        />
+      )}
+      {!none && statMode && sheet && statCol && !statCol.count && (
+        <p className="presults__thin">
+          Sorted by a rate, so players with {floor}+ {pool === 'pitchers' ? 'batters faced' : 'PA'} come first and the
+          rest follow.
+        </p>
+      )}
+
+      {!none && !statMode && (
         <PlayersTable
           board={board}
           keys={keys}

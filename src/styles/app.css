@@ -4197,6 +4197,26 @@
   line-height: 1.2;
 }
 
+/* A hitter's projected WAR in runs, part by part, with the runs a win costs. */
+.valuestrip__parts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 5px 8px;
+  border-top: 1px solid var(--card-rule-dot);
+  font-family: var(--font-card-label);
+  font-size: 9.5px;
+  color: var(--card-label);
+}
+
+.valuestrip__runpart b {
+  font-weight: 700;
+  color: var(--card-navy-ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .valuestrip__foot {
   grid-column: 1 / -1;
   margin: 0;
@@ -8075,5 +8095,173 @@ button.psentence__term:hover {
 @media (max-width: 760px) {
   .ptable__pt {
     display: none;
+  }
+}
+
+/* Projected bouncebacks (Bouncebacks.jsx): last season, the projection, the
+   two seasons before, and why. */
+.bounce__thwho {
+  justify-content: flex-start;
+}
+
+.bounce__last small {
+  display: block;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+
+.bounce__change::before {
+  content: '+';
+}
+
+.bounce__table .ptable__score.bounce__before {
+  width: 140px;
+  font-size: 13px;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.bounce__before span + span {
+  margin-left: 14px;
+}
+
+.bounce__before b {
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.bounce__table .ptable__score.bounce__why {
+  width: 220px;
+  text-align: left;
+}
+
+.bounce__chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 7px;
+  border: 1px solid var(--c-line-strong);
+  font-family: var(--font-num);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* On a phone the reasons are the point: let the line wrap. */
+.bounce__table .ptable__keyline {
+  white-space: normal;
+}
+
+/* Player stats by category (StatsTable.jsx): the card's stats as columns.
+   The player column stays put while the numbers scroll sideways; unlike the
+   ratings table it does not fold on a phone, because the numbers are the point. */
+.pstats__cats {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.stable-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stable {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.stable__th {
+  padding: 0;
+  border-bottom: 2px solid var(--c-ink);
+  vertical-align: bottom;
+  background: var(--c-paper);
+}
+
+.stable__th button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 6px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-muted);
+}
+
+.stable__th button:hover,
+.stable__th[data-sorted='true'] button {
+  color: var(--c-ink);
+}
+
+.stable__unit {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+
+.stable__who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 190px;
+  max-width: 240px;
+  padding: 8px 10px 8px 4px;
+  background: var(--c-paper);
+  text-align: left;
+  font-weight: 400;
+}
+
+.stable__th.stable__who button {
+  align-items: flex-start;
+}
+
+.stable__who .ptable__name {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stable__row {
+  border-bottom: 1px solid var(--c-hair);
+  cursor: pointer;
+}
+
+.stable__row:hover,
+.stable__row:hover .stable__who {
+  background: var(--c-paper-2);
+}
+
+.stable__cell {
+  min-width: 58px;
+  padding: 8px 6px;
+  font-family: var(--font-num);
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.stable__cell[data-sorted='true'] {
+  font-weight: 600;
+  background: var(--c-paper-2);
+}
+
+@media (max-width: 720px) {
+  .stable__who {
+    min-width: 140px;
+    max-width: 150px;
+  }
+
+  .stable__cell {
+    font-size: 14px;
   }
 }

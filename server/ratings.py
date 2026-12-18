@@ -1730,6 +1730,13 @@ def profile(person_id, is_pitcher: bool, season_year: int) -> dict:
         ratings = hitters.rate(pid)
         metrics = sc.batting.get(pid)
         arsenal = None
+        if metrics:
+            # A copy: the season's rows are shared. wOBA and xwOBA on the OPS
+            # scale (statcast.ops_scale), with the league's OPS to read them by.
+            scale = statcast.ops_scale(sc)
+            metrics = {**metrics, "wops": statcast.to_ops(scale, metrics.get("woba")),
+                       "xops": statcast.to_ops(scale, metrics.get("xwoba")),
+                       "lgOps": None if scale is None else round(scale["ops"], 3)}
 
     note = None
     if ratings is None:

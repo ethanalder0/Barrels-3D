@@ -116,6 +116,13 @@ check('opening a card is a new page', pageOf('/players?player=1') !== pageOf('/p
 check('a new club is a new page', pageOf('/players?team=SEA') !== pageOf('/players?team=NYY'));
 check('moving a slider is not', pageOf('/players?range=70') === pageOf('/players?range=75'));
 
+console.log('stat categories');
+const trad = roundTrip({ screen: 'players', playersView: { ...INITIAL_VIEW, stat: 'traditional' } });
+check('a stat category is in the address', trad.url === '/players?stat=traditional' && trad.back.playersView.stat === 'traditional', trad.url);
+check('Overall, the default, is not', writeUrl({ ...base, screen: 'players', playersView: INITIAL_VIEW }) === '/players');
+check('an unknown category is Overall', at('/players?stat=bogus').playersView.stat === 'overall');
+check('a category is not read as a rating', at('/players?stat=expected').playersView.ratings.length === 0);
+
 console.log('projections');
 check('the page as it is now', writeUrl({ ...base, screen: 'projections', projectionsView: INITIAL_PROJECTIONS }) === '/projections');
 check('...and back', sameView(at('/projections').projectionsView, INITIAL_PROJECTIONS) && at('/projections').screen === 'projections');

@@ -146,6 +146,27 @@ export function loadPlayerBoard() {
   return playerBoard;
 }
 
+/**
+ * Every player's card-back stats for a season (server/stat_sheet.py), for the
+ * Player stats page's stat categories: `{ season, hitters: {id: {...}},
+ * pitchers: {id: {...}} }`. Built in the background, so it may answer
+ * `{ building: true }` first; fetched only when a category is opened.
+ */
+const statSheets = new Map();
+
+export function loadPlayerStats(season) {
+  if (!statSheets.has(season)) {
+    statSheets.set(
+      season,
+      pollBoard(`/players/stats?season=${season}`, 'stats').catch((err) => {
+        statSheets.delete(season);
+        throw err;
+      }),
+    );
+  }
+  return statSheets.get(season);
+}
+
 /* ?asOf=YYYY-MM-DD in the address runs the Projections page as of that day.
    Only a development server honours it (server/app.py); it rides along in the
    address as you move around (urlState.js KEPT). */

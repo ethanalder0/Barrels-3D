@@ -260,5 +260,32 @@ const seaStrength = strengths(board, 'SEA', 'pct');
 check('strengths ignore catcher boards', seaStrength.best.key === 'stuff' && seaStrength.worst.key === 'speed', JSON.stringify(seaStrength));
 check('ordinals', same([1, 2, 3, 4, 11, 12, 13, 21, 22, 30].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '30th']));
 
+console.log('stat categories');
+{
+  const { formatStat, statColumns, defaultStatSort, sortByStat, STAT_CATEGORIES } = await import('./statColumns.js');
+  check('rates as the card prints them', formatStat(0.282, 'rate') === '.282' && formatStat(1.009, 'rate') === '1.009');
+  check('innings in outs', formatStat(123 + 1 / 3, 'ip') === '123.1' && formatStat(70, 'ip') === '70.0' && formatStat(5 + 2 / 3, 'ip') === '5.2');
+  check('signed runs', formatStat(6, 'signed') === '+6' && formatStat(-3, 'signed') === '−3' && formatStat(0, 'signed') === '0');
+  check('a missing stat is a dash', formatStat(null, 'rate') === '—' && formatStat(undefined, 'int') === '—');
+  check('metric follows the setting', formatStat(100, 'mph', true) === '160.9' && formatStat(30, 'fps', true) === '9.1');
+  check('pitchers have no speed & defense', !STAT_CATEGORIES.pitchers.some(([id]) => id === 'defense'));
+  check('overall has no stat columns', statColumns('hitters', 'overall', 'All').length === 0);
+  check('catchers get the glove in parts', statColumns('hitters', 'defense', 'C')[0].key === 'catchRuns');
+  check('ERA sorts low first', defaultStatSort(statColumns('pitchers', 'expected', 'All')).dir === 1);
+  const sheet = { a: { war: 2 }, b: { war: 5 }, c: {} };
+  const order = sortByStat([{ id: 'a' }, { id: 'c' }, { id: 'b' }], sheet, { key: 'war', dir: -1 }).map((p) => p.id);
+  check('a player with no value goes last', order.join() === 'b,a,c', order.join());
+  const { rateFloor } = await import('./statColumns.js');
+  const rates = { a: { xops: 1.7 }, b: { xops: 0.9 }, c: { xops: 0.8 } };
+  const rows = [{ id: 'a', pt: 1 }, { id: 'b', pt: 600 }, { id: 'c', pt: 500 }];
+  const xops = statColumns('hitters', 'expected', 'All')[0];
+  const ranked = sortByStat(rows, rates, { key: 'xops', dir: -1 }, xops, rateFloor(162, false)).map((p) => p.id);
+  check('a rate ranks a real sample first', ranked.join() === 'b,c,a', ranked.join());
+  const hr = { key: 'hr', count: true };
+  const counted = sortByStat(rows, { a: { hr: 1 }, b: { hr: 0 }, c: { hr: 2 } }, { key: 'hr', dir: -1 }, hr, 162).map((p) => p.id);
+  check('a count does not', counted.join() === 'c,a,b', counted.join());
+  check('the floor follows the season', rateFloor(81, false) === 81 && rateFloor(162, true) === 81 && rateFloor(null, false) === 162);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll passed.');
 process.exit(failures ? 1 : 0);

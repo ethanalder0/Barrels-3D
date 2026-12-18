@@ -757,4 +757,50 @@ assert board.failed(2025)
 assert board.get(2025) is None and builds == [2025, 2025], "waits before trying again"
 print("the Players page builds in the background and keeps its last good copy OK")
 
+# === wOPS and xOPS: wOBA on the OPS scale (statcast.ops_scale) ===============================
+sc_ops = statcast.SeasonStatcast(2026)
+for i in range(120):   # 120 regulars: wOBA .250-.369, OPS 2.6x as spread around .720
+    w = 0.25 + i * 0.001
+    sc_ops.batting[f"r{i}"] = {"pa": 500, "woba": w, "obp": 0.31 + (w - 0.3095) * 1.3, "slg": 0.41 + (w - 0.3095) * 1.3}
+scale = statcast.ops_scale(sc_ops)
+assert abs(scale["woba"] - 0.3095) < 1e-4 and abs(scale["ops"] - 0.72) < 1e-4 and abs(scale["spread"] - 2.6) < 1e-3, scale
+assert statcast.ops_scale(sc_ops) is scale, "worked out once a season"
+assert statcast.to_ops(scale, 0.3095) == 0.72, "a league-average wOBA is a league-average OPS"
+assert statcast.to_ops(scale, 0.4095) == 0.98 and statcast.to_ops(scale, None) is None
+early = statcast.SeasonStatcast(2026)
+early.batting = {"a": {"pa": 80, "woba": 0.30, "obp": 0.30, "slg": 0.40},
+                 "b": {"pa": 20, "woba": 0.40, "obp": 0.40, "slg": 0.60}, "c": {"pa": 50, "woba": None}}
+e = statcast.ops_scale(early)
+assert abs(e["woba"] - 0.32) < 1e-9 and abs(e["ops"] - 0.76) < 1e-9, "league averages weighted by PA"
+assert e["spread"] == statcast.DEFAULT_OPS_SPREAD, "too few regulars yet: the usual spread"
+assert statcast.ops_scale(statcast.SeasonStatcast(2026)) is None and statcast.to_ops(None, 0.3) is None
+print("wOPS and xOPS: league average maps to league OPS, the spread matches regulars' OK")
+
+# === every player's card-back stats (stat_sheet.py) =========================================
+import stat_sheet  # noqa: E402
+
+sheet_sc = statcast.SeasonStatcast(2026)
+sheet_sc.batting = {"1": {"pa": 600, "woba": 0.334, "xwoba": 0.328, "obp": 0.38, "slg": 0.35, "xba": 0.277},
+                    "3": {"pa": 40, "woba": 0.2, "obp": 0.2, "slg": 0.2}}
+sheet_sc.running = {"1": {"sprintSpeed": 27.6, "hpTo1b": 4.28}}
+sheet_sc.fielding = {"1": {"oaa": 6, "runsPrevented": 5}}
+sheet_sc.catching = {"2": {"runValue": 8.5, "framingRuns": 7.0, "blockingRuns": 1.0, "throwingRuns": 0.5}}
+sheet_sc.pitching = {"9": {"xera": 1.7, "kPct": 47.4}}
+lines = {"hitting": [{"player": {"id": 1}, "stat": {"avg": ".282", "obp": ".382", "ops": ".731", "plateAppearances": 637, "homeRuns": 3}},
+                     {"player": {"id": 2}, "stat": {"avg": "-.--", "plateAppearances": 0}}],
+         "pitching": [{"player": {"id": 9}, "stat": {"era": "1.67", "inningsPitched": "70.1", "saves": 38}}]}
+sabers = {"hitting": [{"player": {"id": 1}, "stat": {"war": 3.84, "wRcPlus": 113.6}}],
+          "pitching": [{"player": {"id": 9}, "stat": {"war": 3.66, "fip": 1.171, "eraMinus": 41.8}}]}
+got = stat_sheet.build(2026, sheet_sc, lines, sabers)
+k = got["hitters"]["1"]
+assert k["avg"] == 0.282 and k["ops"] == 0.731 and k["pa"] == 637 and k["war"] == 3.8 and k["wrcPlus"] == 114
+assert k["xops"] == statcast.to_ops(statcast.ops_scale(sheet_sc), 0.328) and k["sprintSpeed"] == 27.6 and k["oaa"] == 6
+assert "avg" not in got["hitters"]["2"] and got["hitters"]["2"]["catchRuns"] == 8.5, "'-.--' is no average; a catcher's glove"
+assert "3" in got["hitters"] and got["hitters"]["3"]["woba"] == 0.2, "Statcast alone still lists him"
+m = got["pitchers"]["9"]
+assert m["era"] == 1.67 and abs(m["ip"] - 70.333) < 1e-9 and m["sv"] == 38 and m["fip"] == 1.17 and m["eraMinus"] == 42 and m["xera"] == 1.7
+none = stat_sheet.build(2026, None, lines, {})
+assert none["hitters"]["1"]["avg"] == 0.282 and "xops" not in none["hitters"]["1"], "no Statcast: the season line stands"
+print("player stats by category: the card's numbers for everyone, missing ones left out OK")
+
 print("\nAll assertions passed.")

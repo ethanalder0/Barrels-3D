@@ -30,8 +30,8 @@ factor per stadium cannot know that a left-handed pull hitter in New York gets
 a short porch a right-hander does not.
 
 WHAT IT CANNOT DO YET. A rookie with no MLB plate appearances in the last three
-seasons gets no projection; there is no playing-time projection, so this is a
-rate, not a total.
+seasons gets no projection. The rate is turned into a season -- plate
+appearances and WAR -- by forecast_war.py.
 
 THE BAND is the middle 80% of where his wRC+ would land over a full season
 (BAND_PA plate appearances), fitted from the backtest's misses: a fixed part
@@ -87,12 +87,14 @@ _DIRECTION_FIELDS = {"pullAir": "pullAirPct", "pullGB": "pullGbPct", "gbRate": "
 class SeasonBat:
     """One season's bats on the wRC+ scale.
 
-    rows: pid -> {pa, xwoba, woba, pullAir, pullGB, gbRate}
-    wrc:  pid -> actual wRC+ (MLB's, park-adjusted)
+    rows:  pid -> {pa, xwoba, woba, pullAir, pullGB, gbRate}
+    wrc:   pid -> actual wRC+ (MLB's, park-adjusted)
+    parts: pid -> his WAR and its parts in runs (MLB's sabermetrics: batting,
+           fielding, baseRunning, positional, wLeague, replacement, rar, war)
     """
 
-    def __init__(self, season: int, rows: dict, wrc: dict):
-        self.season, self.rows, self.wrc = season, rows, wrc
+    def __init__(self, season: int, rows: dict, wrc: dict, parts: dict | None = None):
+        self.season, self.rows, self.wrc, self.parts = season, rows, wrc, parts or {}
         floor = MU_MIN_PA_SHORT.get(season, MU_MIN_PA)
         self.mu = {}
         for key in _DIRECTION_FIELDS:
@@ -134,6 +136,28 @@ class SeasonBat:
         a, b = self.map
         return a + b * (row["xwoba"] + self.direction(pid)), row["pa"]
 
+    def war_scale(self, min_pa: int = 50) -> dict | None:
+        """How this season's WAR turned runs into wins, from MLB's own parts:
+        batting runs per wRC+ point per PA (the league's runs per PA, in
+        effect), league and replacement runs per PA, and runs per win. None
+        without the parts."""
+        pts = [(r["pa"], self.parts[p]) for p, r in self.rows.items()
+               if (r.get("pa") or 0) >= min_pa and p in self.parts
+               and self.parts[p].get("wRcPlus") is not None and self.parts[p].get("batting") is not None]
+        if len(pts) < 50:
+            return None
+        lift = sum((s["wRcPlus"] - 100) / 100 * pa for pa, s in pts)
+        war = sum(s.get("war") or 0.0 for _, s in pts)
+        if not lift or not war:
+            return None
+        return {"battingRuns": sum(s["batting"] for _, s in pts) / lift,
+                "replacementPerPA": sum((s.get("wLeague") or 0.0) + (s.get("replacement") or 0.0) for _, s in pts)
+                                    / sum(pa for pa, _ in pts),
+                "runsPerWin": sum(s.get("rar") or 0.0 for _, s in pts) / war}
+
+
+WAR_PARTS = ("war", "batting", "fielding", "baseRunning", "positional", "wLeague", "replacement", "rar", "wRcPlus")
+
 
 def _load(season: int) -> SeasonBat:
     sc = statcast.SeasonStatcast(season)
@@ -147,13 +171,16 @@ def _load(season: int) -> SeasonBat:
         bb = sc.battedBall.get(pid) or {}
         rows[pid] = {"pa": b.get("pa"), "xwoba": b.get("xwoba"), "woba": b.get("woba"),
                      **{k: bb.get(f) for k, f in _DIRECTION_FIELDS.items()}}
-    wrc = {}
+    wrc, parts = {}, {}
     for split in mlb_api.get_season_stats_all("sabermetrics", season):
         pid = str(((split.get("player") or {}).get("id")) or "")
-        value = (split.get("stat") or {}).get("wRcPlus")
-        if pid and value is not None:
-            wrc[pid] = value
-    return SeasonBat(season, rows, wrc)
+        stat = split.get("stat") or {}
+        if not pid:
+            continue
+        if stat.get("wRcPlus") is not None:
+            wrc[pid] = stat["wRcPlus"]
+        parts[pid] = {k: stat.get(k) for k in WAR_PARTS}
+    return SeasonBat(season, rows, wrc, parts)
 
 
 _seasons: dict[int, tuple[float, SeasonBat]] = {}
@@ -272,6 +299,12 @@ def forecast(person_id, birth: str | None, season_year: int) -> dict | None:
             row = actual.rows.get(str(person_id)) if actual else None
             if row and row.get("pa") and actual.wrc.get(str(person_id)) is not None:
                 out["actual"] = {"wrcPlus": round(actual.wrc[str(person_id)]), "pa": round(row["pa"])}
+                war = (actual.parts.get(str(person_id)) or {}).get("war")
+                out["actual"]["war"] = None if war is None else round(war, 1)
+        # Plate appearances and WAR on top of the rate (forecast_war.py). Its
+        # own failure costs those two numbers, never the wRC+.
+        import forecast_war
+        forecast_war.extend(out, str(person_id), mid, seasons, target, age)
         return out
     except Exception as exc:
         sys.stderr.write(f"[forecast] {person_id} {season_year}: {type(exc).__name__}: {exc}\n")

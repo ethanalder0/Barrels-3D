@@ -9,6 +9,7 @@ backend stays `python server/app.py` with no extra install.
     GET /api/players                    everyone on a roster, for player search
     GET /api/players/summary?ids=1,2    overall and top rating, for search results
     GET /api/players/ratings            every player's ratings and every club's
+    GET /api/players/stats?season=YYYY  every player's card-back stats, for the stat categories
                                         numbers, for the Players page. 202 while
                                         it is still being worked out.
     GET /api/projections                all winter: the coming season's projection
@@ -52,9 +53,11 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import bouncebacks as bouncebacks_mod
 import forecast as forecast_mod
 import forecast_board as forecast_board_mod
 import forecast_pitching as forecast_pitching_mod
+import forecast_war as forecast_war_mod
 import game_statcast
 import leaders as leaders_mod
 import live_standings
@@ -62,6 +65,8 @@ import mlb_api
 import preseason
 import projection
 import season_phase
+import stat_sheet
+import statcast
 import team_projection
 import ratings as ratings_mod
 import static_files
@@ -438,6 +443,8 @@ def _build_forecast_board(target: int) -> dict:
     rosters = min(target, datetime.now().year)   # in December the new season has no rosters yet
     births = {str(p["id"]): p.get("birthDate") for p in _roster_people(rosters) if p.get("id")}
     board = forecast_board_mod.build(_board_rows(rosters), births, base)
+    # Who the projection expects to bounce back (bouncebacks.py); never raises.
+    board["bouncebacks"] = bouncebacks_mod.build(board, base)
     # Next season's standings, from every club's 40-man roster today. A
     # supporting part of the page: if it fails, the players' projections stand.
     try:
@@ -592,12 +599,33 @@ def _build_player_board(season: int) -> dict:
     return board
 
 
+def _build_stat_sheet(season: int) -> dict:
+    """Every player's card-back stats (stat_sheet.py), from the league-wide
+    feeds. Each feed that fails costs its own columns, not the page."""
+    try:
+        sc, _age = statcast.season(season)
+    except Exception as exc:
+        sys.stderr.write(f"[stats] statcast {season} unavailable ({type(exc).__name__})\n")
+        sc = None
+    lines, sabers = {}, {}
+    for group in ("hitting", "pitching"):
+        for kind, into in (("season", lines), ("sabermetrics", sabers)):
+            try:
+                into[group] = mlb_api.get_season_stats_all(kind, season, group)
+            except Exception as exc:
+                sys.stderr.write(f"[stats] {kind} {group} {season} failed ({type(exc).__name__})\n")
+    if sc is None and not lines:
+        raise RuntimeError("no stats to show")
+    return stat_sheet.build(season, sc, lines, sabers)
+
+
 def _warm(season: int) -> None:
     """Have everything ready before the first visitor asks: card ratings, then
     the page, then the seasons behind the projections."""
     ratings_mod.warm(season)
     BOARD.get(season)
     forecast_mod.warm(season)
+    forecast_war_mod.warm(season)
     forecast_pitching_mod.warm(season)
     today = _baseball_today()
     ph = season_phase.phase(today)
@@ -626,8 +654,8 @@ def _player(person_id: int, season: int) -> dict | None:
     card["sabermetrics"] = _sabermetrics(season).get(str(person_id))
     # The projection the Projections page shows for him: the coming season all
     # winter, and from Opening Day this season's, as it stood that day, with
-    # what he has done since (season_phase.projection_base). wRC+ for a
-    # hitter; FIP-, innings and WAR for a pitcher. Like profile(), never raises.
+    # what he has done since (season_phase.projection_base). wRC+, PA and WAR
+    # for a hitter; FIP-, innings and WAR for a pitcher. Like profile(), never raises.
     project = forecast_pitching_mod if card["isPitcher"] else forecast_mod
     try:
         base = season_phase.projection_base(season, _baseball_today())
@@ -641,6 +669,7 @@ def _player(person_id: int, season: int) -> dict | None:
 BOARD = PlayerBoard(_build_player_board, "players")
 FORECASTS = PlayerBoard(_build_forecast_board, "projections")
 PRESEASON = PlayerBoard(_build_preseason_page, "preseason")
+STATS = PlayerBoard(_build_stat_sheet, "stats")
 LIVE = LiveBoard(_build_live, "live")
 
 
@@ -781,6 +810,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._encoded_json(*ready)
                 if BOARD.failed(season):
                     return self._json({"error": "ratings are unavailable right now"}, status=503,
+                                      headers={"Retry-After": "60"})
+                return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            if path == "/api/players/stats":
+                season = _season(query)
+                ready = STATS.get(season)
+                if ready:
+                    return self._encoded_json(*ready)
+                if STATS.failed(season):
+                    return self._json({"error": "stats are unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
 

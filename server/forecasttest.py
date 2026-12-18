@@ -126,8 +126,8 @@ short = {2020: arms(2020, {"p": {**ace, "ip": 60.0}}), 2021: arms(2021, {"p": {*
          2022: arms(2022, {})}
 ix = fp.innings_features(short, "p", 2023, 31)
 assert near(ix[2], 162.0), "2020's innings are stretched to a full season"
-assert ix[0] == 0 and near(ix[1], 150) and ix[3] == 1.0 and ix[4] == 1 and ix[5] == 0, \
-    "ip1Starter is last season's innings times starter share"
+assert ix[0] == 0 and near(ix[1], 150) and ix[3] == 1.0 and ix[4] == 1 and ix[5] == 0 and ix[6] == 0, \
+    "ip1Starter is last season's innings times starter share; a starter has no relief leverage"
 assert fp.innings_features({2021: arms(2021, {"p": ace}), 2022: arms(2022, {}), 2023: arms(2023, {})},
                            "p", 2024, 30) is None, "pitched in neither of the last two seasons"
 print("innings inputs: last three seasons, 2020 scaled up, role, age past 30 OK")
@@ -144,7 +144,7 @@ i = model["innings"]
 assert i["ip1"] > 0.4 and i["ip1"] > max(i["ip2"], i["ip3"]) + 0.3, "last season's innings say the most"
 assert abs(i["ip2"]) < 0.15 and abs(i["ip3"]) < 0.15, "older seasons add little once last season is known"
 assert i["starter"] > 0 and i["aging"] < 0 and i["ip1Starter"] > 0, "a starter's workload carries further"
-workhorse = fp.predict(i, fp.INNINGS_FEATURES, [190, 190, 190, 1.0, 0, 190])
+workhorse = fp.predict(i, fp.INNINGS_FEATURES, [190, 190, 190, 1.0, 0, 190, 0])
 assert 165 < workhorse < 200, f"a healthy 190-inning starter projects a full season, not {workhorse:.0f}"
 w = model["war"]
 assert w["base"] > 0 and w["fipMinus"] < 0, "an average arm is above replacement; a lower FIP- is worth more"
@@ -158,6 +158,27 @@ assert fp.war_band(model, 20, 0.3)[1] - fp.war_band(model, 20, 0.3)[0] < hi - lo
 got = fp.project(model, seasons, "p", 2026, 30)
 assert got["fipMinus"] < r["const"] and got["ip"] > 100 and got["war"] > 0, got
 print("the fitted pitcher model: weights point the right way, WAR from innings and FIP- OK")
+
+# Leverage: a closer's relief innings count (1 + gmLI) / 2, as FanGraphs counts them.
+closer = {**ace, "g": 60, "gs": 0, "ip": 60.0, "gmli": 1.8, "sv": 30.0, "hld": 5.0, "gf": 50.0}
+lev = fp.leverage_features({2025: arms(2025, {"c": closer})}, "c", 2026, 70.0)
+assert near(lev[0], 0.8 * 60 / (60 + fp.LEVERAGE_GAMES)) and lev[1] == 0, "gmLI above 1, pulled in by relief games"
+assert near(lev[2], 0.5) and near(lev[3], 5 / 60) and near(lev[4], 50 / 60) and near(lev[5], -0.3)
+assert fp.leverage_features({}, "c", 2026, 100.0) == [0, 0, 0, 0, 0, 0], "no seasons: average leverage"
+assert near(fp.war_of(model, 60, 70, 0.0, 1.8), fp.war_of(model, 60, 70, 0.0, 1.0) * 1.4), "1.8 counts (1 + 1.8) / 2"
+assert near(fp.war_of(model, 180, 80, 1.0, 1.8), fp.war_of(model, 180, 80, 1.0)), "a starter's innings take no leverage"
+lv = model["leverage"]
+assert lv["gmli1"] > 0 and lv["saves"] > 0 and lv["fipMinus"] < 0, "late-inning roles stick; good arms get them"
+assert i["reliefLeverage"] > 0, "clubs keep using the relievers they trust late"
+assert near(fp.leverage_of({}, {}, "c", 2026, 70.0), 1.0), "no leverage model: average"
+c_seasons = {2024: arms(2024, {"c": closer}), 2025: arms(2025, {"c": closer})}
+c = fp.project(model, c_seasons, "c", 2026, 29)
+mop = fp.project(model, {y: arms(y, {"c": {**closer, "gmli": 0.7, "sv": 0, "hld": 0, "gf": 5}}) for y in (2024, 2025)},
+                 "c", 2026, 29)
+assert fp.LEVERAGE_RANGE[0] <= mop["leverage"] < c["leverage"] <= fp.LEVERAGE_RANGE[1] and c["leverage"] > 1.4, \
+    (mop["leverage"], c["leverage"])
+assert c["ip"] > mop["ip"] and c["war"] > mop["war"] * 1.3, "same arm: the closer pitches more and counts for more"
+print("leverage: a closer projects more innings and more WAR than the same arm in mop-up OK")
 
 # === the Projections page: forecast_board.py ============================================
 
@@ -234,5 +255,127 @@ saved = tp.load_model()
 assert saved and set(saved["weights"]) == set(tp.PARTS) and saved["runsPerWin"] > 8
 assert saved["weights"]["offense"] > 0 and saved["weights"]["replPA"] < 0 and saved["weights"]["replIP"] < 0
 print("the projected standings: runs from playing time, every part centred, wins equal losses OK")
+
+# === a hitter's PA and WAR: forecast_war.py ===============================================
+
+import forecast_war as fw  # noqa: E402
+
+# A season's WAR scale, read off MLB's parts: 60 hitters of 500 PA at wRC+ 120,
+# each worth 12 batting runs (0.12 a PA per 100 points), 17 league and
+# replacement runs, and 30 runs above replacement for 3 WAR.
+bat = forecast.SeasonBat(2026, {f"h{i}": {"pa": 500} for i in range(60)}, {},
+                         {f"h{i}": {"wRcPlus": 120, "batting": 12.0, "wLeague": 2.0, "replacement": 15.0,
+                                    "rar": 30.0, "war": 3.0} for i in range(60)})
+scale = bat.war_scale()
+assert near(scale["battingRuns"], 0.12) and near(scale["replacementPerPA"], 17 / 500) and near(scale["runsPerWin"], 10)
+assert forecast.SeasonBat(2026, {}, {}).war_scale() is None, "no parts, no scale"
+
+bats = {2026: forecast.SeasonBat(2026, {"j": {"pa": 285}, "ss": {"pa": 600}, "dh": {"pa": 600}, "half": {"pa": 600}}, {}),
+        2025: forecast.SeasonBat(2025, {"j": {"pa": 679}}, {}),
+        2024: forecast.SeasonBat(2024, {"j": {"pa": 704}}, {})}
+healthy, hurt = (fw.pa_features(bats, "j", 2027, 35, 148.0, inj) for inj in (False, True))
+assert healthy[:3] == [285, 679, 704] and healthy[-1] == 0.0
+assert hurt[0] == 679 and hurt[-1] == 1.0, "a season cut short by the injured list: the one before stands in"
+assert near(hurt[fw.PA_FEATURES.index("wrcPa1")], 48 * 679 / 600) and hurt[fw.PA_FEATURES.index("aging")] == 5
+
+outs = ratings.OUTS_PER_PA * 600
+fields = {2026: fw.SeasonField(2026, {
+    "ss": {"outsByPos": {"SS": outs}, "fieldRuns": 12.0, "runRuns": 3.0, "sprintSpeed": 29.0},
+    "half": {"outsByPos": {"CF": outs / 2}},
+    "slow": {"sprintSpeed": 25.0}})}
+assert near(fw.position_runs(bats, fields, "ss", 2027), ratings.POSITION_RUNS["SS"])
+assert near(fw.position_runs(bats, fields, "dh", 2027), ratings.POSITION_RUNS["DH"]), "no outs in the field: a DH"
+assert near(fw.position_runs(bats, fields, "half", 2027),
+            (ratings.POSITION_RUNS["CF"] + ratings.POSITION_RUNS["DH"]) / 2), "half his time in the field"
+f = fw.fielding_features(bats, fields, "ss", 2027, 30)
+assert near(f[0], 12 * 600 / (600 + fw.SHRINK)) and f[1:] == [0.0, 0.0, 3], "runs per 600 PA, pulled toward 0"
+r = fw.running_features(bats, fields, "ss", 2027)
+assert near(r[0], 3 * 600 / (600 + fw.SHRINK)) and near(r[-1], 29.0 - 27.0), "sprint speed against the league"
+
+got = fw.parts({"battingRuns": 0.12, "replacementPerPA": 0.034, "runsPerWin": 10.0}, 120.0, 600.0, 6.0, 1.2,
+               ratings.POSITION_RUNS["SS"])
+assert near(got["runs"]["batting"], 14.4) and near(got["runs"]["fielding"], 6.0) and near(got["runs"]["baserunning"], 1.2)
+assert near(got["runs"]["positional"], 7.5 * 600 / ratings.SEASON_PA) and near(got["runs"]["replacement"], 20.4)
+assert near(got["war"], sum(got["runs"].values()) / 10), "WAR is its parts in runs over the runs a win costs"
+
+war_model = fw.load_model()
+assert war_model and set(war_model["pa"]) == {"const", *fw.PA_FEATURES}
+assert set(war_model["fielding"]) == {"const", *fw.FIELDING_FEATURES}
+assert set(war_model["running"]) == {"const", *fw.RUNNING_FEATURES}
+w = war_model
+assert w["pa"]["pa1"] > 0 and w["pa"]["aging"] < 0 and w["pa"]["wrcPa1"] > 0 and w["pa"]["il1"] < 0
+assert w["fielding"]["fld1"] > w["fielding"]["fld2"] > w["fielding"]["fld3"] > 0 and w["fielding"]["older"] < 0
+assert w["running"]["br1"] > 0 and w["running"]["speed"] > 0
+assert 8 < w["scale"]["runsPerWin"] < 12 and 0.08 < w["scale"]["battingRuns"] < 0.16
+bands = w["warBand"]
+assert all(b["lo"] < 0 < b["hi"] for b in bands), "the band reaches both ways"
+assert [b["hi"] - b["lo"] for b in bands] == sorted(b["hi"] - b["lo"] for b in bands), "wider with more PA"
+assert fw.war_band(w, 100, 1.0) == [1.0 + bands[0]["lo"], 1.0 + bands[0]["hi"]]
+assert fw.war_band(w, 10_000, 5.0) == [5.0 + bands[-1]["lo"], 5.0 + bands[-1]["hi"]]
+lean = fw.project(w, bats, fields, "ss", 2027, 30, 100.0, False)
+assert 0 <= lean["pa"] <= fw.MAX_PA and lean["runs"]["fielding"] > 0, "a good glove projects to plus fielding"
+out = {}
+real_list = fw.mlb_api.injured_list
+fw.mlb_api.injured_list = lambda season: (_ for _ in ()).throw(RuntimeError("offline"))
+try:
+    fw.extend(out, "ss", 100.0, bats, 2027, 30)
+finally:
+    fw.mlb_api.injured_list = real_list
+assert out == {}, "a failure costs the PA and WAR, never the card"
+print("\na hitter's PA and WAR: a healthy season, each part in runs, the band from the backtest OK")
+
+real = forecast.forecast
+forecast.forecast = lambda pid, birth, year: {"season": year + 1, "wrcPlus": {"a": 140, "b": 110}[pid],
+                                              "band": [90, 150], "age": 28, "careerPA": 1500,
+                                              "war": {"a": 3.0, "b": 4.0}[pid], "warBand": [1, 6], "pa": 600}
+try:
+    out = forecast_board.build([{"id": "a", "name": "A", "pos": "1B"}, {"id": "b", "name": "B", "pos": "SS"}],
+                               {"a": "1998-01-01", "b": "1998-01-01"}, 2026)
+finally:
+    forecast.forecast = real
+assert [h["id"] for h in out["hitters"]] == ["b", "a"] and out["hitters"][0]["pa"] == 600, "hitters rank by WAR"
+print("the Projections page ranks hitters by WAR OK")
+
+# === Bouncebacks: bouncebacks.py ===========================================================
+import bouncebacks as bb
+
+bat = forecast.SeasonBat(2026, {"slump": {"pa": 500, "xwoba": .340, "woba": .300},
+                                "short": {"pa": 120}, "fine": {"pa": 600}},
+                         {"slump": 80.0, "short": 60.0, "fine": 110.0})
+before = forecast.SeasonBat(2025, {"slump": {"pa": 600}}, {"slump": 130.0})
+bats = {2026: bat, 2025: before}
+row = {"id": "slump", "name": "S", "wrcPlus": 112, "war": 3.0}
+got = bb.hitter(row, bats, 2026, {"slump"})
+assert got and got["change"] == 32 and got["last"]["value"] == 80 and got["before"] == [{"season": 2025, "value": 130, "pa": 600}]
+assert got["why"] == ["hurt", "track", "unlucky"], got["why"]
+assert bb.hitter({**row, "wrcPlus": 94}, bats, 2026, set()) is None, "projected below average: not a bounceback"
+assert bb.hitter({"id": "short", "name": "Q", "wrcPlus": 105}, bats, 2026, set()) is None, "too few PA to call a slump"
+assert bb.hitter({"id": "fine", "name": "F", "wrcPlus": 120}, bats, 2026, set()) is None, "10 better: too small a gap"
+
+arms26 = arms(2026, {"sp": {**ace, "ip": 150.0, "fipMinus": 118.0, "stuff": -0.5},
+                     "rp": {**ace, "ip": 25.0, "gs": 0, "fipMinus": 140.0}})
+arms25 = arms(2025, {"sp": {**ace, "ip": 170.0, "fipMinus": 88.0}})
+A = {2026: arms26, 2025: arms25}
+sp = bb.pitcher({"id": "sp", "name": "SP", "role": "starter", "fipMinus": 95, "war": 3.1}, A, 2026, set())
+assert sp and sp["change"] == 23 and sp["why"] == ["track", "stuff"], sp
+assert bb.pitcher({"id": "sp", "name": "SP", "role": "starter", "fipMinus": 104}, A, 2026, set()) is None, \
+    "projected worse than average: not a bounceback"
+assert bb.pitcher({"id": "rp", "name": "RP", "role": "reliever", "fipMinus": 90}, A, 2026, set()) is None, \
+    "under 30 innings last season"
+board = {"hitters": [row], "pitchers": [{"id": "sp", "name": "SP", "role": "starter", "fipMinus": 95}]}
+real_bat, real_arm, real_il = forecast.season, fp.season, bb.mlb_api.injured_list
+try:
+    forecast.season = lambda y: bats.get(y)
+    fp.season = lambda y: A.get(y)
+    bb.mlb_api.injured_list = lambda y: (_ for _ in ()).throw(RuntimeError("down"))
+    out = bb.build(board, 2026)
+    assert [h["id"] for h in out["hitters"]] == ["slump"] and [x["id"] for x in out["starters"]] == ["sp"]
+    assert out["relievers"] == [] and "hurt" not in out["hitters"][0]["why"], "no injured list: no injury reason"
+    forecast.season = lambda y: 1 / 0
+    assert bb.build(board, 2026) is not None, "a season that will not load is left out"
+    assert bb.build(None, 2026) is None, "never raises"
+finally:
+    forecast.season, fp.season, bb.mlb_api.injured_list = real_bat, real_arm, real_il
+print("bouncebacks: projected well above last season, enough playing time, and the reasons OK")
 
 print("\nAll assertions passed.")

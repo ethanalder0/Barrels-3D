@@ -11,7 +11,9 @@ fetches JSON.
 
 from __future__ import annotations
 
+import sys
 import threading
+import time
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -164,6 +166,27 @@ def get_injured_list(season: int) -> set[str]:
                     and "7-day" not in text and (t.get("person") or {}).get("id")):
                 out.add(str(t["person"]["id"]))
     return out
+
+
+INJURED_TTL = 24 * 3600.0
+_injured: dict[int, tuple[float, set]] = {}
+_injured_lock = threading.Lock()
+
+
+def injured_list(season: int) -> set[str]:
+    """get_injured_list, cached for a day; on failure the last answer, or
+    nobody. Read by the card's healthy-season projection and the standings."""
+    with _injured_lock:
+        hit = _injured.get(season)
+        if hit and time.monotonic() - hit[0] < INJURED_TTL:
+            return hit[1]
+        try:
+            got = get_injured_list(season)
+        except Exception as exc:
+            sys.stderr.write(f"[mlb_api] injured list {season} failed: {type(exc).__name__}\n")
+            return hit[1] if hit else set()
+        _injured[season] = (time.monotonic(), got)
+        return got
 
 
 def get_roster(team_id: int, roster_type: str = "40Man", on: str | None = None) -> list[str]:

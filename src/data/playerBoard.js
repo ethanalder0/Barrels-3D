@@ -54,6 +54,8 @@ export const INITIAL_VIEW = {
   pt: 'all', // 'all' | 'regulars' | 'nonregulars'
   view: 'players', // 'players' | 'teams' (the team leaderboard)
   cat: 'overall', // what the team leaderboard ranks by
+  stat: 'overall', // the players list: 'overall' (ratings) | 'traditional' | 'expected' | 'defense'
+  statSort: null, // { key, dir } in a stat category; null is the category's own default
 };
 
 export const POSITIONS = ['All', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];

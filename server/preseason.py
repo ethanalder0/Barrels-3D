@@ -115,7 +115,9 @@ def _hitting_actuals(season: int) -> dict[str, dict]:
     out = {}
     for pid, row in got.rows.items():
         if row.get("pa") and got.wrc.get(pid) is not None:
-            out[pid] = {"wrcPlus": round(got.wrc[pid]), "pa": round(row["pa"])}
+            war = (got.parts.get(pid) or {}).get("war")
+            out[pid] = {"wrcPlus": round(got.wrc[pid]), "pa": round(row["pa"]),
+                        "war": None if war is None else round(war, 1)}
     return out
 
 

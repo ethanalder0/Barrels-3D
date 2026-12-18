@@ -199,13 +199,16 @@ class Player {
    * Synchronous, unlike the first version: with the kit as materials there is
    * nothing to fetch and nothing to decode. Only the number panel builds a
    * texture, and only when the feed actually gave us a number.
+   *
+   * `skin` is the colour of whoever is wearing it (skinTones.js skinFor); left
+   * out, the player keeps the neutral default.
    */
-  setUniform(abbr, { side = 'home', number = null, mirrored = false } = {}) {
-    const key = `${abbr}|${side}|${number}|${mirrored ? 'm' : ''}`;
+  setUniform(abbr, { side = 'home', number = null, mirrored = false, skin } = {}) {
+    const key = `${abbr}|${side}|${number}|${mirrored ? 'm' : ''}|${skin ?? ''}`;
     if (key === this.uniformKey) return;
     this.uniformKey = key;
 
-    const pal = palette(abbr, side);
+    const pal = palette(abbr, side, skin);
     for (const [region, materials] of this.byRegion) {
       const hex = pal[region];
       for (const material of materials) {

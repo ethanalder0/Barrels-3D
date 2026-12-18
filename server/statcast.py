@@ -217,6 +217,8 @@ class SeasonStatcast:
         # Which pulls actually succeeded. The card reports honestly on what is
         # missing instead of showing a blank ability with no explanation.
         self.sources: dict[str, bool] = {}
+        # wOBA on the OPS scale (ops_scale), worked out once per season.
+        self.opsScale: dict | None = None
 
     def __repr__(self) -> str:  # debugging convenience
         return (f"<SeasonStatcast {self.season} bat={len(self.batting)} "
@@ -649,6 +651,56 @@ _LOADERS = (
     ("battedBall", _load_batted_ball),
     ("movement", _load_movement),
 )
+
+
+# wOPS and xOPS: wOBA and xwOBA on the OPS scale, so they read like OPS
+# (about .720 average, .800 good, .900 great, 1.000 elite) while weighting
+# each event by the runs it is worth, which OPS does not: it counts a point of
+# SLG the same as a point of OBP (worth about 1.8 times as much) and a homer as
+# four singles. The scale matches both the league average and the spread among
+# regulars, each season:
+#     wOPS = league OPS + (wOBA - league wOBA) x (OPS spread / wOBA spread)
+# On 2019-2026 that tracks a regular's actual OPS within about .010 (r 0.99);
+# a plain ratio (wOBA x league OPS / league wOBA) misses by .015 and squeezes
+# the top, putting a 1.150 OPS season near 1.090. The spread ratio held
+# between 2.55 and 2.68 every season, so before enough hitters have 300 PA
+# (the first months of a season) 2.6 stands in for it. xOPS uses the same
+# scale, so an xwOBA equal to his wOBA gives an xOPS equal to his wOPS.
+OPS_SCALE_MIN_PA = 300
+OPS_SCALE_MIN_HITTERS = 100
+DEFAULT_OPS_SPREAD = 2.6
+
+
+def ops_scale(sc: SeasonStatcast) -> dict | None:
+    """{woba, ops, spread} for the season: league wOBA and OPS (weighted by
+    PA, every hitter) and the OPS / wOBA spread among regulars. None without
+    batting data."""
+    if sc.opsScale is not None:
+        return sc.opsScale
+    rows = [r for r in sc.batting.values()
+            if r.get("pa") and None not in (r.get("woba"), r.get("obp"), r.get("slg"))]
+    total = sum(r["pa"] for r in rows)
+    if not total:
+        return None
+    lg_woba = sum(r["woba"] * r["pa"] for r in rows) / total
+    lg_ops = sum((r["obp"] + r["slg"]) * r["pa"] for r in rows) / total
+    regulars = [r for r in rows if r["pa"] >= OPS_SCALE_MIN_PA]
+    spread = DEFAULT_OPS_SPREAD
+    if len(regulars) >= OPS_SCALE_MIN_HITTERS:
+        n = sum(r["pa"] for r in regulars)
+        var_w = sum((r["woba"] - lg_woba) ** 2 * r["pa"] for r in regulars) / n
+        var_o = sum((r["obp"] + r["slg"] - lg_ops) ** 2 * r["pa"] for r in regulars) / n
+        if var_w > 0:
+            spread = (var_o / var_w) ** 0.5
+    sc.opsScale = {"woba": round(lg_woba, 4), "ops": round(lg_ops, 4), "spread": round(spread, 3)}
+    return sc.opsScale
+
+
+def to_ops(scale: dict | None, woba) -> float | None:
+    """A wOBA (or xwOBA) on the OPS scale, or None."""
+    if scale is None or woba is None:
+        return None
+    return round(scale["ops"] + (woba - scale["woba"]) * scale["spread"], 3)
 
 
 def _build(season_year: int) -> SeasonStatcast:

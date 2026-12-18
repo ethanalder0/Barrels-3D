@@ -32,8 +32,25 @@ function captureSink() {
   };
 }
 
+/**
+ * Dev-only back end for the skin tone picker (skintones.html); the code is in
+ * scripts/skinToneDesk.js. Imported lazily, from the dev server's own hook,
+ * because the production image is built without scripts/ in its context
+ * (.dockerignore) and a top-level import would fail the deploy.
+ */
+function skinToneDesk() {
+  return {
+    name: 'barrels-skin-tone-desk',
+    apply: 'serve',
+    async configureServer(server) {
+      const { mountSkinToneDesk } = await import('./scripts/skinToneDesk.js');
+      mountSkinToneDesk(server);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), captureSink()],
+  plugins: [react(), captureSink(), skinToneDesk()],
   server: {
     /* 5173 unless the environment names a port. Two dev servers on this repo at
        once — the app and the field lab, or two sessions — cannot both have 5173,

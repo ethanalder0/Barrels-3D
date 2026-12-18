@@ -247,18 +247,22 @@ export default function PlayerCardBack({
                   <Tiles
                     tinted={false}
                     cells={[
+                      [rate(sc.woba), 'wOBA', null, 'Weighted on-base average: each way of reaching base weighted by the runs it is worth'],
+                      [rate(sc.wops), 'wOPS', null, opsNote('wOBA', sc.lgOps)],
+                      [rate(sc.xwoba), 'xwOBA', null, 'Expected wOBA, from the quality of his contact (exit velocity and launch angle), strikeouts and walks'],
+                      [rate(sc.xops), 'xOPS', null, opsNote('xwOBA', sc.lgOps)],
                       [rate(sc.xba), 'xBA'],
                       [rate(sc.xslg), 'xSLG'],
-                      [rate(sc.xwoba), 'xwOBA'],
                       [rate(sc.iso), 'ISO'],
+                      [rate(sc.xiso), 'xISO'],
                       [pct(sc.barrelPct), 'Barrel%'],
                       [pct(sc.hardHitPct), 'Hard hit'],
                       [speed(sc.exitVelo), 'Exit velo', speedUnit],
                       [sc.launchAngle == null ? '—' : `${sc.launchAngle.toFixed(1)}°`, 'Launch'],
                       [pct(sc.kPct), 'K%'],
                       [pct(sc.bbPct), 'BB%'],
-                      [saber?.wRcPlus == null ? '—' : Math.round(saber.wRcPlus), 'wRC+'],
                       [pct(sc.sweetSpotPct), 'Sweet spot'],
+                      [saber?.wRcPlus == null ? '—' : Math.round(saber.wRcPlus), 'wRC+'],
                     ]}
                   />
                 )}
@@ -406,6 +410,7 @@ function ForecastSection({ forecast }) {
   if (forecast.wrcPlus == null) {
     return <Section label={`Projection · ${forecast.season}`} note={forecast.note}>{null}</Section>;
   }
+  if (forecast.war != null) return <HitterWarForecastSection forecast={forecast} />;
   const [lo, hi] = forecast.band;
   const actual = forecast.actual;
   return (
@@ -442,6 +447,87 @@ function ForecastSection({ forecast }) {
   );
 }
 
+const WAR_PART_LABELS = [
+  ['batting', 'Batting'],
+  ['fielding', 'Fielding'],
+  ['baserunning', 'Running'],
+  ['positional', 'Position'],
+  ['replacement', 'Replacement'],
+];
+
+/* wRC+, plate appearances and WAR (server/forecast_war.py), the pitchers'
+   layout. WAR is added up from its parts in runs, so the parts are shown with
+   the runs a win costs: the sum is checkable on the card. */
+function HitterWarForecastSection({ forecast }) {
+  const label = `Projection · ${forecast.season}`;
+  const actual = forecast.actual;
+  const [lo, hi] = forecast.band;
+  const [warLo, warHi] = forecast.warBand;
+  const war = (v) => (v == null ? '—' : v.toFixed(1));
+  const parts = forecast.warParts;
+  const total = parts ? Object.values(parts).reduce((a, b) => a + b, 0) : null;
+  return (
+    <Section label={label}>
+      <div
+        className="valuestrip valuestrip--forecast valuestrip--pitcher"
+        aria-label={`Projected ${forecast.season} wRC+, plate appearances and WAR`}>
+        <div className="valuestrip__part" data-sign={forecast.wrcPlus >= 100 ? 'up' : 'down'}>
+          <span className="valuestrip__label">wRC+</span>
+          <span className="valuestrip__runs">{forecast.wrcPlus}</span>
+          <span className="valuestrip__note">
+            likely {lo}–{hi} · 100 is average
+          </span>
+        </div>
+        <div className="valuestrip__part">
+          <span className="valuestrip__label">PA</span>
+          <span className="valuestrip__runs">{forecast.pa}</span>
+          <span className="valuestrip__note">a healthy season</span>
+        </div>
+        <div className="valuestrip__part">
+          <span className="valuestrip__label">WAR</span>
+          <span className="valuestrip__runs">{war(forecast.war)}</span>
+          <span className="valuestrip__note">
+            likely {war(warLo)} to {war(warHi)}
+          </span>
+        </div>
+        {actual && (
+          <>
+            <div className="valuestrip__part" data-sign={actual.wrcPlus >= 100 ? 'up' : 'down'}>
+              <span className="valuestrip__label">Actual wRC+</span>
+              <span className="valuestrip__runs">{actual.wrcPlus}</span>
+            </div>
+            <div className="valuestrip__part">
+              <span className="valuestrip__label">Actual PA</span>
+              <span className="valuestrip__runs">{actual.pa}</span>
+            </div>
+            <div className="valuestrip__part">
+              <span className="valuestrip__label">Actual WAR</span>
+              <span className="valuestrip__runs">{war(actual.war)}</span>
+            </div>
+          </>
+        )}
+        {parts && (
+          <p className="valuestrip__parts" aria-label="Projected WAR in runs">
+            {WAR_PART_LABELS.map(([key, name]) => (
+              <span key={key} className="valuestrip__runpart">
+                {name} <b>{signed(Math.round(parts[key]))}</b>
+              </span>
+            ))}
+            <span className="valuestrip__runpart">
+              = <b>{Math.round(total)}</b> runs ÷ {forecast.runsPerWin} a win
+            </span>
+          </p>
+        )}
+        <p className="valuestrip__foot">
+          wRC+ from his bat over the last three seasons and his career, and his age ({forecast.age} in{' '}
+          {forecast.season}); PA from his last three seasons; fielding and running from Statcast; the
+          position from where he played last. Ranges hold {forecast.bandLevel}% of past projections.
+        </p>
+      </div>
+    </Section>
+  );
+}
+
 /* FIP-, innings and WAR, with the season's actual line beneath once it has
    been played. FIP- reads like ERA-: lower is better, 100 is average. */
 function PitcherForecastSection({ forecast }) {
@@ -469,7 +555,11 @@ function PitcherForecastSection({ forecast }) {
           <span className="valuestrip__label">Innings</span>
           <span className="valuestrip__runs">{forecast.ip}</span>
           <span className="valuestrip__note">
-            {forecast.role === 'starter' ? 'as a starter' : 'in relief'}
+            {forecast.role === 'starter'
+              ? 'as a starter'
+              : forecast.leverage != null
+                ? `in relief · leverage ${forecast.leverage.toFixed(1)}`
+                : 'in relief'}
           </span>
         </div>
         <div className="valuestrip__part">
@@ -500,7 +590,11 @@ function PitcherForecastSection({ forecast }) {
         <p className="valuestrip__foot">
           FIP- from his strikeouts, walks, grounders, barrels, zone contact and Stuff over the last
           three seasons, and his age ({forecast.age} in {forecast.season}); innings from his last three
-          seasons; WAR from both. Ranges hold {forecast.bandLevel}% of past projections.
+          seasons; WAR from both
+          {forecast.role === 'starter'
+            ? '. '
+            : ', with relief innings weighted by how late and close they come (leverage; 1 is average). '}
+          Ranges hold {forecast.bandLevel}% of past projections.
         </p>
       </div>
     </Section>
@@ -757,11 +851,18 @@ function Bio({ k, v, wide }) {
  * The third line is where units live. A card has no room to write "89.2 mph"
  * at 19px, and a label of "EV MPH" reads as one garbled word — hanging the
  * unit under the label keeps the number big and the meaning intact. */
+/* wOPS and xOPS (server/statcast.py ops_scale): wOBA put on the OPS scale,
+   so it reads like OPS but weights each event by the runs it is worth. */
+const opsNote = (from, lgOps) =>
+  `${from} on the OPS scale: reads like OPS${lgOps ? ` (league average ${rate(lgOps)})` : ''}, ` +
+  `but a walk, single, double and homer each count for the runs they are worth, and on-base counts ` +
+  `more than slugging, as it should`;
+
 function Tiles({ cells, tinted = true }) {
   return (
     <div className={`tiles${tinted ? ' tiles--tinted' : ''}`}>
-      {cells.map(([value, label, unit]) => (
-        <div className="tiles__cell" key={label}>
+      {cells.map(([value, label, unit, title]) => (
+        <div className="tiles__cell" key={label} title={title ?? undefined}>
           <span className="tiles__val">{value ?? '—'}</span>
           <span className="tiles__label">{label}</span>
           {unit && <span className="tiles__unit">{unit}</span>}

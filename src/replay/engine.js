@@ -21,6 +21,7 @@ import { PITCH_VELOCITY } from './tuning.js';
 import { sampleAt } from './ball/trajectory.js';
 import { buildPlay, isAwaitingDetail, playKey } from './play.js';
 import { CLIPS, MOMENT, batterStance, pitcherStance, createPlayers } from './player/player.js';
+import { skinFor } from './player/skinTones.js';
 
 /* ---------------------------------------------------------------------------
    THE DIRECTOR
@@ -861,6 +862,7 @@ export function createEngine() {
         side: top ? 'away' : 'home',
         number: atBat.batterNumber ?? null,
         mirrored: batStance.mirror,
+        skin: skinFor(atBat.batterId),
       });
     }
     if (fielding) {
@@ -868,6 +870,7 @@ export function createEngine() {
         side: top ? 'home' : 'away',
         number: atBat.pitcherNumber ?? null,
         mirrored: pitchStance.mirror,
+        skin: skinFor(atBat.pitcherId),
       });
     }
   }

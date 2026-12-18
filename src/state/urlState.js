@@ -54,9 +54,11 @@ export const INITIAL_PROJECTIONS = { preseason: false, season: null, tab: null, 
 // Everything else in a /players query is a rating.
 const RESERVED = new Set([
   ...KEPT, 'date', 'game', 'player', 'pool', 'pos', 'team', 'bats', 'throws', 'sort', 'dir', 'thin', 'pt', 'role',
-  'preset', 'cat', 'group',
+  'preset', 'cat', 'group', 'stat',
 ]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// The players list's stat categories other than Overall (statColumns.js).
+const STATS = ['traditional', 'expected', 'defense'];
 const TEAM = /^[A-Z]{2,3}$/;
 const ID = /^\d{1,9}$/;
 const RATING = /^(max)?(\d{1,3})$/;
@@ -102,6 +104,7 @@ function readPlayersView(params, teamsView) {
 
   if (['regulars', 'nonregulars'].includes(params.get('pt'))) view.pt = params.get('pt');
   if (params.get('thin') === '1') view.includeThin = true;
+  if (STATS.includes(params.get('stat'))) view.stat = params.get('stat');
   const sortKey = params.get('sort');
   if (sortKey && SORT.test(sortKey)) {
     const dir = params.get('dir');
@@ -173,6 +176,7 @@ function writePlayersView(view, params) {
   }
   if ((view.pt ?? 'all') !== 'all') params.set('pt', view.pt);
   if (view.includeThin) params.set('thin', '1');
+  if (STATS.includes(view.stat)) params.set('stat', view.stat);
   if (view.sort.key !== defaultSort.key || view.sort.dir !== defaultSort.dir) {
     params.set('sort', view.sort.key);
     if (view.sort.dir !== naturalDir(view.sort.key)) params.set('dir', view.sort.dir > 0 ? 'asc' : 'desc');

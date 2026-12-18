@@ -47,6 +47,7 @@
 --------------------------------------------------------------------------- */
 
 import { teamFor } from '../../data/teams.js';
+import { DEFAULT_SKIN } from './skinToneScale.js';
 
 /** The material names baked into player.glb, one per region. */
 export const MATERIALS = [
@@ -67,10 +68,9 @@ export const CLOTH = new Set([
   'region_trim',
 ]);
 
-/* Skin, and the parts no club colours. Deliberately neutral — this character
-   has no real head yet, and a saturated guess at a complexion reads worse than
-   an obvious placeholder. */
-const SKIN = '#b98a63';
+/* The parts no club colours. Skin is the player's own and comes in as an
+   argument (see skinTones.js); DEFAULT_SKIN is the neutral tone for anyone
+   nobody has picked one for. */
 const SHOE = '#1c1c1e';
 const JOINTS = '#3a3a3e';
 const GLOVE = '#7b4b27';   // tanned leather: a glove is the player's own, not the club's
@@ -88,14 +88,15 @@ function rgbDistance(a, b) {
 }
 
 /**
- * A club's kit, as a colour per material.
+ * A club's kit, as a colour per material — and the player's skin, which is
+ * not the club's but is painted the same way.
  *
  * Home is white and away is grey, as they really are, and the club's colour
  * arrives on the cap, the sleeves, the trim and the socks. That is both accurate and the
  * only thing that reads at replay distance, where a crest would be four pixels
  * across and the silhouette is most of what you have to go on.
  */
-export function palette(abbr, side = 'home') {
+export function palette(abbr, side = 'home', skin = DEFAULT_SKIN) {
   const t = teamFor(abbr);
   const primary = t?.primary ?? '#2b2b2b';
   const secondary = t?.secondary ?? '#8a8a8a';
@@ -105,10 +106,10 @@ export function palette(abbr, side = 'home') {
   const cloth = side === 'away' ? '#9fa4ab' : WHITE;
 
   return {
-    region_skin: SKIN,
-    region_face: SKIN,
-    region_hand: SKIN,
-    region_forearm: SKIN,
+    region_skin: skin,
+    region_face: skin,
+    region_hand: skin,
+    region_forearm: skin,
     region_jersey: cloth,
     region_jersey_back: cloth,
     region_pants: cloth,

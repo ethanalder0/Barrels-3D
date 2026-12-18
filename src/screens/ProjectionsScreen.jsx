@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import { loadForecastBoard, loadPreseason, refreshForecastBoard } from '../data/liveClient.js';
+import Bouncebacks from '../components/Bouncebacks.jsx';
 import LiveStandings from '../components/LiveStandings.jsx';
 import PlayerHeadshot from '../components/PlayerHeadshot.jsx';
 import ProjectedStandings from '../components/ProjectedStandings.jsx';
@@ -20,7 +21,9 @@ import TeamLogo from '../components/TeamLogo.jsx';
 
    The numbers are the ones on each card's Projection section (server/
    forecast.py and forecast_pitching.py), gathered by server/forecast_board.py.
-   Hitters rank by wRC+; pitchers by WAR, with FIP- and innings beside it.
+   Both rank by WAR: hitters with wRC+ and PA beside it, pitchers with FIP- and innings.
+   Bouncebacks (Bouncebacks.jsx, server/bouncebacks.py) lists who the
+   projection expects to be clearly better than last season; winter only.
    Ranges are the cards' own: the middle 80% of how past projections landed.
 --------------------------------------------------------------------------- */
 
@@ -30,8 +33,11 @@ const LIVE_REFRESH_MS = 120000;
 const COLUMNS = {
   hitters: [
     { key: 'age', label: 'Age', title: 'Age on 30 June of the projected season' },
-    { key: 'wrcPlus', label: 'wRC+', title: 'Projected wRC+: 100 is league average', head: true },
-    { key: 'band', label: 'Likely', title: 'Middle 80% over a full season', range: true },
+    { key: 'war', label: 'WAR', title: 'Projected wins above replacement', head: true, decimal: true },
+    { key: 'warBand', label: 'Likely WAR', title: 'Middle 80% of past projections', range: true, decimal: true },
+    { key: 'wrcPlus', label: 'wRC+', title: 'Projected wRC+: 100 is league average' },
+    { key: 'band', label: 'Likely wRC+', title: 'Middle 80% over a full season', range: true },
+    { key: 'pa', label: 'PA', title: 'Projected plate appearances for a healthy season' },
   ],
   pitchers: [
     { key: 'age', label: 'Age', title: 'Age on 30 June of the projected season' },
@@ -46,8 +52,9 @@ const COLUMNS = {
 // On a frozen season, what each player has done since, beside the projection.
 const ACTUAL_COLUMNS = {
   hitters: [
-    { key: 'actualWrc', label: 'Actual', title: 'His wRC+ so far this season', actual: true },
-    { key: 'actualPA', label: 'PA', title: 'Plate appearances so far', actual: true },
+    { key: 'actualWar', label: 'WAR so far', title: 'His WAR so far this season', decimal: true, actual: true },
+    { key: 'actualWrc', label: 'wRC+ so far', title: 'His wRC+ so far this season', actual: true },
+    { key: 'actualPA', label: 'PA so far', title: 'Plate appearances so far', actual: true },
   ],
   pitchers: [
     { key: 'actualWar', label: 'WAR so far', title: 'His WAR so far this season', decimal: true, actual: true },
@@ -59,7 +66,7 @@ const ACTUAL_COLUMNS = {
 // Lower is better for these, so they sort ascending first.
 const ASCENDING = new Set(['fipMinus', 'actualFip', 'age', 'name']);
 
-const DEFAULT_SORT = { hitters: 'wrcPlus', pitchers: 'war' };
+const DEFAULT_SORT = { hitters: 'war', pitchers: 'war' };
 
 const show = (value, decimal) => (value == null ? '—' : decimal ? value.toFixed(1) : String(value));
 
@@ -204,7 +211,7 @@ function ProjectionBoard({
   };
 
   const all = useMemo(() => {
-    const list = board?.[pool] ?? [];
+    const list = pool === 'hitters' || pool === 'pitchers' ? (board?.[pool] ?? []) : [];
     if (!frozen) return list;
     return list.map((r) => ({
       ...r,
@@ -230,7 +237,7 @@ function ProjectionBoard({
     });
   }, [all, team, role, pool, sort]);
 
-  const columns = pool === 'teams' ? [] : [...COLUMNS[pool], ...(frozen ? ACTUAL_COLUMNS[pool] : [])];
+  const columns = COLUMNS[pool] ? [...COLUMNS[pool], ...(frozen ? ACTUAL_COLUMNS[pool] : [])] : [];
   // An upcoming board projects `target` from `season`; a frozen one is `season`, from `base`.
   const target = frozen ? (board?.season ?? pinnedSeason) : board?.target;
   const from = frozen ? board?.base : board?.season;
@@ -242,6 +249,8 @@ function ProjectionBoard({
       : 'Every projection as it stood on Opening Day.';
   } else if (pool === 'teams') {
     deck = `Every club’s ${target ?? 'next season'}, from its roster today.`;
+  } else if (pool === 'bouncebacks') {
+    deck = `Who the projections expect to be clearly better in ${target ?? 'next season'} than last season, and why.`;
   } else {
     deck = `${board ? `Every big leaguer’s ${target}, ` : 'Next season, '}projected from what he can do.`;
   }
@@ -272,7 +281,7 @@ function ProjectionBoard({
               </select>
             </label>
           )}
-          <div className="segmented" role="group" aria-label="Hitters, pitchers or standings">
+          <div className="segmented" role="group" aria-label="Hitters, pitchers, standings or bouncebacks">
             <button type="button" aria-pressed={pool === 'hitters'} onClick={() => pickPool('hitters')}>
               Hitters
             </button>
@@ -282,6 +291,11 @@ function ProjectionBoard({
             <button type="button" aria-pressed={pool === 'teams'} onClick={() => pickPool('teams')}>
               Standings
             </button>
+            {!frozen && board?.bouncebacks && (
+              <button type="button" aria-pressed={pool === 'bouncebacks'} onClick={() => pickPool('bouncebacks')}>
+                Bouncebacks
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -305,7 +319,9 @@ function ProjectionBoard({
         />
       )}
 
-      {board && pool !== 'teams' && (
+      {board && pool === 'bouncebacks' && <Bouncebacks data={board.bouncebacks} />}
+
+      {board && pool !== 'teams' && pool !== 'bouncebacks' && (
         <>
           <div className="projections__filters">
             {pool === 'pitchers' && (
@@ -359,9 +375,11 @@ function ProjectionBoard({
 
           <p className="projections__foot">
             {pool === 'hitters'
-              ? 'wRC+ from his bat over the last three seasons and his career, and his age. '
+              ? 'wRC+ from his bat over the last three seasons and his career, and his age; PA for a healthy ' +
+                'season from his last three; WAR adds his projected fielding, baserunning and position. '
               : 'FIP- from his strikeouts, walks, grounders, barrels, zone contact and Stuff over the last three ' +
-                'seasons, and his age; innings from his last three seasons; WAR from both. '}
+                'seasons, and his age; innings from his last three seasons; WAR from both, with relief innings ' +
+                'weighted by leverage, as FanGraphs weights them. '}
             Ranges hold {board.bandLevel}% of past projections. Players with no big-league{' '}
             {pool === 'hitters' ? 'plate appearances' : 'pitches'} in the last three seasons are not projected.
             {frozen &&

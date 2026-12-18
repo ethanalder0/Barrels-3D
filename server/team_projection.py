@@ -33,9 +33,6 @@ trade reaches the standings when the roster changes.
 
 from __future__ import annotations
 
-import sys
-import threading
-import time
 from pathlib import Path
 
 import forecast
@@ -50,7 +47,6 @@ MODEL_PATH = Path(__file__).resolve().parent / "models" / "team_projection.json"
 PARTS = ("offense", "fielding", "starters", "relievers", "replPA", "replIP")
 # Which side of run differential each part lands on.
 SCORING = ("offense", "replPA")
-INJURED_TTL = 24 * 3600.0
 
 
 def league_rates(totals: dict) -> dict:
@@ -124,24 +120,6 @@ def load_model() -> dict | None:
     return model_files.load_json(MODEL_PATH, "team_projection")
 
 
-_injured: dict[int, tuple[float, set]] = {}
-_injured_lock = threading.Lock()
-
-
-def _injured_list(season: int) -> set[str]:
-    with _injured_lock:
-        hit = _injured.get(season)
-        if hit and time.monotonic() - hit[0] < INJURED_TTL:
-            return hit[1]
-        try:
-            got = mlb_api.get_injured_list(season)
-        except Exception as exc:
-            sys.stderr.write(f"[team_projection] injured list {season} failed: {type(exc).__name__}\n")
-            return hit[1] if hit else set()
-        _injured[season] = (time.monotonic(), got)
-        return got
-
-
 def build(base: int, teams: dict, fielding_of, on: str | None = None) -> dict | None:
     """Every club's projected record for the season after `base`.
 
@@ -161,7 +139,7 @@ def build(base: int, teams: dict, fielding_of, on: str | None = None) -> dict | 
     people = mlb_api.get_people(ids)
     bats = forecast.history(base)
     arms = forecast_pitching.lags_for(target)
-    hurt = _injured_list(base)
+    hurt = mlb_api.injured_list(base)
 
     players: dict[str, dict] = {}
     for pid in ids:

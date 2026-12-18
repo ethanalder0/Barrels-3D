@@ -119,6 +119,7 @@ data/
   gameStatus.js            small readings of a game's state for the scoreboards
   gameLeaders.js           this game's hardest hit, fastest swing, hardest thrown
   playerBoard.js           the Players page's filtering and ranking, no React
+  statColumns.js           Player stats' stat categories: columns, formats, sorting
   playerSearch.js          player search matching, no React, no network
   ratingScale.js           percentiles or 20-80 grades, per browser
   ratingsReport.js(.json)  the How Overall works numbers (build_ratings_report.py)
@@ -154,6 +155,7 @@ components/
   PlayerName.jsx           any player name → their card
   CardEdges.jsx            the stamp's perforated edge and inner frame
   PlayersFilters.jsx  PlayersTable.jsx  TeamViews.jsx   the Players page
+  StatsTable.jsx           Player stats by one stat category (Traditional, ...)
   ProjectedStandings.jsx   projected standings and one club's breakdown
   Scatter.jsx              scatterplot with its fitted line (How Overall works)
   TeamLogo.jsx  Icons.jsx
@@ -1934,7 +1936,8 @@ Choices that could change:
   the park, so a factor would count the park twice. Left open: a pull hitter's
   side of his home park (pulled air by handedness and park).
 * **Not yet:** rookies (no MLB plate appearances in three seasons gets "no
-  projection"), playing time, and from there batting runs and WAR.
+  projection"). Playing time and WAR are built on top of it: see the next
+  section.
 
 ### The pitcher projection
 
@@ -1967,14 +1970,41 @@ reuses the seasons the card's ratings already hold.
   healthy", because a projection assumes that already; the injury risk is in
   the WAR band. Pitchers who did not pitch the next year without an injury
   (released, demoted, retired) still count as 0.
-  The fit leans almost entirely on last season (0.69 of it, 0.84 for a
-  starter, plus 8; −2.2 a year past 30), so a healthy 190-inning starter
-  projects about 175. Starts as extra inputs, and the season before last when
-  last season had an injured-list stint, were tried and gained under one
-  inning.
-* **WAR = innings / 9 × (0.047 + 0.073 × starter share − 0.0042 × (FIP- − 100))**,
-  fitted on MLB's own (FanGraphs-scale) WAR, where it matches at r 0.99. No
-  leverage: a closer is valued like a middle reliever with his innings.
+  The fit leans almost entirely on last season (0.62 of it, 0.84 for a
+  starter, plus 8; −2.3 a year past 30), so a healthy 190-inning starter
+  projects about 176. A reliever's leverage last season (the gmLI term below,
+  times his relief share) adds 28 innings per point: clubs keep using the
+  arms they trust late. Without it, healthy relievers in high-leverage roles
+  projected 44 innings and pitched 56; with it, 55. Starts as extra inputs,
+  and the season before last when last season had an injured-list stint,
+  were tried and gained under one inning.
+* **Leverage** for relievers: next season's gmLI (MLB's `gmli`, the leverage
+  index when he enters; 1 is average, a closer's near 1.8), from the last
+  two seasons' gmLI above 1, each pulled toward 1 by relief games /
+  (games + 20), last season's saves, holds and games finished per game, and
+  his projected FIP- (good arms get the late innings). Fitted on seasons with
+  10+ relief games, weighted by them; held out, r 0.55 with what he got.
+  Kept between 0.6 and 2.2.
+* **WAR = innings / 9 × (0.035 + 0.087 × starter share − 0.0041 × (FIP- − 100))
+  × (starter share + relief share × (1 + gmLI) / 2)**, fitted on MLB's own
+  (FanGraphs-scale) WAR, where it matches at r 0.99. The last factor is
+  FanGraphs' own leverage credit for relief innings. Without it a closer was
+  valued like a middle reliever with his innings: run on 2026's actual
+  innings and FIP-, the formula gave 18 relievers 1.5+ WAR to MLB's 24 (25
+  with it), and its miss for relievers falls from 0.15 to 0.09 WAR. In the
+  projections the gap was wider: no reliever at all was projected for 1.5+
+  WAR in a season (23 got there each year), and actual WAR ran 1.13 times
+  the projection for relievers. Their FIP- was not the cause: projected FIP-
+  lands where it should for relievers (actual on projected, slope 0.96).
+
+  With leverage in the WAR and the innings, relievers miss the way starters
+  do. Over every season, injured ones in, the 30 best-projected relievers a
+  year come in 0.14 WAR under their projection (starters 0.18); over healthy
+  seasons, 0.18 over it (starters 0.48), since the card projects a healthy
+  season. About 5 relievers a season now project for 1.5+ WAR; 23 get
+  there, mostly from among the many projected near 1, as for hitters and
+  starters: a projection is each one's middle outcome, and few relievers'
+  middle outcome is a great season. Overall WAR accuracy is unchanged.
 
 Backtest, 2018–2026 (2020 skipped; innings also skip 2021, after the short
 season), weights fitted only on earlier seasons:
@@ -1982,9 +2012,9 @@ season), weights fitted only on earlier seasons:
 | | Ours | Simple | MLB.com (2022–26) | ZiPS (2026) |
 |---|---|---|---|---|
 | FIP-, typical miss | 19.3 | 20.1 (past FIP-) | 20.5 vs ours 19.1 | 19.9 vs ours 18.8 |
-| Innings, healthy seasons | 32.7 | | 23.6 vs ours 32.8 | |
-| Innings, every season | 37.1 | | 33.4 vs ours 37.4 | 54.0 vs ours 38.5 |
-| WAR, healthy seasons | 0.66 | 0.69 (past WAR) | 0.60 vs ours 0.66 | |
+| Innings, healthy seasons | 32.5 | | 23.6 vs ours 32.7 | |
+| Innings, every season | 37.2 | | 33.4 vs ours 37.5 | 54.0 vs ours 38.7 |
+| WAR, healthy seasons | 0.66 | 0.69 (past WAR) | 0.60 vs ours 0.65 | |
 | WAR, every season | 0.75 | 0.77 (past WAR) | 0.70 vs ours 0.74 | 0.87 vs ours 0.81 |
 
 FIP- beats both published systems clearly (and ranks pitchers better: r 0.42
@@ -2004,8 +2034,72 @@ projected innings (under 40, 40–80, 80–130, more), over every season,
 injured ones included, so it holds 80% of all of them; for starters it
 reaches further below the healthy projection (−2.0 WAR) than above (+1.7).
 
-Choices that could change: leverage for relievers; an innings model that
-knows roles from depth charts (where MLB.com's lead comes from); rookies.
+Choices that could change: an innings model that knows roles from depth
+charts (where MLB.com's lead comes from; it would also know a new closer);
+rookies.
+
+### The hitter WAR projection
+
+`server/forecast_war.py` adds **PA** and **WAR** to a hitter's Projection
+section, beside the wRC+. MLB's stats API publishes every hitter's WAR in its
+parts (FanGraphs' version: batting, fielding, baserunning, positional, league,
+replacement), so WAR is projected part by part and added up, and the card
+shows the parts in runs with the runs a win costs. `scripts/build_forecast_war.py`
+fits it into `server/models/forecast_war.json` and writes the backtest to
+`src/data/forecastWarReport.json`; rerun it after a season ends (after
+`build_forecast.py`).
+
+* **PA for a healthy season**, as the pitchers' innings: the last three
+  seasons' PA (2020 stretched), age either side of the prime, and the
+  projected wRC+, alone and times last season's PA (better hitters keep their
+  jobs), fitted only on seasons spent off the injured list. When last season
+  had an injured-list stint, the larger of it and the season before stands in
+  for it, with a term for the stint: without that, Judge (285 PA in 2026 after
+  679 and 704) projected to 416 PA. Good hitters coming back from a season like
+  that got 613 on average; this gives them 593, and it is unbiased over all
+  1,042 hitters coming off an injured-list season, for under 2 PA of typical
+  miss overall. Capped at 700: the fit is a line, and hitters projected at
+  wRC+ 140+ after 650-plus PA got 674 to 711.
+* **Batting**: (wRC+ − 100) / 100 × the runs a PA is worth × PA.
+* **Fielding**: Statcast fielding run value per PA in each of the last three
+  seasons (from 2016; 2015's board has no runs), each pulled toward 0 by
+  PA / (PA + 300), and −0.09 runs per 600 PA a year past 27. Fitted on next
+  season's fielding runs in MLB's WAR, which run about 0.7 of Statcast's.
+* **Baserunning**: Statcast baserunning run value per PA, shrunk the same way,
+  and his latest sprint speed against the league (+1.2 runs per 600 PA a
+  foot per second). Age adds nothing once sprint speed is in.
+* **Positional**: the card's positional adjustment for where he played last,
+  over his projected PA.
+* **League and replacement** runs per PA, the runs a PA is worth and runs per
+  win (about 9.8) are read off last season's WAR (`SeasonBat.war_scale`).
+
+Fielding and running use Statcast, not past WAR parts, as the bat does: MLB's
+own past fielding and baserunning runs would gain 0.14 and 0.03 runs a season.
+
+Backtest, 2018–2026 (2020 skipped), each part fitted with its season held
+out, 6,148 hitter-seasons (everyone who batted in either of the two seasons
+before, 0 WAR if he did not play):
+
+| | Ours | Past WAR (5/4/3, calibrated) | MLB.com (2022–26) |
+|---|---|---|---|
+| WAR, every season | 1.106 | 1.172 | 1.091 vs ours 1.092 |
+| WAR, healthy seasons | 0.993 | 1.091 | |
+| WAR, 400+ PA last season | 1.594 | 1.686 | |
+| PA, every season (MAE) | 104 | | 84 vs ours 103 |
+
+Ours beats past WAR in all eight seasons and ties MLB.com, which ranks players
+a little better (r 0.707 vs 0.687) because it knows the winter's depth
+charts; the average of the two beats both (1.058). Fielding is the weakest
+part (r 0.38 with next season's: gloves repeat far less than bats), running
+the steadiest (0.65).
+
+The band is the middle 80% of the held-out misses by projected PA (under
+150, 150–350, 350–500, more), every season in, injured ones too; it holds
+80% in each.
+
+Not in it: rookies; a position change over the winter (he is charged for
+where he played last); depth charts. The team standings still use their own
+expected PA and the card's Defense + Legs, not these parts.
 
 ### The Stats menu
 
@@ -2017,11 +2111,38 @@ bottom bar. Player and team stats are the one `PlayersScreen` in its two views,
 so the old Team leaderboard toggle on the page is gone. How Overall works keeps
 Stats lit and its back link returns to whichever of the two sent you.
 
+### Stat categories on Player stats
+
+Player stats opens on **Overall** (the ratings), as before. A switch above the
+list shows the same players, through the same filters and presets, by the
+back of their cards instead: **Traditional**, **Expected & batted ball** and
+**Speed & defense** for hitters; Traditional and **Expected & discipline**
+for pitchers (they have no Speed & defense tiles). With the position filter on
+catchers, Speed & defense shows a catcher's glove in its parts (framing,
+blocking, throwing). The category is in the address (`?stat=traditional`);
+each one sorts by its own columns, kept apart from the ratings' sort.
+
+The numbers are the card's (`server/stat_sheet.py`), read from the
+league-wide feeds rather than one player at a time: statsapi's
+`stats=season` and `stats=sabermetrics` with `playerPool=All` (so a reliever
+has FIP and xFIP here, where the card's qualified-only board leaves a dash),
+and the season's Statcast boards, wOPS and xOPS included.
+`GET /api/players/stats?season=` serves them built in the background like the
+ratings (`STATS`, a `PlayerBoard`), about 480 KB, 100 KB gzipped, and the page
+asks for them only when a category is first opened.
+
+Sorting by a rate (AVG, xOPS, ERA, K%...) would put a one-PA 1.000 on top, so
+players under a light sample floor come after everyone over it: 1 PA per team
+game for hitters (162 by season's end), half a batter faced for pitchers (81,
+about 20 innings). That is lighter than the page's "regular" (2.5 PA, 1.5
+batters faced a game), which would leave out most relievers. Counting stats
+(HR, WAR, runs saved) rank everyone together.
+
 ### The Projections page
 
 `/projections` (Stats → Projections) ranks next season's projections
-for everyone on a roster: hitters by wRC+, pitchers by WAR with FIP- and
-innings beside it, sortable, with a team filter and starters/relievers for
+for everyone on a roster, both by WAR: hitters with wRC+ and PA beside it,
+pitchers with FIP- and innings, sortable, with a team filter and starters/relievers for
 pitchers. `server/forecast_board.py` gathers the cards' own projections, so
 the page and a card never disagree, and `GET /api/projections` serves it built
 in the background like the Players page's ratings (`PlayerBoard`, now given
@@ -2062,6 +2183,42 @@ club opens the numbers behind its record (`ProjectedStandings.jsx`).
   Tried and dropped: a depth chart that gives time to the best player at each
   position first (missed by more), last season's run differential as an
   extra input (helps 0.15 wins; it would not be a projection from players).
+
+**Bouncebacks** (fourth tab, winter only): who the projection expects to be
+clearly better than last season, as hitters, starters and relievers
+(`server/bouncebacks.py`, `Bouncebacks.jsx`, in the same payload as
+`bouncebacks`). Nothing new is projected: it is the gap between a player's
+card projection and last season, on rate stats (wRC+, FIP-), because a
+projected WAR is pulled so far toward the middle that almost no pitcher
+projects to gain a win. The rules:
+
+| | Last season | Projected | Better by |
+|---|---|---|---|
+| Hitters | 250+ PA | wRC+ 100 or better | 15+ |
+| Starters | 60+ IP | FIP- 100 or better | 12+ |
+| Relievers | 30+ IP | FIP- 100 or better | 15+ |
+
+The floor on the projection keeps it to players expected to be at least
+average, not bad ones expected to be less bad. Each row shows the two seasons
+before (left out under 50 PA or 10 innings) and why: an injured-list stint,
+a track record (a season in the two before at least as good as the
+projection), for hitters xwOBA .020+ over wOBA, for pitchers Stuff 0.2 runs
+per 100 pitches better than the league's.
+
+Backtest, 2018–2026 (2020 skipped; hitters on held-out projections, pitchers
+on the fitted model's, which has few weights to overfit):
+
+| | Picks a season | Improved | Last → actual next season | Projected |
+|---|---|---|---|---|
+| Hitters | 13 | 66% | 88 → 101 wRC+ | 110 |
+| Starters | 5 | 88% | 111 → 96 FIP- | 92 |
+| Relievers | 16 | 78% | 119 → 95 FIP- | 94 |
+
+Picks bounce back, but hitters by less than projected: the list selects the
+biggest gaps, and some of a gap is the projection's own miss. Ranking by
+projected WAR gain instead mostly found hitters coming off injuries (half of
+them) and almost no pitchers. The frozen Opening Day copy does not carry the
+tab.
 
 ### Opening Day: the projections freeze, the page goes live
 
@@ -2189,6 +2346,30 @@ attributes, not the card, and `ratings.profile()` never raises.
   rate) but are on no season board, so the shipped model leaves them out.
 * Deferred: pitcher platoon gap and stamina, hitter ratings by pitch type, and
   similar players against PAST seasons ("his 2026 looks like X's 2019").
+
+### wOPS and xOPS
+
+A hitter's card shows wOBA and xwOBA twice: as themselves, and on the OPS
+scale as **wOPS** and **xOPS**, because OPS is the rate stat most people can
+read at a glance (about .720 average, .800 good, .900 great, 1.000 elite).
+OPS itself gets two things wrong that wOBA gets right: it counts a point of
+SLG the same as a point of OBP, which is worth about 1.8 times as much, and
+it counts a homer as four singles and a walk as nothing beyond on-base. On
+the OPS scale, walk-heavy hitters move up and low-OBP sluggers move down
+(2026: Kwan .731 OPS, .764 wOPS; Goodman .839 OPS, .818 wOPS).
+
+`statcast.ops_scale` fits the scale once a season from the batter
+leaderboard: league wOBA and OPS weighted by PA, and the spread ratio among
+hitters with 300+ PA:
+
+    wOPS = league OPS + (wOBA − league wOBA) × (OPS spread / wOBA spread)
+
+On 2019–2026 that matched a regular's actual OPS within about .010 (r 0.99).
+A plain ratio (wOBA × league OPS / league wOBA, about 2.3) missed by .015 and
+squeezed the top: a 1.150 OPS season came out near 1.090. The spread ratio
+held between 2.55 and 2.68 every season, so until 100 hitters have 300 PA
+(the first months) 2.6 stands in. xOPS uses the same scale as wOPS, so a
+hitter whose xwOBA equals his wOBA has equal wOPS and xOPS.
 
 ### Adding to the card later
 

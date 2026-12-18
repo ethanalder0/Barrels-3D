@@ -5,8 +5,9 @@ Builds every pitcher-season since 2015 with server/forecast_pitching.py's own
 loaders and features, then:
 
   1. WAR SCALE. On actual seasons: WAR = innings / 9 x (base + starter share +
-     FIP-), so projected FIP- and innings turn into WAR on MLB's (FanGraphs')
-     scale.
+     FIP-), with the relief share of the innings counted (1 + gmLI) / 2, so
+     projected FIP-, innings and leverage turn into WAR on MLB's (FanGraphs')
+     scale. The same fit without leverage is kept, to show what it adds.
   2. BACKTEST. Each season from 2018 on (2020 skipped: 60 games) is projected
      with weights fitted on every other season (leave-one-out) and on seasons
      before it only (past-only, the strict version). Innings are fitted from
@@ -18,8 +19,13 @@ loaders and features, then:
                 the pool, and one who did not pitch counts as 0, so releases
                 and demotions stay in. Scored on healthy seasons and on all. 2021 is
                 skipped here too: its innings came after a 60-game season.
-       WAR:     the innings pool, from projected FIP- and projected innings;
+       Leverage: next season's gmLI in relief, on seasons with 10+ relief
+                games, weighted by them, from his projected FIP- (held out
+                like the rest).
+       WAR:     the innings pool, from projected FIP-, innings and leverage;
                 its band comes from every season, injured ones included.
+                Scored for relievers and starters apart as well, beside WAR
+                without leverage.
      A simple projection is scored beside each: past FIP- weighted by batters
      faced, and past WAR, both calibrated like the rest.
   3. FIT the final weights on every season, the FIP- band (squared misses
@@ -58,6 +64,8 @@ from build_forecast import apply, bias, corr, rmse, wls  # noqa: E402
 
 REPORT = ROOT / "src" / "data" / "forecastPitchingReport.json"
 MIN_TARGET_BF = 100
+MIN_RELIEF_GAMES = 10                  # a season counts toward the leverage fit with this many
+RELIEVER = 0.2                         # starter share below this is a reliever, for scoring
 FIRST_FIT = fp.FIRST_SEASON + 1        # a target needs one season behind it to fit on
 FIRST_SCORED = fp.FIRST_SEASON + 3     # ... and three to be scored
 SKIP_RATE = {2020}
@@ -140,12 +148,14 @@ def build_examples(seasons, births, through):
             if target >= FIRST_SCORED and target not in SKIP_INNINGS and ix and got:
                 inn.append({"pid": pid, "target": target, "x": ix, "rx": got[0],
                             "y": row.get("ip") or 0.0, "war": row.get("war") or 0.0,
-                            "pastWar": past_war(lags, pid, target)})
+                            "pastWar": past_war(lags, pid, target), "lags": lags,
+                            "relief": (row.get("g") or 0) - (row.get("gs") or 0), "gmli": row.get("gmli")})
     return rate, inn
 
 
-def fit_war(seasons):
-    """WAR = ip / 9 x (base + starter x share + fipMinus x (FIP- - 100)), on actual seasons."""
+def fit_war(seasons, leverage=True):
+    """WAR = ip / 9 x (base + starter x share + fipMinus x (FIP- - 100)) x
+    (share + (1 - share) x (1 + gmLI) / 2), on actual seasons."""
     xs, ys = [], []
     for year, s in seasons.items():
         if year in SKIP_RATE:
@@ -155,7 +165,8 @@ def fit_war(seasons):
             if not ip or ip < 10 or war is None or fm is None or not g:
                 continue
             share = (row.get("gs") or 0) / g
-            xs.append([ip / 9, ip / 9 * share, ip / 9 * (fm - 100)])
+            lev = share + (1 - share) * (1 + (row.get("gmli") or 1.0)) / 2 if leverage else 1.0
+            xs.append([ip / 9 * lev, ip / 9 * share * lev, ip / 9 * (fm - 100) * lev])
             ys.append(war)
     beta = lsq(xs, ys, [1.0] * len(xs))
     pairs = [(y, sum(b * v for b, v in zip(beta, x)), 1.0) for x, y in zip(xs, ys)]
@@ -194,6 +205,7 @@ def main() -> None:
 
     war_model, war_r, war_rmse = fit_war(seasons)
     model_stub = {"war": war_model}
+    flat_stub = {"war": fit_war(seasons, leverage=False)[0]}
 
     # 1. Backtest.
     def fit_rate(exs):
@@ -224,20 +236,39 @@ def main() -> None:
     for t in targets:
         rate_betas[t] = (fit_rate([e for e in rate if e["target"] != t]),
                          fit_rate([e for e in rate if e["target"] < t]) if sum(e["target"] < t for e in rate) >= 300 else None)
+    # Leverage: inputs from the held-out FIP-, fitted on relief seasons.
+    for e in inn:
+        e["fipLoo"] = apply(rate_betas[e["target"]][0], e["rx"])
+        e["levX"] = fp.leverage_features(e["lags"], e["pid"], e["target"], e["fipLoo"])
+    lev_fit = [e for e in inn if e["relief"] >= MIN_RELIEF_GAMES and e["gmli"] is not None]
+
+    def fit_lev(exs):
+        return wls([e["levX"] for e in exs], [e["gmli"] - 1 for e in exs], [e["relief"] for e in exs])
+
+    def lev_from(beta, e):
+        return min(max(1 + apply(beta, e["levX"]), fp.LEVERAGE_RANGE[0]), fp.LEVERAGE_RANGE[1]) if beta else 1.0
     for t in sorted({e["target"] for e in inn}):
         held = [e for e in inn if e["target"] == t]
         other = [e for e in inn if e["target"] != t]
+        lev_betas = {"loo": fit_lev([e for e in lev_fit if e["target"] != t]),
+                     "past": fit_lev(past) if len(past := [e for e in lev_fit if e["target"] < t]) >= 200 else None}
         wb = wls([e["pastWar"] for e in other], [e["war"] for e in other], [1.0] * len(other))
         for e in held:
             starter = e["rx"][-1]
+            e["levLoo"] = lev_from(lev_betas["loo"], e)
             for key, beta in (("loo", rate_betas[t][0]), ("past", rate_betas[t][1])):
                 ip = e[key]
                 if beta is None or ip is None:
                     e[f"war_{key}"] = None
                     continue
-                e[f"war_{key}"] = fp.war_of(model_stub, max(ip, 0.0), apply(beta, e["rx"]), starter)
+                fip_minus = apply(beta, e["rx"])
+                e[f"war_{key}"] = fp.war_of(model_stub, max(ip, 0.0), fip_minus, starter, lev_from(lev_betas[key], e))
                 e[f"ipc_{key}"] = max(ip, 0.0)
+                if key == "loo":
+                    e["war_flat"] = fp.war_of(flat_stub, max(ip, 0.0), fip_minus, starter)
             e["war_simple"] = apply(wb, e["pastWar"])
+    lev_beta = fit_lev(lev_fit)
+    lev_pairs = [(e["gmli"], e["levLoo"], e["relief"]) for e in lev_fit]
 
     scored_rate = [e for e in rate if e["target"] >= FIRST_SCORED]
     scored_inn = [e for e in inn if e["target"] >= FIRST_SCORED]
@@ -264,6 +295,7 @@ def main() -> None:
                          "hi": round(quantile(misses, hi_q), 3), "n": len(misses)})
         lower = upper
     model = {"rate": coef(fp.RATE_FEATURES, rate_beta), "innings": coef(fp.INNINGS_FEATURES, inn_beta),
+             "leverage": coef(fp.LEVERAGE_FEATURES, lev_beta),
              "war": war_model, "band": {"c0": band[0], "c1": band[1]}, "bfPerIP": round(bf_per_ip, 3),
              "warBand": war_band, "fitted": date.today().isoformat(),
              "targets": sorted({e["target"] for e in rate}), "examples": {"rate": len(rate), "innings": len(inn)}}
@@ -323,12 +355,41 @@ def main() -> None:
         return {"mse": round(gap(sample, y, a, b, w), 2), "ci95": [round(draws[25], 2), round(draws[974], 2)]}
 
     by_year = lambda subset: sorted({e["target"] for e in subset})
+
+    # Relievers and starters apart: what leverage changes, and for whom.
+    def roles(key, pool):
+        out = {}
+        for name, keep in (("relievers", lambda e: e["rx"][-1] < RELIEVER), ("starters", lambda e: e["rx"][-1] >= 0.8)):
+            sub = [e for e in pool if keep(e) and e.get(key) is not None]
+            seasons_ = by_year(sub)
+            top = []
+            for t in seasons_:
+                ranked = sorted((e for e in sub if e["target"] == t), key=lambda e: -e[key])[:30]
+                top += ranked
+            line = 1.5 if name == "relievers" else 3.0
+            out[name] = {**score(sub, key, y="war"),
+                         "top30Bias": round(sum(e["war"] - e[key] for e in top) / len(top), 3),
+                         "slope": round(corr([(e["war"], e[key], 1.0) for e in sub])
+                                        * (sum((e["war"] - sum(x["war"] for x in sub) / len(sub)) ** 2 for e in sub)
+                                           / sum((e[key] - sum(x[key] for x in sub) / len(sub)) ** 2 for e in sub)) ** 0.5, 3),
+                         "line": line,
+                         "projectedOverLine": round(sum(e[key] >= line for e in sub) / len(seasons_), 1),
+                         "actualOverLine": round(sum(e["war"] >= line for e in sub) / len(seasons_), 1)}
+        return out
+    by_role = {"every": {"withLeverage": roles("war_loo", scored_inn), "withoutLeverage": roles("war_flat", scored_inn)},
+               "healthy": {"withLeverage": roles("war_loo", healthy_inn),
+                           "withoutLeverage": roles("war_flat", healthy_inn)}}
     report = {
         "built": date.today().isoformat(), "through": through, "minBF": MIN_TARGET_BF,
         "model": {"rate": {k: round(v, 4) for k, v in model["rate"].items()},
                   "innings": {k: round(v, 4) for k, v in model["innings"].items()},
                   "war": {k: round(v, 4) for k, v in war_model.items()},
                   "warFit": {"r": round(war_r, 3), "rmse": round(war_rmse, 2)}},
+        "leverage": {"weights": {k: round(v, 4) for k, v in model["leverage"].items()},
+                     "heldOut": {"n": len(lev_pairs), "r": round(corr(lev_pairs), 3),
+                                 "rmse": round(rmse(lev_pairs), 3)},
+                     "warFitWithout": {k: round(v, 4) for k, v in flat_stub["war"].items()}},
+        "warByRole": by_role,
         "bands": {"level": fp.BAND, "fipCoverage": round(fip_cover, 3), "fipCoverageByBF": fip_cover_by_bf, "warCoverage": round(war_cover, 3),
                   "war": war_band},
         "backtest": {
@@ -379,6 +440,10 @@ def main() -> None:
     print("\nFIP- weights:", {k: round(v, 3) for k, v in model["rate"].items()})
     print("innings weights:", {k: round(v, 3) for k, v in model["innings"].items()})
     print("WAR scale:", {k: round(v, 4) for k, v in war_model.items()}, f"r {war_r:.3f} rmse {war_rmse:.2f}")
+    print("leverage:", json.dumps(report["leverage"]))
+    for k, v in by_role.items():
+        for kk, vv in v.items():
+            print(f"WAR by role, {k} seasons, {kk}:", json.dumps(vv))
     print("FIP- band:", {k: round(v, 1) for k, v in model["band"].items()}, f"coverage {fip_cover:.1%}", fip_cover_by_bf,
           f"| WAR band coverage {war_cover:.1%}", war_band, f"| BF/IP {bf_per_ip:.3f}")
     for name, block in report["backtest"].items():
