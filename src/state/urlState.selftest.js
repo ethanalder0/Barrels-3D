@@ -116,6 +116,18 @@ check('opening a card is a new page', pageOf('/players?player=1') !== pageOf('/p
 check('a new club is a new page', pageOf('/players?team=SEA') !== pageOf('/players?team=NYY'));
 check('moving a slider is not', pageOf('/players?range=70') === pageOf('/players?range=75'));
 
+console.log('one play of a game');
+const play = { ...base, screen: 'live', selectedGameId: '823656', scoreboardDate: '2026-09-14' };
+check('a play opened from a card is in the address',
+  writeUrl({ ...play, pendingPlay: { gameId: '823656', atBatId: 'ab-58' } }) === '/live?game=823656&date=2026-09-14&ab=58');
+check('...and opens it again', at('/live?game=823656&date=2026-09-14&ab=58').pendingPlay?.atBatId === 'ab-58'
+  && at('/live?game=823656&ab=58').pendingPlay?.gameId === '823656');
+check('a play picked by hand is in the address', writeUrl({ ...play, followLatest: false, selectedAtBatId: 'ab-12' }) === '/live?game=823656&date=2026-09-14&ab=12');
+check('following the game is not', writeUrl({ ...play, followLatest: true, selectedAtBatId: 'ab-12' }) === '/live?game=823656&date=2026-09-14');
+check('nor are highlights', writeUrl({ ...play, followLatest: false, highlights: 2, selectedAtBatId: 'ab-12' }) === '/live?game=823656&date=2026-09-14');
+check('a play needs a game', at('/live?ab=58').pendingPlay == null && at('/live?game=823656&ab=x').pendingPlay == null);
+check('another play is the same page', pageOf('/live?game=1&ab=3') === pageOf('/live?game=1&ab=4'));
+
 console.log('projections');
 check('the page as it is now', writeUrl({ ...base, screen: 'projections', projectionsView: INITIAL_PROJECTIONS }) === '/projections');
 check('...and back', sameView(at('/projections').projectionsView, INITIAL_PROJECTIONS) && at('/projections').screen === 'projections');

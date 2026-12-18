@@ -232,8 +232,19 @@ export function LiveDataProvider({ children }) {
   // Keep the selection valid: follow the newest at-bat, or fall back to it if
   // the selected one vanished (game change, replay rewind).
   const atBats = resolved?.atBats ?? [];
+  const pending = state.pendingPlay;
+  const resolvedGameId = resolved?.game?.id != null ? String(resolved.game.id) : null;
   useEffect(() => {
     if (!atBats.length) return;
+    /* A play opened from elsewhere (a hit on a player card, a shared ?ab=
+       link). Until its game is the one loaded, the at-bats on hand are the
+       previous game's, and picking among them would replay the wrong play. */
+    if (pending) {
+      if (resolvedGameId !== pending.gameId) return;
+      if (atBats.some((ab) => ab.id === pending.atBatId)) actions.selectAtBat(pending.atBatId);
+      else actions.dropPendingPlay();
+      return;
+    }
     const exists = atBats.some((ab) => ab.id === state.selectedAtBatId);
     const newest = atBats[0];
     if (!exists) {
@@ -241,7 +252,7 @@ export function LiveDataProvider({ children }) {
     } else if (state.followLatest && state.selectedAtBatId !== newest.id) {
       actions.selectAtBat(newest.id, { auto: true });
     }
-  }, [atBats, state.selectedAtBatId, state.followLatest, actions]);
+  }, [atBats, pending, resolvedGameId, state.selectedAtBatId, state.followLatest, actions]);
 
   const value = useMemo(() => {
     const list = games ?? [];

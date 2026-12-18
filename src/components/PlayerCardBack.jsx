@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import CardEdges from './CardEdges.jsx';
 import { IconClose } from './Icons.jsx';
 import PlayerSearch from './PlayerSearch.jsx';
 import RatingsWheel, { GROUP_STYLES, groupStyle, valueOf } from './RatingsWheel.jsx';
+import SprayField from './SprayField.jsx';
+import HitChart from './HitChart.jsx';
 import { isPitcherRow, positionLabel } from '../data/playerSearch.js';
 
 /* ---------------------------------------------------------------------------
@@ -60,7 +62,17 @@ export default function PlayerCardBack({
   onCompare,
   onFlip,
   onClose,
+  personId,
+  showing = false,
+  onPlayHit,
+  atHits = false,
 }) {
+  // Back from a hit's replay: open where the hits are, not at the top.
+  const hitsRef = useRef(null);
+  useEffect(() => {
+    if (atHits) hitsRef.current?.scrollIntoView({ block: 'start' });
+  }, [atHits, player.ratingsSeason]);
+
   const ratings = player.ratings?.version === 2 ? player.ratings : null;
   const metric = units === 'metric';
   const speed = (v) =>
@@ -263,6 +275,18 @@ export default function PlayerCardBack({
                   />
                 )}
               </Section>
+
+              {player.ratingsSeason && personId && onPlayHit && (
+                <Section label={`Hits · ${player.ratingsSeason}`} sectionRef={hitsRef}>
+                  <HitChart
+                    personId={personId}
+                    season={player.ratingsSeason}
+                    active={showing}
+                    units={units}
+                    onPlay={onPlayHit}
+                  />
+                </Section>
+              )}
 
               {(player.running || player.fielding || player.catching) && (
                 <Section
@@ -728,9 +752,9 @@ function RatingRow({ a, scale }) {
   );
 }
 
-function Section({ label, note, children }) {
+function Section({ label, note, children, sectionRef }) {
   return (
-    <section className="pcard__section">
+    <section className="pcard__section" ref={sectionRef}>
       <div className="pcard__rule">
         <span>{label}</span>
       </div>
@@ -768,141 +792,5 @@ function Tiles({ cells, tinted = true }) {
         </div>
       ))}
     </div>
-  );
-}
-
-/* MLB hit coordinates live in a ~250x250 grid with home plate near
-   (125.42, 203.5) and roughly 2.29 feet per unit — the long-standing community
-   conversion. We take that to feet, then to this SVG's 0.42 units-per-foot
-   scale with home plate at (150, 168). Sanity-checked against a real batted
-   ball: coordX 84.05 / coordY 81.28 → 95 ft pull side, 280 ft out, which lands
-   in left field and matches its 312 ft reported distance. */
-const HOME = { x: 125.42, y: 203.5 };
-const FEET_PER_UNIT = 2.29;
-const SVG_PER_FOOT = 0.42;
-
-function toSvg({ x, y }) {
-  const pullFeet = (x - HOME.x) * FEET_PER_UNIT;
-  const outFeet = (HOME.y - y) * FEET_PER_UNIT;
-  return {
-    cx: clamp(150 + pullFeet * SVG_PER_FOOT, 6, 294),
-    cy: clamp(168 - outFeet * SVG_PER_FOOT, 2, 174),
-  };
-}
-
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v));
-}
-
-/* The field, drawn in feet at the same scale as the dots.
-
-   It used to be a hand-drawn sketch at its own scale: the foul lines ran at
-   about 33 degrees off horizontal instead of 45, and the diamond was a third
-   too big, so a ball down the line landed in fair territory and an infield
-   grounder landed in the outfield grass. Every shape here is now placed by
-   the same feet-to-SVG conversion as the batted balls, from real dimensions:
-   a generic park, 330 ft down the lines and 400 to centre (a card has no park
-   of its own to draw). */
-const FIELD = {
-  lines: 330, // ft to the fence down each line
-  center: 400, // ft to the fence in straightaway centre
-  base: 90, // base paths
-  rubber: 60.5, // home to the front of the rubber
-  skinRadius: 95, // infield dirt arc, around the rubber
-  grassInset: 3, // infield grass is the 90 ft square inset this much
-  homeCircle: 13,
-  moundCircle: 9,
-};
-
-/** A point `feet` out along `deg` degrees from centre field (+ toward first). */
-function field(deg, feet) {
-  const r = (deg * Math.PI) / 180;
-  return {
-    x: 150 + Math.sin(r) * feet * SVG_PER_FOOT,
-    y: 168 - Math.cos(r) * feet * SVG_PER_FOOT,
-  };
-}
-const pt = ({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-
-/* Fence distance: the lines' distance at 45 degrees, centre's at 0. */
-const fenceAt = (deg) =>
-  FIELD.lines + (FIELD.center - FIELD.lines) * Math.cos((deg * Math.PI) / 90);
-
-const FIELD_PATHS = (() => {
-  const left = field(-45, FIELD.lines);
-  const right = field(45, FIELD.lines);
-  const fence = [];
-  for (let d = -45; d <= 45; d += 3) fence.push(pt(field(d, fenceAt(d))));
-  const outfield = `M150 168 L${fence.join(' L')} Z`;
-
-  /* The dirt: out along each line to where the 95 ft arc round the rubber
-     crosses it, then round that arc. Solved rather than eyeballed: the arc
-     meets a foul line d feet out where d^2 - 2*d*r*cos45 + r^2 = R^2. */
-  const R = FIELD.skinRadius;
-  const m = FIELD.rubber;
-  const b = -2 * m * Math.SQRT1_2;
-  const d = (-b + Math.sqrt(b * b - 4 * (m * m - R * R))) / 2;
-  const skinL = field(-45, d);
-  const skinR = field(45, d);
-  const arc = R * SVG_PER_FOOT;
-  const skin = `M150 168 L${pt(skinL)} A${arc.toFixed(1)} ${arc.toFixed(1)} 0 0 1 ${pt(skinR)} Z`;
-
-  /* Infield grass: the base square pulled in on every side. */
-  const half = (FIELD.base * Math.SQRT2) / 2; // centre of the square to a corner
-  const inset = half - FIELD.grassInset * Math.SQRT2;
-  const mid = field(0, half); // the square's centre
-  const u = inset * SVG_PER_FOOT;
-  const grass = `M${pt({ x: mid.x, y: mid.y + u })} L${pt({ x: mid.x + u, y: mid.y })} L${pt({ x: mid.x, y: mid.y - u })} L${pt({ x: mid.x - u, y: mid.y })} Z`;
-
-  const bases = [45, -45].map((deg) => field(deg, FIELD.base)).concat(field(0, FIELD.base * Math.SQRT2));
-  return {
-    outfield,
-    skin,
-    grass,
-    lines: `M150 168 L${pt(left)} M150 168 L${pt(right)}`,
-    mound: field(0, FIELD.rubber),
-    bases,
-  };
-})();
-
-function SprayField({ hits }) {
-  const f = FIELD_PATHS;
-  return (
-    <svg viewBox="0 -4 300 184" role="img" aria-label={`${hits.length} tracked batted balls`}>
-      <path d={f.outfield} fill="var(--card-stock-3)" stroke="rgba(23, 69, 111, 0.22)" strokeWidth="1.2" />
-      <path d={f.skin} fill="rgba(217, 164, 65, 0.16)" />
-      <path d={f.grass} fill="var(--card-stock-3)" />
-      <circle cx="150" cy="168" r={FIELD.homeCircle * SVG_PER_FOOT} fill="rgba(217, 164, 65, 0.16)" />
-      <circle cx={f.mound.x} cy={f.mound.y} r={FIELD.moundCircle * SVG_PER_FOOT} fill="rgba(217, 164, 65, 0.16)" />
-      {f.bases.map((b, i) => (
-        <rect
-          key={i}
-          x={b.x - 1.3}
-          y={b.y - 1.3}
-          width="2.6"
-          height="2.6"
-          transform={`rotate(45 ${b.x} ${b.y})`}
-          fill="rgba(23, 69, 111, 0.35)"
-        />
-      ))}
-      <path d={f.lines} stroke="rgba(23, 69, 111, 0.28)" strokeWidth="1" strokeDasharray="4 4" />
-
-      {hits.map((h, i) => {
-        const { cx, cy } = toSvg(h);
-        const hard = (h.ev ?? 0) >= 95;
-        return (
-          <circle
-            key={i}
-            cx={cx}
-            cy={cy}
-            r={hard ? 4.2 : 3.4}
-            fill={hard ? 'var(--card-gold-dark)' : 'var(--card-navy)'}
-            opacity={hard ? 0.95 : 0.55}
-          >
-            <title>{[h.traj, h.ev != null && `${h.ev} mph`].filter(Boolean).join(' · ')}</title>
-          </circle>
-        );
-      })}
-    </svg>
   );
 }

@@ -5,6 +5,7 @@
 
      /                                  home
      /live?game=822940&date=2026-09-01  a game (date: which day's scoreboard)
+       ...&ab=58                        ... on one play, by its at-bat index
      /games?date=2026-09-01             the scoreboard
      /players?pos=SS&range=70           players, filtered: a rating at least 70
      /players?batToBall=max40           ... or at most 40
@@ -54,11 +55,13 @@ export const INITIAL_PROJECTIONS = { preseason: false, season: null, tab: null, 
 // Everything else in a /players query is a rating.
 const RESERVED = new Set([
   ...KEPT, 'date', 'game', 'player', 'pool', 'pos', 'team', 'bats', 'throws', 'sort', 'dir', 'thin', 'pt', 'role',
-  'preset', 'cat', 'group',
+  'preset', 'cat', 'group', 'ab',
 ]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TEAM = /^[A-Z]{2,3}$/;
 const ID = /^\d{1,9}$/;
+const AT_BAT = /^\d{1,3}$/;
+const AT_BAT_ID = /^ab-(\d{1,3})$/;
 const RATING = /^(max)?(\d{1,3})$/;
 const SORT = /^[A-Za-z]{2,24}$/;
 
@@ -138,7 +141,13 @@ export function readUrl(pathname, search) {
         }
       : { ...INITIAL_PROJECTIONS };
   }
-  if (screen === 'live' && ID.test(params.get('game') ?? '')) out.selectedGameId = params.get('game');
+  if (screen === 'live' && ID.test(params.get('game') ?? '')) {
+    out.selectedGameId = params.get('game');
+    // A play is opened once its game has loaded; see pendingPlay in AppState.
+    if (AT_BAT.test(params.get('ab') ?? '')) {
+      out.pendingPlay = { gameId: out.selectedGameId, atBatId: `ab-${Number(params.get('ab'))}` };
+    }
+  }
   if (screen === 'leaderboard' && params.get('group') && params.get('cat')) {
     out.leaderboard = { groupId: params.get('group'), categoryId: params.get('cat') };
   }
@@ -201,6 +210,14 @@ export function writeUrl(state, kept = {}) {
   }
   if ((state.screen === 'live' || state.screen === 'games') && state.scoreboardDate) {
     params.set('date', state.scoreboardDate);
+  }
+  /* A play picked by hand is part of the address, so it can be shared. One
+     the app follows on its own (the live at-bat, highlights) is not. */
+  if (state.screen === 'live' && params.has('game')) {
+    const pending = state.pendingPlay?.gameId === String(state.selectedGameId) ? state.pendingPlay.atBatId : null;
+    const picked = !state.followLatest && state.highlights == null ? state.selectedAtBatId : null;
+    const m = AT_BAT_ID.exec(pending ?? picked ?? '');
+    if (m) params.set('ab', m[1]);
   }
   if (state.screen === 'leaderboard' && state.leaderboard) {
     params.set('group', state.leaderboard.groupId);

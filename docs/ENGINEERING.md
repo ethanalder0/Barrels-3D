@@ -87,6 +87,8 @@ GET /api/leaders?season=YYYY       advanced-stat league leaders
     &per=50                        names per category (default 5, max 50)
 GET /api/player/<personId>         one player card: bio, season line,
                                    ability ratings, season Statcast, arsenal
+GET /api/player/<personId>/hits    every hit he had in a season (?season=),
+                                   each with the game and at-bat that replay it
 GET /api/game/<gamePk>             one snapshot, no streaming
 GET /api/stream/<gamePk>           SSE: snapshot / play / status
     ?replay=1&speed=6
@@ -1850,6 +1852,44 @@ Pitchers only match pitchers; starters and relievers can match each other.
 Picking a match opens its card to the right (`PlayerCard.jsx`) with each wheel
 outlining the other player; picking from the right-hand card moves the chain
 along. On a phone only the right-hand card shows, with a way back.
+
+### Season hits, each one a replay
+
+A hitter's card back has a spray chart of every hit he had in the card's
+season, the way Savant draws one, and any of them opens its own replay.
+
+**Where the hits come from.** `server/player_hits.py` asks Savant's Statcast
+search for one batter's regular-season singles, doubles, triples and home
+runs: one request of about two seconds, cached for an hour while the season
+is on and a week after it. Hits only, not every ball in play: a third as many
+dots, and each one a play worth watching. Checked against MLB's season line,
+57 hits and 18 home runs for one hitter in 2026 on both. Nothing is fetched
+until the card is flipped to its back.
+
+**How a hit finds its play.** Each row carries `game_pk` and
+`at_bat_number`, and `at_bat_number` is GUMBO's `atBatIndex + 1` (the join
+`game_statcast.py` checked 276 of 276), so the hit names the at-bat id the
+game's snapshot already uses, `ab-<index>`. `hc_x` / `hc_y` are GUMBO's
+`hitData.coordinates` exactly, so the chart draws them with the game block's
+conversion (`SprayField.jsx`, now one module for both charts). The season
+chart is drawn smaller and cropped to the fair side, so a 480 ft home run
+lands on it.
+
+**Opening the play.** `openPlay` in `AppState` sets the hit's day, its game
+and a *pending* at-bat, and closes the card. `LiveDataProvider` selects the
+pending at-bat only once the game loaded is that game. Until then, the
+at-bats on hand are the previous game's, and picking among them would replay
+the wrong play. If the at-bat is not in the game, the pending play is dropped
+and the game opens as usual. The play is in the address
+(`/live?game=…&date=…&ab=58`), so a hit can be shared, and so can any play
+picked by hand. Plays the app follows on its own (the live at-bat,
+highlights) stay out of it. Back returns to the card, on its back at the
+hits, rather than on its face.
+
+**Picking on a small chart.** A season is a hundred-odd dots, some on top of
+each other. Pointing anywhere picks the nearest hit within reach, not the dot
+under the pointer, so a fingertip works. The list under the chart (hardest
+hit first) is the same hits for a keyboard.
 
 ### Player search
 

@@ -159,6 +159,7 @@ export default function PlayerCard() {
               onCompare={(otherId) => compareFrom(id, otherId)}
               onClose={isLeft ? actions.closePlayer : closeRight}
               onBack={isLeft ? null : closeRight}
+              onPlayHit={actions.openPlay}
             />
           );
         })}
@@ -167,9 +168,25 @@ export default function PlayerCard() {
   );
 }
 
+/* Cards that opened a hit's replay. Back from the replay reopens the card, and
+   it should be where it was left -- on its back, at the hits -- not on its
+   face. Kept outside React because the card itself closes for the replay. */
+const backToHits = new Set();
+
 /** One card in its slot: its own face, its own loading state. */
-function CardSlot({ id, side, player, entry, other, comparingWith, units, scale, onScale, onCompare, onClose, onBack }) {
-  const [face, setFace] = useState('front');
+function CardSlot({ id, side, player, entry, other, comparingWith, units, scale, onScale, onCompare, onClose, onBack, onPlayHit }) {
+  const [returning] = useState(() => backToHits.has(String(id)));
+  const [face, setFace] = useState(returning ? 'back' : 'front');
+  useEffect(() => {
+    backToHits.delete(String(id));
+  }, [id]);
+  const playHit = useCallback(
+    (hit) => {
+      backToHits.add(String(id));
+      onPlayHit(hit);
+    },
+    [id, onPlayHit],
+  );
   const flip = useCallback(() => setFace((f) => (f === 'front' ? 'back' : 'front')), []);
   const loadError = entry?.error ?? null;
   const loadingRatings = !entry?.data && !loadError;
@@ -231,6 +248,10 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
                 onCompare={onCompare}
                 onFlip={flip}
                 onClose={onClose}
+                personId={id}
+                showing={showingBack}
+                onPlayHit={onPlayHit ? playHit : null}
+                atHits={returning}
               />
             </div>
           </div>
