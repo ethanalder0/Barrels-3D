@@ -135,6 +135,17 @@ export function forReplay(atBat, game, players) {
   };
 }
 
+/**
+ * Is this a night game? MLB says so on every game ("day" | "night"). Without
+ * that — demo data, or an older backend — go by the scheduled start in the
+ * viewer's own clock: from five o'clock on, the lights are on.
+ */
+export function isNightGame(game) {
+  if (game?.dayNight) return game.dayNight === 'night';
+  const start = game?.startsAtISO ? new Date(game.startsAtISO) : null;
+  return !!start && !Number.isNaN(start.getTime()) && start.getHours() >= 17;
+}
+
 /* The panel around the stage. Addressed by id rather than a ref because the
    callers are siblings two levels away (the play picker, the leader boards). */
 const PANEL_ID = 'replay-panel';

@@ -59,8 +59,10 @@ Click any player's name to open their card. The front has his Overall and
 headline ratings. Flip it for a wheel of every rating, his bio, season line,
 Statcast numbers, pitch arsenal, next season's projection, and the five
 players most like him. A hitter's card also has a spray chart of every hit
-he had that season. Click any hit to watch it in 3D, and Back returns to the
-card. Pick one to see the two cards side by side, or
+he had that season. Click any hit and the card turns on its side, like a
+phone going landscape, to play its 3D replay; close it and the card turns
+back upright to the stats. Pick one to see the two cards
+side by side, or
 compare with anyone through the search.
 
 ### League leaders
@@ -155,7 +157,8 @@ palette, and team logos switch to versions drawn for dark backgrounds.
   FIP- from his skills, rated against his own role (starter or reliever).
 - The five most similar players for every card, matched on the ratings alone.
 - A spray chart of every hit a batter had that season, from Statcast. Each
-  hit opens its own 3D replay, and the hardest-hit balls are listed under it.
+  hit plays its own 3D replay on the card, and the hardest-hit balls are
+  listed under it.
 - Player and team stats pages with filters, presets, rosters and team ratings.
 
 **Projections**

@@ -1885,7 +1885,8 @@ along. On a phone only the right-hand card shows, with a way back.
 ### Season hits, each one a replay
 
 A hitter's card back has a spray chart of every hit he had in the card's
-season, the way Savant draws one, and any of them opens its own replay.
+season, the way Savant draws one, and any of them plays its own replay on
+the card itself.
 
 **Where the hits come from.** `server/player_hits.py` asks Savant's Statcast
 search for one batter's regular-season singles, doubles, triples and home
@@ -1904,16 +1905,36 @@ conversion (`SprayField.jsx`, now one module for both charts). The season
 chart is drawn smaller and cropped to the fair side, so a 480 ft home run
 lands on it.
 
-**Opening the play.** `openPlay` in `AppState` sets the hit's day, its game
-and a *pending* at-bat, and closes the card. `LiveDataProvider` selects the
-pending at-bat only once the game loaded is that game. Until then, the
+**Playing it on the card.** Picking a hit turns the card on its side, the
+way a phone turns to landscape, and plays the hit on a replay face
+(`CardReplay.jsx`) instead of leaving for the game. It is all transforms, so
+nothing around the card reflows: a wrapper around the faces rotates a quarter
+turn, and the replay face inside it is laid out landscape (the card's height
+by its width) and rotated back the other way, so it comes out upright. It
+fades in while the card turns, as a phone's screen redraws mid-rotation, and
+Close turns the card back upright to the stats. Where a card on its side
+would not fit the window (a phone), it is shrunk to fit, and the HUD undoes
+the shrink (`--hud`) so its buttons stay big enough to tap. In a comparison
+the turned card reaches over its neighbour, so it goes on top. Escape turns
+back from a replay before it closes the card.
+
+The face runs an engine of its own rather than the live screen's. That one is
+wired to the page through a single mount (`replay/index.js`), and the card
+opens over the live screen, so sharing it would take the game's replay away
+from behind the card. The play comes from the game's snapshot (`/api/game`,
+the same one a finished game loads): the at-bat `ab-<index>` and the players
+map that numbers both backs. The engine is only built once the card has
+turned. Building the scene holds the page for the best part of a second,
+which would freeze the card mid-turn; behind the loading note it goes
+unseen. Closing disposes of it and drops its WebGL context, so one replay
+after another does not run the browser out of them.
+
+**Plays in the address.** Any play picked by hand on the live screen is in the
+address (`/live?game=…&date=…&ab=58`), so it can be shared. Plays the app
+follows on its own (the live at-bat, highlights) stay out of it. A shared
+play is selected only once its game is the one loaded: until then the
 at-bats on hand are the previous game's, and picking among them would replay
-the wrong play. If the at-bat is not in the game, the pending play is dropped
-and the game opens as usual. The play is in the address
-(`/live?game=…&date=…&ab=58`), so a hit can be shared, and so can any play
-picked by hand. Plays the app follows on its own (the live at-bat,
-highlights) stay out of it. Back returns to the card, on its back at the
-hits, rather than on its face.
+the wrong play. If the at-bat is not in the game, the game opens as usual.
 
 **Picking on a small chart.** A season is a hundred-odd dots, some on top of
 each other. Pointing anywhere picks the nearest hit within reach, not the dot

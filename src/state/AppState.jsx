@@ -34,9 +34,9 @@ const initialState = {
   /* Counts plays picked by hand. Picking the play already on screen changes
      nothing else, so this is what tells the replay to start it over. */
   picks: 0,
-  /* A play to open once its game has loaded: { gameId, atBatId }. Set by a hit
-     on a player card (openPlay) or an address naming one (?ab=), and cleared
-     when it is selected or turns out not to be in the game. */
+  /* A play to open once its game has loaded: { gameId, atBatId }. Set by an
+     address naming one (?ab=), and cleared when it is selected or turns out not
+     to be in the game. */
   pendingPlay: fromAddress.pendingPlay ?? null,
   /* Which day's scoreboard the games screen is showing. null means today, so
      the common case needs no date in state and the app opens on today without
@@ -109,20 +109,6 @@ function reducer(state, action) {
         highlights: null,
         pendingPlay: null,
         screen: 'live',
-      };
-    /* One play of any game, from any page: its day's scoreboard, the game,
-       and the at-bat, picked by hand once the game has loaded. The card it
-       came from closes; Back reopens it. */
-    case 'openPlay':
-      return {
-        ...state,
-        screen: 'live',
-        scoreboardDate: action.date ?? state.scoreboardDate,
-        selectedGameId: String(action.gamePk),
-        pendingPlay: { gameId: String(action.gamePk), atBatId: `ab-${action.ab}` },
-        followLatest: false,
-        highlights: null,
-        playerCardId: null,
       };
     case 'dropPendingPlay':
       return { ...state, pendingPlay: null };
@@ -252,7 +238,6 @@ export function AppStateProvider({ children }) {
       enter: () => dispatch({ type: 'enter' }),
       navigate: (screen) => dispatch({ type: 'navigate', screen }),
       selectGame: (gameId) => dispatch({ type: 'selectGame', gameId }),
-      openPlay: ({ game, date, ab }) => dispatch({ type: 'openPlay', gamePk: game, date, ab }),
       dropPendingPlay: () => dispatch({ type: 'dropPendingPlay' }),
       setScoreboardDate: (date) => dispatch({ type: 'setScoreboardDate', date }),
       hydrateGame: (gameId) => dispatch({ type: 'hydrateGame', gameId }),

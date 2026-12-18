@@ -126,9 +126,9 @@ export function LiveDataProvider({ children }) {
 
   /* Point the app at a real gamePk once the scoreboard lands: prefer the game
      named in the URL, then anything live, then the next one scheduled. Only
-     the board for the date on screen counts: a play opened from a player card
-     changes date and game together, and picking from the previous day's board
-     in between would swap its game for one of that day's. */
+     the board for the date on screen counts: when the date and the game change
+     together, picking from the previous day's board in between would swap the
+     new game for one of that day's. */
   useEffect(() => {
     if (mode !== 'live' || hydratedRef.current || !games?.length) return;
     if (gamesDate !== scoreboardDate) return;
@@ -245,9 +245,9 @@ export function LiveDataProvider({ children }) {
   const resolvedGameId = resolved?.game?.id != null ? String(resolved.game.id) : null;
   useEffect(() => {
     if (!atBats.length) return;
-    /* A play opened from elsewhere (a hit on a player card, a shared ?ab=
-       link). Until its game is the one loaded, the at-bats on hand are the
-       previous game's, and picking among them would replay the wrong play. */
+    /* A play named by the address (a shared ?ab= link). Until its game is
+       the one loaded, the at-bats on hand are the previous game's, and picking
+       among them would replay the wrong play. */
     if (pending) {
       if (resolvedGameId !== pending.gameId) return;
       if (atBats.some((ab) => ab.id === pending.atBatId)) actions.selectAtBat(pending.atBatId);

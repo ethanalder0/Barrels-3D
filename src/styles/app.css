@@ -3387,6 +3387,180 @@
   transition-delay: 0s;
 }
 
+/* --- Turning to a hit's replay (CardReplay.jsx) ------------------------------
+   The card turns on its side, as a phone turns to landscape: a quarter turn,
+   shrunk if it would not fit the window that way round (--turn-scale, from
+   CardSlot in PlayerCard.jsx). The turn takes over the perspective the card
+   gave its faces, so their own flip keeps its depth inside it. */
+.pcard__turn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: 1800px;
+  transition: transform 0.55s cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+
+.pcard__turn[data-sideways='true'] {
+  transform: rotate(-90deg) scale(var(--turn-scale, 1));
+}
+
+/* On its side a card is as wide as it was tall, and in a comparison it
+   reaches over its neighbour: it goes on top. */
+.pcards__slot[data-replaying='true'] {
+  position: relative;
+  z-index: 5;
+}
+
+/* The replay face: laid out landscape, the card's height by its width, and
+   turned back the other way so it is upright once the card is on its side.
+   It fades in while the card turns, as a phone's screen redraws mid-turn. */
+/* A card shrunk to fit on its side would shrink its HUD with it, buttons too
+   small to tap on a phone. --hud undoes the shrink for the HUD alone. */
+.pcard__replay {
+  --hud: calc(1 / var(--turn-scale, 1));
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: var(--card-h, 100%);
+  height: var(--card-w, 100%);
+  transform: translate(-50%, -50%) rotate(90deg);
+  background: var(--card-stock);
+  box-shadow: 0 22px 44px -22px rgba(28, 25, 23, 0.5);
+  animation: pcard-replay-out 0.22s ease both;
+}
+
+.pcard__replay[data-up='true'] {
+  animation: pcard-replay-in 0.3s ease 0.2s both;
+}
+
+@keyframes pcard-replay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pcard-replay-out {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
+.cardreplay__inner {
+  position: relative;
+  height: 100%;
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  background: #0c0d0e;
+  overflow: hidden;
+}
+
+.cardreplay__mount {
+  position: absolute;
+  inset: 0;
+}
+
+.cardreplay__btn svg {
+  width: calc(12px * var(--hud));
+  height: calc(12px * var(--hud));
+}
+
+.cardreplay__note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 calc(24px * var(--hud));
+  text-align: center;
+  font-size: calc(13px * var(--hud));
+  color: var(--card-gold-pale);
+}
+
+.cardreplay__hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  color: #f4efe2;
+}
+
+.cardreplay__top,
+.cardreplay__bottom {
+  pointer-events: auto;
+  padding: calc(10px * var(--hud)) calc(11px * var(--hud));
+}
+
+.cardreplay__top {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(8px * var(--hud));
+  background: linear-gradient(180deg, rgba(12, 13, 14, 0.72), rgba(12, 13, 14, 0));
+  padding-bottom: calc(22px * var(--hud));
+}
+
+.cardreplay__top .hitchart__badge {
+  flex: none;
+  font-size: calc(9px * var(--hud));
+  width: calc(26px * var(--hud));
+  margin-top: calc(1px * var(--hud));
+}
+
+.cardreplay__title {
+  font-size: calc(12.5px * var(--hud));
+  line-height: 1.35;
+}
+
+.cardreplay__sub {
+  display: block;
+  font-size: calc(11px * var(--hud));
+  color: rgba(244, 239, 226, 0.72);
+}
+
+.cardreplay__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8px * var(--hud));
+  background: linear-gradient(0deg, rgba(12, 13, 14, 0.78), rgba(12, 13, 14, 0));
+  padding-top: calc(26px * var(--hud));
+}
+
+.cardreplay__detail {
+  font-size: calc(11px * var(--hud));
+  color: rgba(244, 239, 226, 0.85);
+}
+
+.cardreplay__buttons {
+  display: flex;
+  gap: calc(6px * var(--hud));
+  flex: none;
+}
+
+.cardreplay__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5px * var(--hud));
+  height: calc(28px * var(--hud));
+  padding: 0 calc(11px * var(--hud));
+  border-radius: calc(14px * var(--hud));
+  border: 1px solid rgba(242, 220, 174, 0.45);
+  background: rgba(12, 13, 14, 0.55);
+  color: var(--card-gold-pale);
+  font-size: calc(11.5px * var(--hud));
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.cardreplay__btn:hover:not(:disabled) {
+  background: rgba(12, 13, 14, 0.85);
+}
+
+.cardreplay__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* --- Perforated edge -------------------------------------------------------
    Half-circles punched along each side. They are painted in the colour BEHIND
    the card rather than cut out of it: a real cut needs a mask, and the card
@@ -4721,11 +4895,17 @@
 
 /* --- Season hits: spray chart and its replays (HitChart.jsx) --------------- */
 
-.hitchart {
+/* Shared by the chart and the replay face (CardReplay.jsx), which badges the
+   hit it is playing the same way. */
+.hitchart,
+.cardreplay {
   --hit-1B: #4f6f91;
   --hit-2B: #2e8b74;
   --hit-3B: #d08a2c;
   --hit-HR: #c43d32;
+}
+
+.hitchart {
   margin-top: 6px;
 }
 

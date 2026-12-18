@@ -12,8 +12,9 @@ import { FieldBackdrop, clamp, fieldLayout } from './SprayField.jsx';
 
    Pointing at the chart picks the nearest hit, not the dot under the finger:
    a season is a hundred-odd dots, some on top of each other, and a phone's
-   fingertip covers several. Clicking it opens the play's replay. The list
-   under the chart is the same hits for a keyboard, hardest hit first.
+   fingertip covers several. Clicking it turns the card on its side to the
+   play's replay (CardReplay.jsx). The list under the chart is the same hits for a
+   keyboard, hardest hit first.
 --------------------------------------------------------------------------- */
 
 // Smaller than the game block's field, so a 480 ft home run lands on the
@@ -31,7 +32,7 @@ const RESULTS = [
   { id: '3B', label: 'Triples' },
   { id: 'HR', label: 'Home runs' },
 ];
-const NAMES = { '1B': 'Single', '2B': 'Double', '3B': 'Triple', HR: 'Home run' };
+export const NAMES = { '1B': 'Single', '2B': 'Double', '3B': 'Triple', HR: 'Home run' };
 
 // A finger taps; a mouse clicks. Read once: a device does not change mid-visit.
 const TAP = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
@@ -43,8 +44,16 @@ function shortDate(iso) {
 }
 
 /** "Sep 14 at MIN", "Jun 2 vs BOS". */
-function where(hit) {
+export function where(hit) {
   return [shortDate(hit.date), hit.opp && `${hit.away ? 'at' : 'vs'} ${hit.opp}`].filter(Boolean).join(' ');
+}
+
+/** "111.6 mph · 30° · 425 ft", or the metric equivalents. */
+export function hitDetail(hit, units) {
+  const metric = units === 'metric';
+  const speed = hit.ev == null ? null : metric ? `${(hit.ev * 1.60934).toFixed(1)} km/h` : `${hit.ev.toFixed(1)} mph`;
+  const dist = hit.dist == null ? null : metric ? `${Math.round(hit.dist * 0.3048)} m` : `${hit.dist} ft`;
+  return [speed, hit.la != null && `${Math.round(hit.la)}°`, dist].filter(Boolean).join(' · ');
 }
 
 /** One request per player and season, made when `active` first turns true. */
@@ -145,7 +154,7 @@ export default function HitChart({ personId, season, active, units, onPlay }) {
   if (!hits.length) return <p className="pcard__note">No tracked hits in {season}.</p>;
 
   const readout = hovered ?? null;
-  const detail = (h) => [speed(h.ev), h.la != null && `${Math.round(h.la)}°`, distance(h.dist)].filter(Boolean).join(' · ');
+  const detail = (h) => hitDetail(h, units);
 
   return (
     <div className="hitchart">

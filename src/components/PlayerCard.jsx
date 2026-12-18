@@ -6,6 +6,7 @@ import { fetchPlayer } from '../data/liveClient.js';
 import { teamVars } from '../data/teamStyle.js';
 import PlayerCardFront from './PlayerCardFront.jsx';
 import PlayerCardBack from './PlayerCardBack.jsx';
+import CardReplay from './CardReplay.jsx';
 import { pushRecent } from '../data/playerSearch.js';
 import { readScale, saveScale } from '../data/ratingScale.js';
 
@@ -159,7 +160,6 @@ export default function PlayerCard() {
               onCompare={(otherId) => compareFrom(id, otherId)}
               onClose={isLeft ? actions.closePlayer : closeRight}
               onBack={isLeft ? null : closeRight}
-              onPlayHit={actions.openPlay}
             />
           );
         })}
@@ -168,25 +168,93 @@ export default function PlayerCard() {
   );
 }
 
-/* Cards that opened a hit's replay. Back from the replay reopens the card, and
-   it should be where it was left -- on its back, at the hits -- not on its
-   face. Kept outside React because the card itself closes for the replay. */
-const backToHits = new Set();
+const reducedMotion = () =>
+  document.documentElement.dataset.reduceMotion === 'always' ||
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/* Turning the card on its side for a hit's replay, the way a phone turns to
+   landscape: a quarter turn, after which the card's height is its width. The
+   replay face is laid out landscape inside it and turned the other way, so it
+   comes out upright, and it fades in as the card turns, as a phone's screen
+   redraws mid-rotation. Close turns it back upright to the stats.
+
+     null         upright, the stats
+     'turning'    a quarter turn to landscape, the replay fading in
+     'landscape'  on its side, the replay up
+     'returning'  back upright, the replay fading out */
+const ROOM = 32; // px kept clear around a card on its side
+
+/** The card's size upright, and how far to shrink it so it fits on its side. */
+function landscapeFit(card) {
+  if (!card) return null;
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+  const scale = Math.min(1, (window.innerWidth - ROOM) / h, (window.innerHeight - ROOM) / w);
+  return { w, h, scale };
+}
 
 /** One card in its slot: its own face, its own loading state. */
-function CardSlot({ id, side, player, entry, other, comparingWith, units, scale, onScale, onCompare, onClose, onBack, onPlayHit }) {
-  const [returning] = useState(() => backToHits.has(String(id)));
-  const [face, setFace] = useState(returning ? 'back' : 'front');
+function CardSlot({ id, side, player, entry, other, comparingWith, units, scale, onScale, onCompare, onClose, onBack }) {
+  const [face, setFace] = useState('front');
+  const [replay, setReplay] = useState(null); // the hit on the replay face
+  const [phase, setPhase] = useState(null);
+  const [fit, setFit] = useState(null);
+  const cardRef = useRef(null);
+  const sideways = phase === 'turning' || phase === 'landscape';
+
+  const playHit = useCallback((hit) => {
+    setFit(landscapeFit(cardRef.current));
+    setReplay(hit);
+    setPhase(reducedMotion() ? 'landscape' : 'turning');
+  }, []);
+  const closeReplay = useCallback(() => {
+    if (reducedMotion()) {
+      setReplay(null);
+      setPhase(null);
+    } else setPhase('returning');
+  }, []);
+
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const settle = useCallback(() => {
+    if (phaseRef.current === 'turning') setPhase('landscape');
+    else if (phaseRef.current === 'returning') {
+      setReplay(null);
+      setPhase(null);
+    }
+  }, []);
+  const onTurnEnd = (e) => {
+    // The faces' own flip, the chart and the rise-in all end in here too.
+    if (e.target === e.currentTarget && e.propertyName === 'transform') settle();
+  };
+  // In case the transition never reports its end (turned back before it began).
   useEffect(() => {
-    backToHits.delete(String(id));
-  }, [id]);
-  const playHit = useCallback(
-    (hit) => {
-      backToHits.add(String(id));
-      onPlayHit(hit);
-    },
-    [id, onPlayHit],
-  );
+    if (phase !== 'turning' && phase !== 'returning') return undefined;
+    const timer = setTimeout(settle, 1000);
+    return () => clearTimeout(timer);
+  }, [phase, settle]);
+
+  // A window resized with a card on its side: fit it again.
+  useEffect(() => {
+    if (!replay) return undefined;
+    const onResize = () => setFit(landscapeFit(cardRef.current));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [replay]);
+
+  /* Escape turns back from a replay before it closes the card. Captured on the
+     window so the modal's own Escape (on the document) never hears it. */
+  useEffect(() => {
+    if (!replay) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      closeReplay();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [replay, closeReplay]);
+
   const flip = useCallback(() => setFace((f) => (f === 'front' ? 'back' : 'front')), []);
   const loadError = entry?.error ?? null;
   const loadingRatings = !entry?.data && !loadError;
@@ -217,43 +285,64 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
   const compare = other?.ratings?.version === 2 ? other : null;
 
   return (
-    <div className="pcards__slot" data-id={id} data-side={side}>
+    <div className="pcards__slot" data-id={id} data-side={side} data-replaying={replay != null || undefined}>
       {onBack && other && (
         <button type="button" className="pcards__back" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to {other.name}
         </button>
       )}
       <div className="modal__card--player" style={teamVars(player.teamAbbr)}>
-        <div className="pcard" data-face={face}>
-          <div className="pcard__faces">
-            <div className="pcard__face" inert={showingBack} aria-hidden={showingBack}>
-              <PlayerCardFront
-                player={player}
-                nameId={`playercard-name-${id}`}
-                loadingRatings={loadingRatings}
-                scale={scale}
-                onFlip={flip}
-                onClose={onClose}
-              />
+        <div className="pcard" data-face={face} ref={cardRef}>
+          <div
+            className="pcard__turn"
+            data-sideways={sideways}
+            onTransitionEnd={onTurnEnd}
+            style={
+              fit
+                ? { '--card-w': `${fit.w}px`, '--card-h': `${fit.h}px`, '--turn-scale': fit.scale }
+                : undefined
+            }
+          >
+            <div className="pcard__faces" inert={replay != null}>
+              <div className="pcard__face" inert={showingBack} aria-hidden={showingBack}>
+                <PlayerCardFront
+                  player={player}
+                  nameId={`playercard-name-${id}`}
+                  loadingRatings={loadingRatings}
+                  scale={scale}
+                  onFlip={flip}
+                  onClose={onClose}
+                />
+              </div>
+
+              <div className="pcard__face pcard__face--back" inert={!showingBack} aria-hidden={!showingBack}>
+                <PlayerCardBack
+                  player={player}
+                  units={units}
+                  scale={scale}
+                  onScale={onScale}
+                  compare={compare}
+                  comparingWith={comparingWith}
+                  onCompare={onCompare}
+                  onFlip={flip}
+                  onClose={onClose}
+                  personId={id}
+                  showing={showingBack}
+                  onPlayHit={playHit}
+                />
+              </div>
             </div>
 
-            <div className="pcard__face pcard__face--back" inert={!showingBack} aria-hidden={!showingBack}>
-              <PlayerCardBack
-                player={player}
-                units={units}
-                scale={scale}
-                onScale={onScale}
-                compare={compare}
-                comparingWith={comparingWith}
-                onCompare={onCompare}
-                onFlip={flip}
-                onClose={onClose}
-                personId={id}
-                showing={showingBack}
-                onPlayHit={onPlayHit ? playHit : null}
-                atHits={returning}
-              />
-            </div>
+            {replay && (
+              <div className="pcard__replay" data-up={sideways} inert={!sideways}>
+                <CardReplay
+                  key={`${replay.game}-${replay.ab}`}
+                  hit={replay}
+                  showing={phase === 'landscape'}
+                  onClose={closeReplay}
+                />
+              </div>
+            )}
           </div>
         </div>
         {loadError && !entry?.data && <p className="pcard__foothint">Season stats unavailable</p>}

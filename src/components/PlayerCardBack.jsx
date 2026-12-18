@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import CardEdges from './CardEdges.jsx';
 import { IconClose } from './Icons.jsx';
 import PlayerSearch from './PlayerSearch.jsx';
@@ -65,14 +65,7 @@ export default function PlayerCardBack({
   personId,
   showing = false,
   onPlayHit,
-  atHits = false,
 }) {
-  // Back from a hit's replay: open where the hits are, not at the top.
-  const hitsRef = useRef(null);
-  useEffect(() => {
-    if (atHits) hitsRef.current?.scrollIntoView({ block: 'start' });
-  }, [atHits, player.ratingsSeason]);
-
   const ratings = player.ratings?.version === 2 ? player.ratings : null;
   const metric = units === 'metric';
   const speed = (v) =>
@@ -281,7 +274,7 @@ export default function PlayerCardBack({
               </Section>
 
               {player.ratingsSeason && personId && onPlayHit && (
-                <Section label={`Hits · ${player.ratingsSeason}`} sectionRef={hitsRef}>
+                <Section label={`Hits · ${player.ratingsSeason}`}>
                   <HitChart
                     personId={personId}
                     season={player.ratingsSeason}
@@ -846,9 +839,9 @@ function RatingRow({ a, scale }) {
   );
 }
 
-function Section({ label, note, children, sectionRef }) {
+function Section({ label, note, children }) {
   return (
-    <section className="pcard__section" ref={sectionRef}>
+    <section className="pcard__section">
       <div className="pcard__rule">
         <span>{label}</span>
       </div>

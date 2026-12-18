@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import Scorebug from '../components/Scorebug.jsx';
-import ReplayViewport, { forReplay } from '../components/ReplayViewport.jsx';
+import ReplayViewport, { forReplay, isNightGame } from '../components/ReplayViewport.jsx';
 // Parked with the strip below while it is decided whether to keep it.
 // import BattedBallStrip from '../components/BattedBallStrip.jsx';
 import BoxScore from '../components/BoxScore.jsx';
@@ -115,15 +115,4 @@ export default function LiveGameScreen() {
       </div>
     </div>
   );
-}
-
-/**
- * Is this a night game? MLB says so on every game ("day" | "night"). Without
- * that — demo data, or an older backend — go by the scheduled start in the
- * viewer's own clock: from five o'clock on, the lights are on.
- */
-function isNightGame(game) {
-  if (game?.dayNight) return game.dayNight === 'night';
-  const start = game?.startsAtISO ? new Date(game.startsAtISO) : null;
-  return !!start && !Number.isNaN(start.getTime()) && start.getHours() >= 17;
 }
