@@ -55,6 +55,9 @@ export function LiveDataProvider({ children }) {
   const [mode, setMode] = useState('connecting'); // 'connecting' | 'live' | 'demo'
   const [connection, setConnection] = useState('connecting');
   const [games, setGames] = useState(null);
+  // The scoreboard date `games` was fetched for. Until the new day's board
+  // lands after a date change, `games` is still the old day's.
+  const [gamesDate, setGamesDate] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
   const [plays, setPlays] = useState([]);
   const [error, setError] = useState(null);
@@ -81,6 +84,7 @@ export function LiveDataProvider({ children }) {
         const payload = await fetchGames({ date: scoreboardDate, signal: controller.signal });
         if (cancelled) return;
         setGames(payload.games);
+        setGamesDate(scoreboardDate);
         setMode('live');
         setError(null);
         setStale(payload.stale ? payload.ageSeconds : null);
@@ -95,6 +99,7 @@ export function LiveDataProvider({ children }) {
         // the previous board stays up until a later poll succeeds.
         if (!hadLiveRef.current) {
           setGames(stubGames);
+          setGamesDate(scoreboardDate);
           setMode('demo');
           setConnection('offline');
         }
@@ -119,10 +124,14 @@ export function LiveDataProvider({ children }) {
     setPlays([]);
   }, [scoreboardDate]);
 
-  // Point the app at a real gamePk once the scoreboard lands: prefer the game
-  // named in the URL, then anything live, then the next one scheduled.
+  /* Point the app at a real gamePk once the scoreboard lands: prefer the game
+     named in the URL, then anything live, then the next one scheduled. Only
+     the board for the date on screen counts: a play opened from a player card
+     changes date and game together, and picking from the previous day's board
+     in between would swap its game for one of that day's. */
   useEffect(() => {
     if (mode !== 'live' || hydratedRef.current || !games?.length) return;
+    if (gamesDate !== scoreboardDate) return;
     hydratedRef.current = true;
 
     const requested = replayOptions.gamePk && games.find((g) => g.id === String(replayOptions.gamePk));
@@ -139,7 +148,7 @@ export function LiveDataProvider({ children }) {
       games[0];
 
     if (target && target.id !== state.selectedGameId) actions.hydrateGame(target.id);
-  }, [mode, games, replayOptions.gamePk, state.selectedGameId, actions]);
+  }, [mode, games, gamesDate, scoreboardDate, replayOptions.gamePk, state.selectedGameId, actions]);
 
   // --- one game's stream --------------------------------------------------
   // An explicit ?gamePk wins outright: it may name a game from another date,

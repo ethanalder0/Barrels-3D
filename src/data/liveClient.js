@@ -300,12 +300,16 @@ export function openGameStream(gamePk, handlers = {}, options = {}) {
  *   &speed=8         replay timecodes consumed per tick (higher = faster)
  *   &gamePk=822940   stream this game specifically, even from another date
  *   &date=2026-08-16 browse another day's scoreboard
+ *
+ * Only `gamePk` pins a game. The app's own `?game=` (urlState.js) is just the
+ * selection a page opened on: read as a pin, it held that game for the whole
+ * visit, so any game picked afterwards never loaded.
  */
 export function readReplayOptions(search = window.location.search) {
   const params = new URLSearchParams(search);
   const replay = ['1', 'true', 'yes'].includes((params.get('replay') || '').toLowerCase());
   const speed = Number(params.get('speed')) || 6;
-  const gamePk = params.get('gamePk') || params.get('game') || null;
+  const gamePk = params.get('gamePk') || null;
   const date = params.get('date') || null;
   return { replay, speed, gamePk, date };
 }
