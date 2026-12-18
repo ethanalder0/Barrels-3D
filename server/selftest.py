@@ -216,4 +216,30 @@ assert board[0]["state"]["batterId"] == "11" and board[0]["state"]["batterName"]
 assert board[0]["state"]["pitcherId"] == "22", board[0]["state"]
 print("player index rows and live batter / pitcher ids OK")
 
+# --- a season's hits, for the card's spray chart ---------------------------------
+# Savant's search rows, as a real one reads (strings throughout).
+import player_hits
+
+savant = [
+    {"game_pk": "823656", "game_date": "2026-09-14", "at_bat_number": "59", "events": "home_run",
+     "hc_x": "21.43", "hc_y": "76", "launch_speed": "104.2", "launch_angle": "36", "hit_distance_sc": "415",
+     "bb_type": "fly_ball", "inning": "8", "inning_topbot": "Top", "home_team": "MIN", "away_team": "NYY",
+     "des": "Aaron Judge homers (18) on a fly ball to left field. "},
+    {"game_pk": "823556", "game_date": "2026-04-19", "at_bat_number": "6", "events": "single",
+     "hc_x": "140.1", "hc_y": "150.2", "launch_speed": "", "launch_angle": "", "hit_distance_sc": "",
+     "bb_type": "ground_ball", "inning": "1", "inning_topbot": "Bot", "home_team": "NYY", "away_team": "KC"},
+    # No coordinates: nowhere to draw it, nothing to rebuild.
+    {"game_pk": "1", "game_date": "2026-05-01", "at_bat_number": "3", "events": "double", "hc_x": "", "hc_y": ""},
+    # Not a hit.
+    {"game_pk": "2", "game_date": "2026-05-02", "at_bat_number": "4", "events": "field_out", "hc_x": "100", "hc_y": "100"},
+]
+hits = player_hits.parse(savant)
+assert [h["result"] for h in hits] == ["1B", "HR"], "hits only, with coordinates, oldest first"
+hr = hits[1]
+assert hr["game"] == 823656 and hr["ab"] == 58, "Savant's at_bat_number is GUMBO's atBatIndex + 1"
+assert hr["opp"] == "MIN" and hr["away"] is True, "a visitor bats in the top of an inning"
+assert hr["dist"] == 415 and hr["ev"] == 104.2 and hr["des"].endswith("left field."), hr
+assert hits[0]["opp"] == "KC" and hits[0]["away"] is False and hits[0]["ev"] is None, hits[0]
+print("season hits: at-bat index, opponent, and rows dropped OK")
+
 print("\nAll assertions passed.")

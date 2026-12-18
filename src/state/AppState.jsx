@@ -34,13 +34,17 @@ const initialState = {
   /* Counts plays picked by hand. Picking the play already on screen changes
      nothing else, so this is what tells the replay to start it over. */
   picks: 0,
+  /* A play to open once its game has loaded: { gameId, atBatId }. Set by a hit
+     on a player card (openPlay) or an address naming one (?ab=), and cleared
+     when it is selected or turns out not to be in the game. */
+  pendingPlay: fromAddress.pendingPlay ?? null,
   /* Which day's scoreboard the games screen is showing. null means today, so
      the common case needs no date in state and the app opens on today without
      having to know what today is. Seeded from ?date= so the URL still works. */
   scoreboardDate: fromAddress.scoreboardDate ?? readReplayOptions().date,
   // While true the newest at-bat is selected automatically as the game moves on.
   // Picking one by hand turns it off; the at-bat panel offers it back.
-  followLatest: true,
+  followLatest: !fromAddress.pendingPlay,
   /* Highlights: every play of the game in order, from the first pitch to now.
      A number while they are running — which run this is, so the replay can
      tell a play it is showing again from the same one already on screen —
@@ -93,6 +97,7 @@ function reducer(state, action) {
         screen: action.screen,
         followLatest: action.screen === 'live' ? true : state.followLatest,
         highlights: null,
+        pendingPlay: null,
         // The menu opens Projections on the page as it is now, not on a past season.
         projectionsView: action.screen === 'projections' ? INITIAL_PROJECTIONS : state.projectionsView,
       };
@@ -102,17 +107,40 @@ function reducer(state, action) {
         selectedGameId: action.gameId,
         followLatest: true,
         highlights: null,
+        pendingPlay: null,
         screen: 'live',
       };
+    /* One play of any game, from any page: its day's scoreboard, the game,
+       and the at-bat, picked by hand once the game has loaded. The card it
+       came from closes; Back reopens it. */
+    case 'openPlay':
+      return {
+        ...state,
+        screen: 'live',
+        scoreboardDate: action.date ?? state.scoreboardDate,
+        selectedGameId: String(action.gamePk),
+        pendingPlay: { gameId: String(action.gamePk), atBatId: `ab-${action.ab}` },
+        followLatest: false,
+        highlights: null,
+        playerCardId: null,
+      };
+    case 'dropPendingPlay':
+      return { ...state, pendingPlay: null };
     // Same, minus the navigation: used when live data replaces the stub ids and
     // we need to point at a real gamePk without yanking the user to another screen.
     case 'hydrateGame':
-      return { ...state, selectedGameId: action.gameId, followLatest: true, highlights: null };
+      return {
+        ...state,
+        selectedGameId: action.gameId,
+        followLatest: state.pendingPlay?.gameId === action.gameId ? state.followLatest : true,
+        highlights: null,
+        pendingPlay: state.pendingPlay?.gameId === action.gameId ? state.pendingPlay : null,
+      };
     /* Changing the day also drops the selected game: it belongs to the old
        date, and leaving it selected would leave the scorebug showing one game
        while the list shows another day's. */
     case 'setScoreboardDate':
-      return { ...state, scoreboardDate: action.date, selectedGameId: null, highlights: null };
+      return { ...state, scoreboardDate: action.date, selectedGameId: null, highlights: null, pendingPlay: null };
     // A play picked by anything but the highlights themselves ends them.
     case 'selectAtBat':
       return {
@@ -121,6 +149,7 @@ function reducer(state, action) {
         selectedPitch: action.pitch ?? null,
         picks: action.auto || action.highlight ? state.picks : state.picks + 1,
         followLatest: !!action.auto,
+        pendingPlay: null,
         highlights: action.highlight ? state.highlights : null,
       };
     case 'setFollowLatest':
@@ -155,6 +184,8 @@ function reducer(state, action) {
         selectedGameId: action.patch.selectedGameId ?? state.selectedGameId,
         scoreboardDate: action.patch.scoreboardDate ?? state.scoreboardDate,
         highlights: null,
+        pendingPlay: action.patch.pendingPlay ?? null,
+        followLatest: action.patch.pendingPlay ? false : state.followLatest,
       };
     case 'setPlayersView':
       return { ...state, playersView: { ...state.playersView, ...action.patch } };
@@ -202,7 +233,8 @@ export function AppStateProvider({ children }) {
     if (pageOf(url) !== pageOf(here)) window.history.pushState(null, '', url);
     else window.history.replaceState(null, '', url);
   }, [state.entered, state.screen, state.playersView, state.projectionsView, state.playerCardId, state.leaderboard,
-    state.selectedGameId, state.scoreboardDate, kept]);
+    state.selectedGameId, state.scoreboardDate, state.selectedAtBatId, state.followLatest, state.highlights,
+    state.pendingPlay, kept]);
 
   // Once in, by the splash or a shared link, this browser has had its welcome.
   useEffect(() => {
@@ -220,6 +252,8 @@ export function AppStateProvider({ children }) {
       enter: () => dispatch({ type: 'enter' }),
       navigate: (screen) => dispatch({ type: 'navigate', screen }),
       selectGame: (gameId) => dispatch({ type: 'selectGame', gameId }),
+      openPlay: ({ game, date, ab }) => dispatch({ type: 'openPlay', gamePk: game, date, ab }),
+      dropPendingPlay: () => dispatch({ type: 'dropPendingPlay' }),
       setScoreboardDate: (date) => dispatch({ type: 'setScoreboardDate', date }),
       hydrateGame: (gameId) => dispatch({ type: 'hydrateGame', gameId }),
       selectAtBat: (atBatId, { auto = false, highlight = false, pitch = null } = {}) =>

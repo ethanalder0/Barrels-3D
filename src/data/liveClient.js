@@ -229,6 +229,15 @@ export function fetchPlayer(personId, { season, signal } = {}) {
   return getJSON(`/player/${personId}${qs}`, { signal });
 }
 
+/**
+ * Every hit a batter had in a season, for the card's spray chart:
+ * `{ hits: [{ game, date, ab, result, x, y, ev, la, dist, opp, away, des }] }`.
+ * `game` and `ab` are the game and at-bat index that replay it.
+ */
+export function fetchPlayerHits(personId, season, { signal } = {}) {
+  return getJSON(`/player/${personId}/hits?season=${encodeURIComponent(season)}`, { signal });
+}
+
 export async function fetchSnapshot(gamePk, opts) {
   return localizeSnapshot(await getJSON(`/game/${gamePk}`, opts));
 }

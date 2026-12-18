@@ -22,6 +22,9 @@ backend stays `python server/app.py` with no extra install.
     GET /api/player/<personId>          one player card: bio, season line,
                                         percentile ability ratings, season
                                         Statcast, and a pitcher's arsenal
+    GET /api/player/<personId>/hits?season=YYYY
+                                        every hit he had that season, with the
+                                        game and at-bat that replays it
     GET /api/game/<gamePk>              one snapshot, no streaming
     GET /api/stream/<gamePk>            Server-Sent Events: snapshot / play / status
         ?replay=1&speed=6               re-run a finished game as if it were live
@@ -62,6 +65,7 @@ import game_statcast
 import leaders as leaders_mod
 import live_standings
 import mlb_api
+import player_hits
 import preseason
 import projection
 import season_phase
@@ -104,6 +108,10 @@ GAME_STATCAST_STALE_MAX = 900.0
 # by everyone reading the home page. Ten minutes is far fresher than a season
 # line moves.
 PLAYER_TTL = 600.0
+# A batter's hits for a season, from Savant's search (a few seconds a call).
+# The season under way gains hits daily; a finished one never changes.
+HITS_TTL = 3600.0
+HITS_PAST_TTL = 7 * 86400.0
 # Rosters change by the day at most; a search box does not need them fresher.
 PLAYERS_TTL = 3600.0
 # A page of search results. Each id is a rating to work out, so it stays small.
@@ -162,6 +170,7 @@ _game_statcast_cache: dict[int, tuple[float, list]] = {}
 _player_cache: dict[tuple[int, int], tuple[float, dict]] = {}
 _players_cache: dict[int, tuple[float, list]] = {}
 _snapshot_cache: dict[int, tuple[float, dict]] = {}
+_hits_cache: dict[tuple[int, int], tuple[float, list]] = {}
 
 
 def _remember(cache: dict, key, value) -> None:
@@ -334,6 +343,27 @@ def _game_statcast(game_pk: int):
         raise
     _remember(_game_statcast_cache, game_pk, rows)
     return rows, 0.0
+
+
+def _player_hits(person_id: int, season: int):
+    """Cached season hits, and the age of what we return; stale beats nothing."""
+    key = (person_id, season)
+    hit = _hits_cache.get(key)
+    now = time.monotonic()
+    ttl = HITS_TTL if season >= _baseball_today().year else HITS_PAST_TTL
+    if hit and now - hit[0] < ttl:
+        return hit[1], 0.0
+    try:
+        hits = player_hits.season_hits(person_id, season)
+    except Exception as exc:
+        if hit:
+            age = now - hit[0]
+            sys.stderr.write("[player-hits] %d/%d refresh failed (%s); serving cache %.0fs old\n"
+                             % (person_id, season, type(exc).__name__, age))
+            return hit[1], age
+        raise
+    _remember(_hits_cache, key, hits)
+    return hits, 0.0
 
 
 def _roster_people(season: int) -> list[dict]:
@@ -860,6 +890,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "those projections are unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            # /api/player/<id>/hits -- matched before the bare /api/player/<id>.
+            if path.startswith("/api/player/") and path.endswith("/hits"):
+                person_id = int(path.split("/")[3])
+                season = _season(query)
+                hits, age = _player_hits(person_id, season)
+                payload = {"personId": person_id, "season": season, "hits": hits}
+                if age:
+                    payload["stale"] = True
+                    payload["ageSeconds"] = round(age)
+                return self._json(payload)
 
             if path.startswith("/api/player/"):
                 person_id = int(path.rsplit("/", 1)[1])
