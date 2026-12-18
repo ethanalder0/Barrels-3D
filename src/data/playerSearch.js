@@ -137,7 +137,7 @@ export const positionLabel = (pos, role) => (pos === 'P' && (role === 'SP' || ro
  * level, roughly zero.
  */
 export const OVERALL_TIERS = [
-  { min: 80, range: '80+', label: 'Hall of Fame level' },
+  { min: 80, range: '80+', label: 'Generational talent' },
   { min: 70, range: '70–79', label: 'Superstar' },
   { min: 60, range: '60–69', label: 'All-Star' },
   { min: 55, range: '55–59', label: 'Above average' },

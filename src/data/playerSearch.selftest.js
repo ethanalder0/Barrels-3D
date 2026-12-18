@@ -118,7 +118,7 @@ check('a reliever reads RP', positionLabel('P', 'RP') === 'RP');
 check('a pitcher with no role yet reads P', positionLabel('P', undefined) === 'P');
 check('a hitter keeps his position', positionLabel('SS', 'SP') === 'SS' && positionLabel('TWP', 'RP') === 'TWP');
 check('50 is average', overallTier(50).label === 'Average');
-check('the tiers meet without a gap', overallTier(54).label === 'Average' && overallTier(55).label === 'Above average' && overallTier(80).label === 'Hall of Fame level' && overallTier(79).label === 'Superstar');
+check('the tiers meet without a gap', overallTier(54).label === 'Average' && overallTier(55).label === 'Above average' && overallTier(80).label === 'Generational talent' && overallTier(79).label === 'Superstar');
 check('the bottom tier takes anything', overallTier(12).label === 'Replacement level' && overallTier(-3).label === 'Replacement level');
 check('no Overall, no tier', overallTier(null) === null && overallTier('—') === null);
 check('tiers run high to low', OVERALL_TIERS.every((t, i) => i === 0 || t.min < OVERALL_TIERS[i - 1].min));

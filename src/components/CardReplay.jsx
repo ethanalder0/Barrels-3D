@@ -29,7 +29,7 @@ import { IconClose, IconReplay } from './Icons.jsx';
 --------------------------------------------------------------------------- */
 
 /**
- * @param hit      a hit from the spray chart: { game, ab, result, date, opp, â€¦ }
+ * @param hit      a hit from the spray chart: { game, ab, result, date, opp, … }
  * @param showing  the card is on its side and has stopped turning: the cue to start
  *                 the engine and play. Not before: building the scene holds
  *                 the page for the best part of a second, which would freeze
@@ -50,7 +50,7 @@ export default function CardReplay({ hit, showing, onClose }) {
     fetchSnapshot(hit.game, { signal: controller.signal })
       .then((snap) => {
         const atBat = snap.atBats?.find((ab) => ab.id === `ab-${hit.ab}`);
-        if (!atBat) throw new Error('the gameâ€™s feed doesnâ€™t have this play');
+        if (!atBat) throw new Error('the game’s feed doesn’t have this play');
         setPlay({ status: 'ready', atBat: forReplay(atBat, snap.game, snap.players), game: snap.game });
       })
       .catch((err) => {
@@ -130,7 +130,7 @@ export default function CardReplay({ hit, showing, onClose }) {
 
         {(play.status !== 'ready' || !attached) && (
           <p className="cardreplay__note" aria-live="polite">
-            {play.status === 'error' ? `Couldnâ€™t load this play: ${play.error}` : 'Loading the playâ€¦'}
+            {play.status === 'error' ? `Couldn’t load this play: ${play.error}` : 'Loading the play…'}
           </p>
         )}
 
@@ -141,7 +141,7 @@ export default function CardReplay({ hit, showing, onClose }) {
               <strong>{NAMES[hit.result]}</strong> {where(hit)}
               {atBat && (
                 <span className="cardreplay__sub">
-                  {atBat.inningLabel} Â· off {atBat.pitcher}
+                  {atBat.inningLabel} · off {atBat.pitcher}
                 </span>
               )}
             </span>
