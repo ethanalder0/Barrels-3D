@@ -1,4 +1,6 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -36,14 +38,18 @@ function captureSink() {
  * Dev-only back end for the skin tone picker (skintones.html); the code is in
  * scripts/skinToneDesk.js. Imported lazily, from the dev server's own hook,
  * because the production image is built without scripts/ in its context
- * (.dockerignore) and a top-level import would fail the deploy.
+ * (.dockerignore). The path is built at run time, not written out: Vite
+ * bundles this config before using it, and the bundler resolves a written-out
+ * path even inside an import() that never runs, so a missing scripts/ failed
+ * the deploy all the same.
  */
 function skinToneDesk() {
   return {
     name: 'barrels-skin-tone-desk',
     apply: 'serve',
     async configureServer(server) {
-      const { mountSkinToneDesk } = await import('./scripts/skinToneDesk.js');
+      const desk = pathToFileURL(resolve(server.config.root, 'scripts/skinToneDesk.js')).href;
+      const { mountSkinToneDesk } = await import(desk);
       mountSkinToneDesk(server);
     },
   };
