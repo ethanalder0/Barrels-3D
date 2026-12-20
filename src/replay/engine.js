@@ -53,6 +53,18 @@ const DIRECTOR = {
 /* How long to hold on the finished play before going back to the zone. */
 const DWELL = 1.8;
 
+/* The longest frame the playhead is allowed to take in one step, so a stall
+   does not jump the ball a long way down its path. */
+const MAX_STEP = 0.1;
+
+/* How far the ball may fall behind the wall clock before the scheduled hit is
+   moved to match. Under this the crack is near enough on the swing to pass. */
+const CUE_DRIFT = 0.03;
+
+/* Inside this many seconds of contact a scheduled hit is left alone. Longer
+   than the longest lead-in of the recorded hits (audio/crack.js). */
+const CUE_LOCK = 0.4;
+
 /* ---------------------------------------------------------------------------
    THE QUEUE
    ---------------------------------------------------------------------------
@@ -256,6 +268,7 @@ export function createEngine() {
   let path = null;
   let playhead = 0;
   let last = 0;
+  let lagged = 0; // seconds the ball has fallen behind the scheduled hit
 
   /* 'idle' is the resting state and the one the engine spends most of its life
      in: the strike zone, framed from the catcher, nothing moving, waiting for
@@ -320,11 +333,24 @@ export function createEngine() {
      contact is part wind-up at life speed and part pitch in slow motion. */
   const contactListeners = new Set();
   let contactCued = false;
+  let cuePending = false;
 
+  /* Asked for when playback starts, but sent from the next frame, once it has
+     been drawn (tick). The audio clock runs on whether or not anything is
+     drawn, so a cue sent before a stall comes in early by the length of it —
+     and the first frame of a fresh scene stalls the longest, building the
+     materials it has not drawn before. A page whose frames do not run at all
+     (a background tab) sends nothing, rather than a crack with no swing. */
   function cueContact() {
-    if (contactCued || !path || path.contactTime == null) return;
+    cuePending = true;
+  }
+
+  function sendCue() {
+    cuePending = false;
+    if (contactCued || phase !== 'play' || !path || path.contactTime == null) return;
     if (playhead > path.contactTime) return; // already past it — nothing to cue
     contactCued = true;
+    lagged = 0;
     const detail = {
       exitVelo: path.exitVelo ?? null,
       isFoul: !!path.foul,
@@ -337,6 +363,7 @@ export function createEngine() {
      another at-bat — takes the cue back, so a hit that was scheduled for a
      swing no longer on screen never sounds. */
   function dropContactCue() {
+    cuePending = false;
     if (!contactCued) return;
     contactCued = false;
     contactListeners.forEach((fn) => fn(null));
@@ -1034,12 +1061,27 @@ export function createEngine() {
 
   function tick(now) {
     frame = requestAnimationFrame(tick);
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    const elapsed = last ? (now - last) / 1000 : 0;
+    const dt = Math.min(MAX_STEP, elapsed);
     last = now;
 
     if (path) {
       if (phase === 'play') {
+        /* A long frame is played as a short one, so a stall after the cue
+           went out (a player model finishing its load, say) leaves the ball
+           behind the wall clock the hit was scheduled on. Once it is far
+           enough behind to hear, take the cue back and send it again from
+           where the ball really is. Not in the last moments before contact:
+           by then the recording's lead-in may be sounding, and cutting it off
+           to start over would be worse than a crack a little early. */
         playhead += dt * rateAt(path, playhead);
+        if (contactCued && playhead < path.contactTime) {
+          lagged += elapsed - dt;
+          if (lagged > CUE_DRIFT && wallSecondsBetween(path, playhead, path.contactTime) > CUE_LOCK) {
+            dropContactCue();
+            cueContact();
+          }
+        }
         if (playhead >= path.duration) {
           playhead = path.duration;
           phase = 'dwell';
@@ -1063,6 +1105,7 @@ export function createEngine() {
     else roam?.update(dt);
     sky.update(now / 1000, camera, renderer.getPixelRatio());
     renderer.render(scene, camera);
+    if (cuePending) sendCue();
   }
 
   function attach(el) {
