@@ -77,8 +77,12 @@ TEAMS = [
     ("WSH", 120, "Washington Nationals", "Nationals"),
 ]
 
-PAGE_BG = "#FBF7F0"        # --c-bg in the light theme
-PANEL_BG_DARK = "#1F1A15"  # --c-surface in the dark theme
+# The Mets' cap mark for dark grounds is still royal blue and disappears on
+# them; their regular mark is orange and shows on both.
+SAME_LOGO_ON_DARK = {"NYM"}
+
+PAGE_BG = "#EEEBF6"        # --c-bg in the light theme
+PANEL_BG_DARK = "#182040"  # --c-surface-raised in the dark theme
 
 
 def slugify(name):
@@ -121,7 +125,7 @@ def lighten(rgb, amount):
 def readable_ink(primary_hex, secondary_hex, bg_hex=PAGE_BG, direction="darken"):
     """A team colour that clears 4.5:1 against the given background.
 
-    Several clubs' primaries fail contrast on cream (Orioles orange, Marlins
+    Several clubs' primaries fail contrast on the page (Orioles orange, Marlins
     red). On the dark theme the opposite set fails -- the navies. Either way:
     try the primary, then the secondary (usually the other end of the club's
     pair, and still unmistakably theirs), and only then push the primary toward
@@ -213,7 +217,8 @@ def main():
             "onPrimary": on_color(primary),
             "id": team_id,
             "logo": "%s/%d.svg" % (LOGO_CDN, team_id),
-            "logoDark": "%s/team-cap-on-dark/%d.svg" % (LOGO_CDN, team_id),
+            "logoDark": ("%s/%d.svg" if abbr in SAME_LOGO_ON_DARK else "%s/team-cap-on-dark/%d.svg")
+                        % (LOGO_CDN, team_id),
         }
 
     if problems:
@@ -229,7 +234,7 @@ def main():
         "   Keyed by the abbreviation the MLB feed sends on every game, so the UI\n"
         "   never string-matches team names.\n\n"
         "     primary/secondary  official club colours, as given\n"
-        "     ink                a team colour guaranteed >=4.5:1 on the cream page\n"
+        "     ink                a team colour guaranteed >=4.5:1 on the page\n"
         "     onPrimary          text colour for a chip filled with `primary`\n"
         "     id                 MLB team id\n"
         "     logo / logoDark    MLB's SVG mark for light / dark grounds, from its CDN\n"

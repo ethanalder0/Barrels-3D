@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer } from 'react
 import { INITIAL_PROJECTIONS, KEPT, pageOf, readUrl, writeUrl } from './urlState.js';
 import { markWelcomed, wasWelcomed } from '../data/welcome.js';
 import { atBats, defaultGameId } from '../data/stubs.js';
-import { readReplayOptions } from '../data/liveClient.js';
+import { localISODay, readReplayOptions } from '../data/liveClient.js';
 import { readFavorites, toggleFavorite, writeFavorites } from '../data/favorites.js';
 import { INITIAL_VIEW } from '../data/playerBoard.js';
 
@@ -59,6 +59,9 @@ const initialState = {
   // What the Players page is showing, kept here so a trip to a live game does
   // not lose the filters. See data/playerBoard.js.
   playersView: fromAddress.playersView ?? INITIAL_VIEW,
+  // What the home page's field shows ('day' or 'leaders'; null until chosen)
+  // and whose home runs. Kept here so that coming back from a replay finds it.
+  homeField: { view: null, playerId: null },
   // What the Projections page shows: the page as it is now, or a season's
   // Opening Day projections ({ preseason, season, tab, club }). See urlState.js.
   projectionsView: fromAddress.projectionsView ?? INITIAL_PROJECTIONS,
@@ -81,6 +84,15 @@ const initialState = {
   },
 };
 
+/* Pages whose address carries ?date= for any day but today. */
+const SHOWS_A_DAY = new Set(['home', 'live', 'games']);
+
+/** The change to another day's scoreboard, or none if it is already up. The
+    selected game goes with the old day: it is not on the new board. */
+function onDay(state, date) {
+  return (state.scoreboardDate ?? null) === (date ?? null) ? null : { scoreboardDate: date, selectedGameId: null };
+}
+
 function reducer(state, action) {
   switch (action.type) {
     // Land on Home, not on whichever game happens to be next. The home
@@ -94,6 +106,8 @@ function reducer(state, action) {
     case 'navigate':
       return {
         ...state,
+        // Home is about today, whatever day a replay or the Games page was on.
+        ...(action.screen === 'home' ? onDay(state, null) : null),
         screen: action.screen,
         followLatest: action.screen === 'live' ? true : state.followLatest,
         highlights: null,
@@ -108,6 +122,18 @@ function reducer(state, action) {
         followLatest: true,
         highlights: null,
         pendingPlay: null,
+        screen: 'live',
+      };
+    // One play of one game, maybe from another day: the same as following a
+    // shared ?ab= link. The at-bat is picked once its game has loaded.
+    case 'openPlay':
+      return {
+        ...state,
+        scoreboardDate: action.date,
+        selectedGameId: action.gameId,
+        pendingPlay: { gameId: action.gameId, atBatId: action.atBatId },
+        followLatest: false,
+        highlights: null,
         screen: 'live',
       };
     case 'dropPendingPlay':
@@ -163,16 +189,22 @@ function reducer(state, action) {
       return {
         ...state,
         ...action.patch,
+        scoreboardDate: state.scoreboardDate, // onDay, below, moves it
+        selectedGameId: state.selectedGameId,
         entered: state.entered || action.patch.entered,
         playersView: action.patch.playersView ?? state.playersView,
         projectionsView: action.patch.projectionsView ?? state.projectionsView,
         leaderboard: action.patch.leaderboard ?? state.leaderboard,
-        selectedGameId: action.patch.selectedGameId ?? state.selectedGameId,
-        scoreboardDate: action.patch.scoreboardDate ?? state.scoreboardDate,
+        ...onDay(state, SHOWS_A_DAY.has(action.patch.screen)
+          ? action.patch.scoreboardDate ?? null // an address with no date means today
+          : action.patch.scoreboardDate ?? state.scoreboardDate),
+        ...(action.patch.selectedGameId ? { selectedGameId: action.patch.selectedGameId } : null),
         highlights: null,
         pendingPlay: action.patch.pendingPlay ?? null,
         followLatest: action.patch.pendingPlay ? false : state.followLatest,
       };
+    case 'setHomeField':
+      return { ...state, homeField: { ...state.homeField, ...action.patch } };
     case 'setPlayersView':
       return { ...state, playersView: { ...state.playersView, ...action.patch } };
     case 'setProjectionsView':
@@ -237,6 +269,10 @@ export function AppStateProvider({ children }) {
     const actions = {
       enter: () => dispatch({ type: 'enter' }),
       navigate: (screen) => dispatch({ type: 'navigate', screen }),
+      // Today's date is null everywhere else. Naming it here would look like a
+      // change of day, and a change of day throws away the game that is loaded.
+      openPlay: ({ gameId, date, atBatId }) =>
+        dispatch({ type: 'openPlay', gameId, date: date === localISODay() ? null : date, atBatId }),
       selectGame: (gameId) => dispatch({ type: 'selectGame', gameId }),
       dropPendingPlay: () => dispatch({ type: 'dropPendingPlay' }),
       setScoreboardDate: (date) => dispatch({ type: 'setScoreboardDate', date }),
@@ -248,6 +284,7 @@ export function AppStateProvider({ children }) {
       stopHighlights: () => dispatch({ type: 'stopHighlights' }),
       openLeaderboard: (groupId, categoryId) =>
         dispatch({ type: 'openLeaderboard', groupId, categoryId }),
+      setHomeField: (patch) => dispatch({ type: 'setHomeField', patch }),
       setPlayersView: (patch) => dispatch({ type: 'setPlayersView', patch }),
       setProjectionsView: (view) => dispatch({ type: 'setProjectionsView', view }),
       openPlayer: (playerId) => dispatch({ type: 'openPlayer', playerId }),

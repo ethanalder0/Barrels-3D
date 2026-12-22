@@ -6,6 +6,9 @@ backend stays `python server/app.py` with no extra install.
     GET /api/health
     GET /api/games?date=YYYY-MM-DD      today's scoreboard (date optional)
     GET /api/leaders?season=YYYY        advanced-stat league leaders
+    GET /api/home-runs                  the latest day's home runs, or the last few
+    GET /api/home-runs/leaders          every home run by the season's top five
+                                        days' when that is too few to show
     GET /api/players                    everyone on a roster, for player search
     GET /api/players/summary?ids=1,2    overall and top rating, for search results
     GET /api/players/ratings            every player's ratings and every club's
@@ -62,6 +65,7 @@ import forecast_board as forecast_board_mod
 import forecast_pitching as forecast_pitching_mod
 import forecast_war as forecast_war_mod
 import game_statcast
+import home_runs
 import leaders as leaders_mod
 import live_standings
 import mlb_api
@@ -86,6 +90,9 @@ SCHEDULE_STALE_MAX = 900.0  # ...and how long we will keep serving it if upstrea
 # scoreboard -- and, like it, kept servable when upstream is down.
 LEADERS_TTL = 600.0
 LEADERS_STALE_MAX = 21600.0   # 6h
+
+# The home page's home runs change once a day, when the last game ends.
+HOME_RUNS_TTL = 600.0
 
 # The board is always BUILT at this depth and sliced per request, so the home
 # page's top five and the full page's fifty come out of one cache entry and one
@@ -171,6 +178,8 @@ _player_cache: dict[tuple[int, int], tuple[float, dict]] = {}
 _players_cache: dict[int, tuple[float, list]] = {}
 _snapshot_cache: dict[int, tuple[float, dict]] = {}
 _hits_cache: dict[tuple[int, int], tuple[float, list]] = {}
+_home_runs_caches: dict[str, tuple[dict[date, tuple[float, dict]], threading.Lock]] = {
+    "recent": ({}, threading.Lock()), "leaders": ({}, threading.Lock())}
 
 
 def _remember(cache: dict, key, value) -> None:
@@ -256,6 +265,30 @@ def _leaders(season: int):
         raise
     _leaders_cache[season] = (now, data)
     return data, 0.0
+
+
+def _home_runs(make, as_of: date):
+    """home_runs.recent or home_runs.leaders for a day, cached, and the age of
+    what we return; stale beats nothing."""
+    cache, lock = _home_runs_caches[make.__name__]
+    with lock:  # one visitor does the fetching; the rest wait for the answer
+        hit = cache.get(as_of)
+        now = time.monotonic()
+        if hit and now - hit[0] < HOME_RUNS_TTL:
+            return hit[1], 0.0
+        try:
+            data = make(as_of)
+        except Exception as exc:
+            # Yesterday's answer will do if today's has never been fetched.
+            hit = hit or max(cache.values(), key=lambda v: v[0], default=None)
+            if hit:
+                age = now - hit[0]
+                sys.stderr.write("[home-runs] %s refresh failed (%s); serving cache %.0fs old\n"
+                                 % (make.__name__, type(exc).__name__, age))
+                return hit[1], age
+            raise
+        _remember(cache, as_of, data)
+        return data, 0.0
 
 
 def _slice_leaders(data: dict, per: int) -> dict:
@@ -652,6 +685,11 @@ def _build_stat_sheet(season: int) -> dict:
 def _warm(season: int) -> None:
     """Have everything ready before the first visitor asks: card ratings, then
     the page, then the seasons behind the projections."""
+    for make in (home_runs.recent, home_runs.leaders):
+        try:
+            _home_runs(make, _baseball_today())  # a few seconds, and the first thing anyone sees
+        except Exception as exc:
+            sys.stderr.write(f"[home-runs] {make.__name__} warm-up failed: {type(exc).__name__}\n")
     ratings_mod.warm(season)
     BOARD.get(season)
     forecast_mod.warm(season)
@@ -823,6 +861,16 @@ class Handler(BaseHTTPRequestHandler):
                     payload["stale"] = True
                     payload["ageSeconds"] = round(age)
                 return self._json(payload)
+
+            if path in ("/api/home-runs", "/api/home-runs/leaders"):
+                make = home_runs.leaders if path.endswith("/leaders") else home_runs.recent
+                data, age = _home_runs(make, _as_of(query))
+                payload = dict(data)
+                if age:
+                    payload["stale"] = True
+                    payload["ageSeconds"] = round(age)
+                plain = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                return self._encoded_json(plain, gzip.compress(plain))  # the leaders': 38 KB to 6
 
             if path == "/api/players":
                 return self._json({"players": _players(_season(query))})

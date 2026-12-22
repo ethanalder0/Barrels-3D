@@ -23,7 +23,7 @@ import { atBatAtPitch } from '../replay/follow.js';
  */
 export default function LiveGameScreen() {
   const { state, actions } = useAppState();
-  const { atBats, ready, mode, error, game, players } = useLiveData();
+  const { atBats, ready, mode, error, game, noGames, players } = useLiveData();
   const selected = atBats.find((a) => a.id === state.selectedAtBatId) ?? atBats[0] ?? null;
 
   /* One pitch of it, when a game leader picked one (its fastest pitch, its
@@ -65,9 +65,19 @@ export default function LiveGameScreen() {
           {error ? ` (${error})` : ''}. Run <code>python server/app.py</code> for real games.
         </p>
       )}
-      {!ready && mode !== 'demo' && <p className="notice">Connecting to the live feed…</p>}
+      {!ready && mode !== 'demo' && (noGames ? (
+        <p className="notice">
+          No games {state.scoreboardDate ? 'that day' : 'today'}.{' '}
+          <button type="button" className="linkish live__togames" onClick={() => actions.navigate('games')}>
+            Find an earlier game
+          </button>{' '}
+          to watch its replays.
+        </p>
+      ) : (
+        <p className="notice">Connecting to the live feed…</p>
+      ))}
 
-      <Scorebug />
+      {!noGames && <Scorebug />}
 
       <div className="live__body">
         {/* The numbers sit flush under the stage, so the two read as one. */}

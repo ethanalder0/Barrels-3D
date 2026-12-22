@@ -497,10 +497,8 @@ skintones.html     dev-only picker: a skin tone per player, one headshot at a ti
   sharing them on their own.
 - **Typefaces:** [Archivo](https://fonts.google.com/specimen/Archivo),
   [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed),
-  [Newsreader](https://fonts.google.com/specimen/Newsreader),
-  [IBM Plex Sans Condensed](https://fonts.google.com/specimen/IBM+Plex+Sans+Condensed)
-  and [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono), all
-  under the SIL Open Font License.
+  and [Besley](https://fonts.google.com/specimen/Besley), all under the SIL
+  Open Font License.
 - **Skin tone reference:** the [Monk Skin Tone Scale](https://skintone.google)
   by Ellis Monk (Google), under CC BY 4.0, used as the swatches in the picker.
 - **3D:** [Three.js](https://threejs.org). **UI:** [React](https://react.dev) and

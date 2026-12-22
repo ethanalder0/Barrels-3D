@@ -58,12 +58,14 @@ jobs:
           npm run selftest:players
           npm run selftest:report
           npm run selftest:url
+          npm run selftest:homefield
           pip install -r server/requirements.txt
           python server/selftest.py
           python server/ratingstest.py
           python server/forecasttest.py
           python server/situationtest.py
           python server/livetest.py
+          python server/homerunstest.py
 
       - name: Skip deploy (Heroku not configured)
         if: env.HEROKU_APP == '' || env.HEROKU_API_KEY == ''

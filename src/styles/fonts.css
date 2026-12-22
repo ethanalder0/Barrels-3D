@@ -6,7 +6,8 @@
      Barlow Condensed   the big stuff — names, ratings, stat values. Condensed
                         is what lets a 32px name fit across a 388px card.
      Archivo            the small stuff — every uppercase, letter-spaced label.
-                        Holds its shape at 7.5px where most faces mush.
+                        Holds its shape at 7.5px where most faces mush. The page's own
+                        text is set in it too (tokens.css).
 
    Served from `public/fonts/` rather than fonts.googleapis.com. The rest of the
    app deliberately ships no external assets (see Icons.jsx — no icon font, no

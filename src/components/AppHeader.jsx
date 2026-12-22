@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import { connectionLabel } from '../state/connectionLabel.js';
@@ -18,7 +19,7 @@ const NAV = [
 // going blank on a page that has no tab of its own.
 const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats' };
 
-/* Feed tone → chip variant. Live is the red fill; anything still waiting on
+/* Feed tone → chip variant. Live is the yellow fill; anything still waiting on
    the feed gets the amber dot; settled states (final, pre-game) are a plain
    outline. */
 const CHIP = {
@@ -28,17 +29,32 @@ const CHIP = {
   muted: 'chip',
 };
 
+/** Whether the page is at its very top. */
+function useAtTop() {
+  const [atTop, setAtTop] = useState(() => window.scrollY < 8);
+  useEffect(() => {
+    const onScroll = () => setAtTop(window.scrollY < 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return atTop;
+}
+
 export default function AppHeader() {
   const { state, actions } = useAppState();
-  const { mode, connection, replay } = useLiveData();
-  const status = connectionLabel({ mode, connection, replay });
+  const { mode, connection, replay, noGames } = useLiveData();
+  const status = connectionLabel({ mode, connection, replay, noGames, today: !state.scoreboardDate });
   const currentNav = NAV_PARENT[state.screen] ?? state.screen;
 
+  // On Home the field runs up under the header, until the page is scrolled.
+  const overField = useAtTop() && state.screen === 'home';
+
   return (
-    <header className="appbar">
+    <header className="appbar" data-over-field={overField || undefined}>
       <div className="appbar__inner">
         <button type="button" className="wordmark" onClick={() => actions.navigate('home')}>
-          Barrels<em>3D</em>
+          Barrels 3D
         </button>
 
         <nav className="appbar__nav" aria-label="Primary">

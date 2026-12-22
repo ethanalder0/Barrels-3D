@@ -65,7 +65,7 @@ export default function LiveStandings({ live, onPreseason }) {
             {live.gamesPlayed.toLocaleString()} games played · {live.gamesRemaining.toLocaleString()} to go
           </span>
           <button type="button" className="btn btn--ghost lstand__pre" onClick={() => onPreseason(null)}>
-            {live.season} preseason projections <span aria-hidden="true">→</span>
+            {live.season} preseason projections
           </button>
         </div>
       </div>

@@ -89,7 +89,7 @@ export default function SplashScreen() {
               only — without it the accessible name reads "Barrels3D". */}
           <h1 className="splash__wordmark" aria-label="Barrels 3D">
             <span>Barrels</span>
-            <span className="dim">3D</span>
+            <span>3D</span>
           </h1>
           <p className="splash__tagline">
             Every at-bat, rebuilt in three dimensions.

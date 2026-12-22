@@ -5,8 +5,9 @@
  * non-component exports out of LiveDataProvider.jsx keeps Fast Refresh working
  * for the provider during development.
  */
-export function connectionLabel({ mode, connection, replay }) {
+export function connectionLabel({ mode, connection, replay, noGames, today = true }) {
   if (mode === 'demo') return { text: 'Demo data', tone: 'muted' };
+  if (noGames) return { text: today ? 'No games today' : 'No games', tone: 'muted' };
   if (replay?.replay && connection !== 'closed') return { text: 'Replay', tone: 'live' };
 
   switch (connection) {

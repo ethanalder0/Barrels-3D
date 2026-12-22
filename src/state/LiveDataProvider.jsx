@@ -122,6 +122,8 @@ export function LiveDataProvider({ children }) {
     hydratedRef.current = false;
     setSnapshot(null);
     setPlays([]);
+    // Not in demo mode, which has no connection to wait for.
+    setConnection((now) => (now === 'offline' ? now : 'connecting'));
   }, [scoreboardDate]);
 
   /* Point the app at a real gamePk once the scoreboard lands: prefer the game
@@ -268,9 +270,14 @@ export function LiveDataProvider({ children }) {
     const game =
       resolved?.game ?? list.find((g) => g.id === state.selectedGameId) ?? null;
 
+    const gamesReady = games != null && gamesDate === scoreboardDate;
     return {
       mode,
       connection,
+      // Whether `games` is for the day asked for, not the one before it.
+      gamesReady,
+      // A day off, with no game to be connected to.
+      noGames: mode === 'live' && gamesReady && !list.length && !gamePk,
       error,
       replay: replayOptions,
       stale,
@@ -287,7 +294,8 @@ export function LiveDataProvider({ children }) {
       plays,
       ready: Boolean(resolved),
     };
-  }, [mode, connection, error, replayOptions, stale, games, resolved, plays, state.selectedGameId]);
+  }, [mode, connection, error, replayOptions, stale, games, gamesDate, scoreboardDate, gamePk, resolved, plays,
+    state.selectedGameId]);
 
   return <LiveDataContext.Provider value={value}>{children}</LiveDataContext.Provider>;
 }

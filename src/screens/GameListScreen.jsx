@@ -7,12 +7,13 @@ import { teamFor } from '../data/teamStyle.js';
 import TeamLogo from '../components/TeamLogo.jsx';
 import { loserOf } from '../data/gameStatus.js';
 
-/* Three columns, always in this order, so the page is scanned the same way
-   every day: what is on, what is coming, what is done. */
+/* A column for each, always in this order, so the page is scanned the same way
+   every day: what is on, what is coming, what is done. One with no games is
+   left out, and the rest share its room: a past day is all finals. */
 const SECTIONS = [
-  { id: 'live', label: 'Live now', none: 'Nothing in progress.' },
-  { id: 'scheduled', label: 'Upcoming', none: 'Nothing still to start.' },
-  { id: 'final', label: 'Final', none: 'Nothing finished yet.' },
+  { id: 'live', label: 'Live now' },
+  { id: 'scheduled', label: 'Upcoming' },
+  { id: 'final', label: 'Final' },
 ];
 
 /* Local calendar days, not UTC ones. `toISOString()` is a day out for anyone
@@ -28,7 +29,7 @@ function shiftDay(iso, delta) {
 
 const dayOf = (iso, opts) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, opts);
 
-/** The scoreboard for any day: three columns of game cards, or an empty day. */
+/** The scoreboard for any day: a column of game cards for each section, or an empty day. */
 export default function GameListScreen() {
   const { state, actions } = useAppState();
   const { games, mode, error, stale } = useLiveData();
@@ -121,6 +122,7 @@ export default function GameListScreen() {
               games.filter((g) => g.status === section.id),
               state.favorites,
             );
+            if (!list.length) return null;
 
             return (
               <section className="games__col" key={section.id} aria-label={section.label}>
@@ -129,21 +131,17 @@ export default function GameListScreen() {
                   <span className="games__rule" aria-hidden="true" />
                   <span className="u-num">{list.length}</span>
                 </h2>
-                {list.length === 0 ? (
-                  <p className="games__none">{section.none}</p>
-                ) : (
-                  <div className="games__stack">
-                    {list.map((game) => (
-                      <GameCard
-                        key={game.id}
-                        game={game}
-                        current={game.id === state.selectedGameId}
-                        favorite={isFavoriteGame(game, state.favorites)}
-                        onSelect={() => actions.selectGame(game.id)}
-                      />
-                    ))}
-                  </div>
-                )}
+                <div className="games__stack">
+                  {list.map((game) => (
+                    <GameCard
+                      key={game.id}
+                      game={game}
+                      current={game.id === state.selectedGameId}
+                      favorite={isFavoriteGame(game, state.favorites)}
+                      onSelect={() => actions.selectGame(game.id)}
+                    />
+                  ))}
+                </div>
               </section>
             );
           })}
@@ -224,7 +222,7 @@ function GameCard({ game, current, favorite, onSelect }) {
           <span className="gcard__cta gcard__cta--on">Watching</span>
         ) : (
           <span className="gcard__cta">
-            {ACTION[game.status] ?? 'Open'} <span aria-hidden="true">→</span>
+            {ACTION[game.status] ?? 'Open'}
           </span>
         )}
       </span>

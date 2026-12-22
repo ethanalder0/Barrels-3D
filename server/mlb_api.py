@@ -89,6 +89,42 @@ def get_live_feed(game_pk: int, timecode: str | None = None) -> dict:
     return resp.json()
 
 
+def get_schedule_days(start, end) -> dict:
+    """The schedule between two dates, cut down to which games were played and
+    whether each is over: 200 days is about 100 KB, not many megabytes."""
+    resp = session().get(f"{BASE}/v1/schedule", timeout=TIMEOUT, params={
+        "sportId": 1, "startDate": str(start), "endDate": str(end),
+        "fields": "dates,date,games,gamePk,gameType,status,abstractGameState"})
+    resp.raise_for_status()
+    return resp.json()
+
+
+HOME_RUN_FIELDS = (
+    "gameData,venue,name,teams,away,home,abbreviation,liveData,plays,allPlays,atBatIndex,"
+    "result,eventType,about,halfInning,matchup,batter,id,fullName,playEvents,hitData,"
+    "launchSpeed,launchAngle,totalDistance,trajectory,coordinates,coordX,coordY"
+)
+
+
+def get_home_run_feed(game_pk: int) -> dict:
+    """A game's feed with only what home_runs.py reads."""
+    resp = session().get(f"{BASE}/v1.1/game/{game_pk}/feed/live",
+                         params={"fields": HOME_RUN_FIELDS}, timeout=TIMEOUT)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def get_home_run_leaders(season: int, limit: int) -> list[dict]:
+    """The season's home run leaders, everyone eligible. Empty before Opening Day.
+    A traded player has one row, with both clubs' home runs in it."""
+    resp = session().get(f"{BASE}/v1/stats", timeout=TIMEOUT, params={
+        "stats": "season", "group": "hitting", "season": season, "sportId": 1, "gameType": "R",
+        "playerPool": "All", "sortStat": "homeRuns", "order": "desc", "limit": limit})
+    resp.raise_for_status()
+    stats = resp.json().get("stats") or []
+    return (stats[0].get("splits") if stats else []) or []
+
+
 def get_timestamps(game_pk: int) -> list[str]:
     """Every snapshot timecode recorded for a game, oldest first."""
     url = f"{BASE}/v1.1/game/{game_pk}/feed/live/timestamps"

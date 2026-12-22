@@ -14,12 +14,11 @@
     "selftest:search": "node src/data/playerSearch.selftest.js",
     "selftest:players": "node src/data/playerBoard.selftest.js",
     "selftest:report": "node src/data/ratingsReport.selftest.js",
-    "selftest:url": "node src/state/urlState.selftest.js"
+    "selftest:url": "node src/state/urlState.selftest.js",
+    "selftest:homefield": "node src/data/homeField.selftest.js"
   },
   "dependencies": {
-    "@fontsource-variable/newsreader": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
+    "@fontsource-variable/besley": "^5.3.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.185.1"

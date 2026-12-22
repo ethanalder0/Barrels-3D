@@ -92,6 +92,22 @@ export async function fetchLeaders({ season, per, signal } = {}) {
 }
 
 /**
+ * The latest finished day's home runs, longest first, for the home page's
+ * field; a few days' worth when one day had too few. Changes once a day.
+ */
+export function fetchHomeRuns(opts) {
+  return getJSON('/home-runs', opts);
+}
+
+/**
+ * The season's top five home run hitters and every one they hit:
+ * `{ season, leaders: [{ playerId, name, count, homeRuns }] }`.
+ */
+export function fetchHomeRunLeaders(opts) {
+  return getJSON('/home-runs/leaders', opts);
+}
+
+/**
  * Everyone on a roster, for player search. Asked for once per page load, on the
  * first focus of a search box -- 118 KB nobody should pay for until they search.
  */

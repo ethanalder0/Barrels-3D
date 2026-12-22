@@ -133,7 +133,7 @@ export default function PlayersScreen() {
             {clubs ? 'Every club, rated by the players it has used.' : 'Every rated big leaguer, found by what he can do.'}
           </p>
           <button type="button" className="players__how" onClick={() => actions.navigate('ratings')}>
-            How Overall works <span aria-hidden="true">→</span>
+            How Overall works
           </button>
         </div>
         <div className="page-head__aside players__aside">
@@ -338,7 +338,7 @@ function Results({ board, view, scale, found, stat, sheet, sheetError, onChange,
             <button key={way.label} type="button" className="pempty__way" onClick={() => onChange(way.patch)}>
               <span>{way.label}</span>
               <span className="pempty__count">
-                {way.count} {way.count === 1 ? 'player' : 'players'} <span aria-hidden="true">→</span>
+                {way.count} {way.count === 1 ? 'player' : 'players'}
               </span>
             </button>
           ))}

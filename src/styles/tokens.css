@@ -1,25 +1,31 @@
 /* ---------------------------------------------------------------------------
-   Design tokens — Barrels 3D, "Scorecard" direction.
+   Design tokens: Barrels 3D, "Day game" direction.
 
-   The app reads like the sports section of a broadsheet: newsprint paper, ink
-   rules instead of rounded cards, one press-red accent. Everything colour-ish
-   lives here as a custom property, and the dark ("ink") theme below swaps the
-   same names 1:1, so no component names a colour directly.
+   The colors come out of the replay itself: the page is its hazy lavender sky,
+   the text the dark green of the outfield wall, links the infield clay, and the
+   one bright color is the yellow of the foul poles. The dark theme below is the
+   same park at night. Everything color-ish lives here as a custom property and
+   the dark theme swaps the same names 1:1, so no component names a color.
 
-   The scorecard set (--c-paper, --c-ink, --c-hair, --c-red) is what the
-   chrome is written against. The older names are kept and pointed at it, so
-   the replay HUD, the interludes and anything else not restyled by hand
-   follows the palette without edits.
+   Yellow is only ever a fill or a mark (the current tab, a live chip, the
+   longest home run), never text on the page: it cannot be read on lavender.
 --------------------------------------------------------------------------- */
 
 :root {
-  /* --- Scorecard palette -------------------------------------------------- */
-  --c-paper: #f3efe6; /* page */
-  --c-paper-2: #e9e3d6; /* count chips, wells */
-  --c-ink: #17150f; /* text, heavy rules, filled controls */
-  --c-muted: #5a554c; /* secondary text, inactive nav */
-  --c-hair: rgba(23, 21, 15, 0.16); /* row dividers */
-  --c-red: #c23a22; /* the one accent */
+  /* --- Palette ------------------------------------------------------------ */
+  --c-paper: #eeebf6; /* page: the sky */
+  --c-paper-2: #dcd7ea; /* count chips, wells */
+  --c-ink: #0c2a1e; /* text, heavy rules, filled controls: the wall */
+  --c-muted: #4b5a5c; /* secondary text, inactive nav */
+  --c-hair: rgba(12, 42, 30, 0.16); /* row dividers */
+  --c-clay: #8d4526; /* links and marked text */
+  --c-pole: #f7c61f; /* the current tab, live, the longest home run */
+  --c-on-pole: #0c2a1e; /* text on it, in both themes */
+  --c-halo: #b9a4cf; /* sky behind names on the home field */
+  --c-turf: #0f3a28; /* the band of games on Home, in both themes */
+  --c-turf-text: #ffffff;
+  --c-turf-muted: #b3cabf;
+  --c-turf-line: rgba(255, 255, 255, 0.16);
   --c-amber: #c9a227; /* "connecting" dot */
   --c-final: #e8b24a; /* "Final" over the replay */
 
@@ -27,27 +33,27 @@
   --c-bg: var(--c-paper);
   --c-surface: var(--c-paper); /* no cards: panels sit on the page itself */
   --c-surface-sunken: var(--c-paper-2);
-  --c-surface-raised: #f8f5ee; /* menus / modals */
+  --c-surface-raised: #f8f6fc; /* menus / modals */
 
   /* --- Line work --------------------------------------------------------- */
   --c-line: var(--c-hair);
-  --c-line-strong: rgba(23, 21, 15, 0.4);
+  --c-line-strong: rgba(12, 42, 30, 0.45);
 
   /* --- Type -------------------------------------------------------------- */
   --c-text: var(--c-ink);
   --c-text-muted: var(--c-muted);
-  --c-text-faint: #6b665c; /* tertiary; still clears 4.5:1 on paper */
+  --c-text-faint: #55625f; /* tertiary; still clears 4.5:1 on paper */
   --c-text-on-accent: var(--c-paper);
 
   /* --- Accents ----------------------------------------------------------- */
-  --c-accent: var(--c-red);
-  --c-accent-hover: #a5301b;
-  --c-accent-soft: #e8cfc4;
+  --c-accent: var(--c-clay);
+  --c-accent-hover: #6f3319;
+  --c-accent-soft: #f3dc8a;
   --c-accent-softer: var(--c-paper-2);
 
   /* --- Baseball semantics ------------------------------------------------- */
-  --c-seam: var(--c-red);
-  --c-live: var(--c-red);
+  --c-seam: #a5372a; /* the stitching on a ball is still red */
+  --c-live: var(--c-pole);
   --c-leather: #e9d9c1;
 
   /* --- Status ------------------------------------------------------------ */
@@ -87,11 +93,11 @@
      Four tiers of the 0-100 percentile scale on a player card. Warm rather
      than a red/blue heat scale: press red reads as "elite", and the two middle
      tiers sit on tan so a card full of average players still looks calm. */
-  --c-rating-elite: #b4483c; /* 80+  */
+  --c-rating-elite: #a5372a; /* 80+  */
   --c-rating-good: #a97c50;  /* 60-79 */
   --c-rating-avg: #c3ab8a;   /* 40-59 */
   --c-rating-low: #cbbda9;   /* under 40 */
-  --c-rating-track: #e4ddcd;
+  --c-rating-track: #d3cee3;
 
   /* The wheel's three groups, for rules on the page. The wheel itself keeps the
      card's fixed colours; these lift on the dark page where those would vanish. */
@@ -100,13 +106,13 @@
   --c-group-fielding: #8a3d32;
 
   /* --- Surfaces that were hardcoded before dark mode ---------------------- */
-  --c-glow: var(--c-paper);                 /* no glow: newsprint is flat */
-  --c-glow-fade: rgba(243, 239, 230, 0);
+  --c-glow: var(--c-paper);                 /* no glow */
+  --c-glow-fade: rgba(238, 235, 246, 0);
   --c-appbar-bg: var(--c-paper);            /* opaque, ruled off below */
-  --c-scrim: rgba(23, 21, 15, 0.45);        /* behind modals */
-  --c-glass: rgba(243, 239, 230, 0.85);     /* the splash hint pill */
+  --c-scrim: rgba(12, 42, 30, 0.5);        /* behind modals */
+  --c-glass: rgba(238, 235, 246, 0.88);     /* the splash hint pill */
   --c-knob: var(--c-paper);                 /* switch handle */
-  --c-drop: rgba(74, 56, 36, 0.2);          /* drop-shadow on the swing art */
+  --c-drop: rgba(12, 42, 30, 0.2);          /* drop-shadow on the swing art */
 
   /* Text drawn ON a filled swatch (the strike-zone dots). These need their own
      names because the fills invert between themes: seam is dark in light mode
@@ -119,12 +125,12 @@
   --focus-ring: 0 0 0 2px var(--c-paper), 0 0 0 4px var(--c-focus);
 
   /* --- Depth: none. Rules carry the structure, not shadows. ---------------
-     Kept as names so existing rules resolve. Menus and the player modal get a
-     hard offset drop so they still read as lifted off the page. */
+     Kept as names so existing rules resolve. Only a window over the page (the
+     player modal, a menu that covers a table) is lifted off it. */
   --shadow-xs: none;
   --shadow-sm: none;
-  --shadow-md: 4px 4px 0 rgba(23, 21, 15, 0.12);
-  --shadow-lg: 6px 6px 0 rgba(23, 21, 15, 0.18);
+  --shadow-md: none;
+  --shadow-lg: 0 12px 32px rgba(12, 42, 30, 0.25);
 
   /* --- Radii: square everywhere. Discs and dots use 50% directly. --------- */
   --r-sm: 0;
@@ -145,12 +151,13 @@
   --s-9: 96px;
 
   /* --- Type ----------------------------------------------------------------
-     Display: Newsreader. UI: Plex Sans Condensed. Figures: Plex Mono. All
-     self-hosted through Fontsource (imported in main.jsx), like the card faces:
-     nothing is fetched from a font CDN. */
-  --font-display: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
-  --font-sans: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --font-num: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+     Headings: Besley, a heavy slab like the lettering on a scoreboard or an old
+     ticket. Everything else: Archivo, with figures that line up in columns
+     (base.css). Both self-hosted, Besley through Fontsource (main.jsx) and
+     Archivo with the card faces (fonts.css): nothing comes from a font CDN. */
+  --font-display: 'Besley Variable', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Archivo', system-ui, -apple-system, sans-serif;
+  --font-num: var(--font-sans);
 
   --t-xs: 0.6875rem; /* 11 */
   --t-sm: 0.8125rem; /* 13 */
@@ -197,32 +204,34 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Dark theme ("ink").
+   Dark theme: a night game.
 
    Opt-in only: App.jsx stamps data-theme="dark" on <html> when the setting is
    on. Deliberately not wired to prefers-color-scheme, because the setting
    ships OFF by default and a media query would override that for anyone whose
    OS is dark.
 
-   The scorecard palette swapped 1:1 — paper goes to ink and ink to paper — so
-   every alias above follows on its own.
+   The page takes the replay's night sky, and every alias above follows on its
+   own.
 --------------------------------------------------------------------------- */
 
 :root[data-theme='dark'] {
-  --c-paper: #16130e;
-  --c-paper-2: #2a251c;
-  --c-ink: #eee6d6;
-  --c-muted: #a8a091;
-  --c-hair: rgba(238, 230, 214, 0.14);
-  --c-red: #e86246;
+  --c-halo: #0a0f26;
+  --c-paper: #0f1430;
+  --c-paper-2: #1f2648;
+  --c-ink: #eceaf6;
+  --c-muted: #a9aeca;
+  --c-hair: rgba(236, 234, 246, 0.15);
+  --c-clay: #eda679;
 
-  --c-surface-raised: #211d16;
-  --c-line-strong: rgba(238, 230, 214, 0.4);
-  --c-text-faint: #9a9284;
+  --c-surface-raised: #182040;
+  --c-line-strong: rgba(236, 234, 246, 0.42);
+  --c-text-faint: #979dbb;
 
-  --c-accent-hover: #f07a60;
-  --c-accent-soft: #4a2a20;
-  --c-leather: #3a2f24;
+  --c-accent-hover: #f6bf9b;
+  --c-accent-soft: #5a4a14;
+  --c-seam: #ee7e69;
+  --c-leather: #2c3154;
 
   --c-good: #83b788;
   --c-warn: #dda85f;
@@ -230,21 +239,20 @@
   /* The two lower rating tiers have to lift off the dark page the way the
      accents do; left at their light-theme values they read as darker than the
      track they sit in, and a weak ability looked like an empty bar. */
-  --c-rating-elite: #e86246;
+  --c-rating-elite: #ee7e69;
   --c-rating-good: #cc9d66;
-  --c-rating-avg: #8a7357;
-  --c-rating-low: #5f5142;
-  --c-rating-track: #2a251c;
+  --c-rating-avg: #93806a;
+  --c-rating-low: #6b6472;
+  --c-rating-track: #262d50;
   --c-group-hitting: #7ea6cc;
   --c-group-running: #d9a441;
   --c-group-fielding: #c9806f;
   --c-on-seam: #2a1512; /* seam lifts to a light red here, so the label darkens */
 
-  --c-glow-fade: rgba(22, 19, 14, 0);
+  --c-glow-fade: rgba(15, 20, 48, 0);
   --c-scrim: rgba(0, 0, 0, 0.6);
-  --c-glass: rgba(33, 29, 22, 0.85);
+  --c-glass: rgba(24, 32, 64, 0.88);
   --c-drop: rgba(0, 0, 0, 0.5);
 
-  --shadow-md: 4px 4px 0 rgba(0, 0, 0, 0.45);
-  --shadow-lg: 6px 6px 0 rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
 }

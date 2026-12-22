@@ -21,6 +21,8 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Figures share one width, so scores and stats line up down a column. */
+  font-variant-numeric: tabular-nums;
 }
 
 h1,
@@ -32,14 +34,15 @@ figure {
   margin: 0;
 }
 
-/* Headings are set in the masthead serif; UI copy stays condensed sans. */
+/* Headings are the slab; everything else is the sans. */
 h1,
 h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  font-variant-numeric: normal;
+  letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
@@ -94,14 +97,11 @@ a {
   border: 0;
 }
 
-/* The mono kicker above a headline, in press red. */
+/* A line that places the headline under it: whose game, which season. */
 .u-kicker {
-  font-family: var(--font-num);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--c-red);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-muted);
 }
 
 /* Keeps a compound ("at-bat") from breaking at its hyphen in a headline. */
@@ -133,9 +133,7 @@ a {
   padding: 0 var(--s-5);
   border-radius: 0;
   font-size: var(--t-md);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 700;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
@@ -153,7 +151,8 @@ a {
 }
 
 .btn--primary:hover {
-  background: var(--c-red);
+  background: var(--c-pole);
+  color: var(--c-on-pole);
 }
 
 .btn--ghost {
@@ -170,13 +169,12 @@ a {
 .btn--sm {
   height: 30px;
   padding: 0 var(--s-3);
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  font-size: 14px;
 }
 
 /* --- Chips / pills ----------------------------------------------------- */
 
-/* Outlined mono label. Variants: --live (red fill), --red (red outline),
+/* Outlined label. Variants: --live (yellow fill), --red (clay outline),
    --count (filled paper-2 tally), --ink (ink fill). */
 .chip {
   display: inline-flex;
@@ -188,23 +186,20 @@ a {
   border-radius: 0;
   background: transparent;
   color: var(--c-ink);
-  font-family: var(--font-num);
-  font-size: var(--t-xs);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .chip--live {
-  background: var(--c-red);
-  border-color: var(--c-red);
-  color: var(--c-paper);
+  background: var(--c-pole);
+  border-color: var(--c-pole);
+  color: var(--c-on-pole);
 }
 
 .chip--red {
-  border-color: var(--c-red);
-  color: var(--c-red);
+  border-color: var(--c-clay);
+  color: var(--c-clay);
   font-weight: 600;
 }
 
@@ -214,7 +209,6 @@ a {
   border: none;
   background: var(--c-paper-2);
   font-weight: 600;
-  letter-spacing: 0;
 }
 
 .chip--ink {

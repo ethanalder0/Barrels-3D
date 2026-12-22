@@ -371,7 +371,7 @@ function Result({ id, player, scale, active, status, onHover, onPick, onJump }) 
               onJump(status);
             }}
           >
-            {status.label} <span aria-hidden="true">→</span>
+            {status.label}
           </button>
         )}
       </span>

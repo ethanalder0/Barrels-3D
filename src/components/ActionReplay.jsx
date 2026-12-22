@@ -25,7 +25,7 @@ import { scrollReplayIntoView } from './ReplayViewport.jsx';
  */
 export default function ActionReplay() {
   const { state, actions } = useAppState();
-  const { atBats, mode, connection } = useLiveData();
+  const { atBats, mode, connection, noGames } = useLiveData();
 
   const groups = useMemo(() => {
     const out = [];
@@ -120,9 +120,10 @@ export default function ActionReplay() {
       <div className="panel__body actionreplay__body">
         {atBats.length === 0 ? (
           <p className="actionreplay__empty">
-            {mode === 'connecting' || connection === 'connecting'
+            {noGames && 'Open a game to see its plays here.'}
+            {!noGames && (mode === 'connecting' || connection === 'connecting'
               ? 'Connecting to the feed…'
-              : 'No plays yet. Waiting for first pitch.'}
+              : 'No plays yet. Waiting for first pitch.')}
           </p>
         ) : (
           <>

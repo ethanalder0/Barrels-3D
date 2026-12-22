@@ -49,15 +49,16 @@ def _int(value):
     return None if n is None else int(n)
 
 
-def fetch(person_id: int, season: int) -> list[dict]:
-    """The rows Savant returns for one batter's regular-season hits."""
+def fetch(person_ids: int | list[int], season: int, events: str = HIT_EVENTS) -> list[dict]:
+    """The rows Savant returns for a batter's regular-season hits, or several batters'."""
+    batters = person_ids if isinstance(person_ids, list) else [person_ids]
     params = {
         "all": "true",
-        "hfAB": HIT_EVENTS,
+        "hfAB": events,
         "hfGT": "R|",
         "hfSea": f"{season}|",
         "player_type": "batter",
-        "batters_lookup[]": str(person_id),
+        "batters_lookup[]": [str(b) for b in batters],
         "type": "details",
     }
     resp = mlb_api.session().get(URL, params=params, timeout=max(mlb_api.TIMEOUT, 30))

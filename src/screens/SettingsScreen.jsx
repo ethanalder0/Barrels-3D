@@ -124,7 +124,7 @@ export default function SettingsScreen() {
 
           <Setting
             label="Dark mode"
-            hint="The ink edition: the same pages printed light on dark, with the red lifted to read on it."
+            hint="The park at night: the same pages, light on dark."
           >
             <Switch
               checked={s.theme === 'dark'}
