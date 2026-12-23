@@ -58,16 +58,17 @@ export const SHORT_LABELS = {
   depth: 'Depth',
 };
 
-/* One colour per group, from the card's own palette. `band` is the pale tint
+/* One color per group: the site's green, a light one and near-black, far enough
+   apart in lightness to tell from one another without the hue. `band` is the pale tint
    the likely range is drawn in -- solid rather than an opacity, so it never
    darkens where it crosses a ring -- and `text` is the value colour that reads
-   on the slice (dark ink on the gold). The rows below the wheel use the same
+   on the slice (black on the light green). The rows below the wheel use the same
    three, so the two read as one chart. */
 export const GROUP_STYLES = {
-  hitting: { name: 'Hitting', fill: '#17456f', band: '#c0cad1', text: '#ffffff' },
-  pitching: { name: 'Pitching', fill: '#17456f', band: '#c0cad1', text: '#ffffff' },
-  running: { name: 'Running', fill: '#c8922f', band: '#ecdab8', text: '#12304e' },
-  fielding: { name: 'Fielding', fill: '#8a3d32', band: '#dec8c1', text: '#ffffff' },
+  hitting: { name: 'Hitting', fill: '#08733a', band: '#bfe3cd', text: '#ffffff' },
+  pitching: { name: 'Pitching', fill: '#08733a', band: '#bfe3cd', text: '#ffffff' },
+  running: { name: 'Running', fill: '#6cbd8f', band: '#d5ecdf', text: '#000000' },
+  fielding: { name: 'Fielding', fill: '#1c2420', band: '#c6ccc9', text: '#ffffff' },
 };
 
 export const groupStyle = (group) => GROUP_STYLES[group] ?? GROUP_STYLES.hitting;
@@ -245,7 +246,13 @@ export default function RatingsWheel({ ratings, scale, compare = null }) {
           const theirs = valueOf(compare.attributes?.find((c) => c.key === a.key), scale);
           if (theirs == null) return null;
           const { a0, a1 } = slices[i];
-          return <path key={a.key} className="wheel__vs" d={rim(radius(theirs, scale), a0, a1)} />;
+          const d = rim(radius(theirs, scale), a0, a1);
+          return (
+            <g key={a.key}>
+              <path className="wheel__vs wheel__vs--casing" d={d} />
+              <path className="wheel__vs" d={d} />
+            </g>
+          );
         })}
 
       {attributes.map((a, i) => {
@@ -274,7 +281,7 @@ export default function RatingsWheel({ ratings, scale, compare = null }) {
                 y={fmt(tip.at[1])}
                 dy="0.36em"
                 textAnchor="middle"
-                style={tip.fill ? { fill: tip.fill } : undefined}
+                style={tip.fill ? { fill: tip.fill, stroke: g.fill } : undefined}
               >
                 {v}
               </text>
@@ -296,7 +303,7 @@ export default function RatingsWheel({ ratings, scale, compare = null }) {
         {overall ?? '—'}
       </text>
       <text className="wheel__ovrlabel" x={CX} y={CY + 11} textAnchor="middle">
-        OVR
+        overall
       </text>
     </svg>
   );

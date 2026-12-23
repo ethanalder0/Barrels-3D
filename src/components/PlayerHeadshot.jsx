@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { initialsFor, mlbHeadshotSrcSet, mlbHeadshotUrl } from '../data/headshots.js';
-import { teamVars } from '../data/teamStyle.js';
+import { hasOwnPhoto, initialsFor, mlbHeadshotSrcSet, mlbHeadshotUrl } from '../data/headshots.js';
+import { teamFor, teamVars } from '../data/teamStyle.js';
+import TeamLogo from './TeamLogo.jsx';
 
 /**
  * A player's official MLB headshot, addressed by id.
@@ -14,11 +15,13 @@ import { teamVars } from '../data/teamStyle.js';
  *   ready    the photo
  *   fallback initials in the club's colours — used when the id cannot address
  *            a headshot at all (offline stub players) or when the request
- *            genuinely fails
+ *            genuinely fails. The big cut-out shows the club's mark instead,
+ *            when he has a club.
  *
  * On why `onError` is not the whole story, see data/headshots.js: the CDN
- * answers 200 with a generic silhouette for an unknown id, so a missing player
- * is caught by the id check rather than by the error handler.
+ * answers 200 with a picture of nobody when it has none of him. The cut-out
+ * asks whether the photo is his (hasOwnPhoto) and waits for the answer, so the
+ * stand-in is never seen. Small spots do not ask: that is a request a row.
  */
 export default function PlayerHeadshot({
   playerId,
@@ -35,6 +38,8 @@ export default function PlayerHeadshot({
 }) {
   const src = mlbHeadshotUrl(playerId, { variant, width: size });
   const [status, setStatus] = useState(src ? 'loading' : 'fallback');
+  const cutout = variant === 'cutout';
+  const [his, setHis] = useState(cutout ? null : true); // null until known
 
   // Opening a second card reuses this component; without the reset the new
   // player would inherit the previous one's 'ready' and never show its own
@@ -43,10 +48,33 @@ export default function PlayerHeadshot({
     setStatus(src ? 'loading' : 'fallback');
   }, [src]);
 
+  useEffect(() => {
+    if (!cutout || !src) return undefined;
+    let current = true;
+    setHis(null);
+    hasOwnPhoto(playerId).then((own) => current && setHis(own));
+    return () => {
+      current = false;
+    };
+  }, [cutout, src, playerId]);
+
   const classes = `headshot headshot--${variant} ${className}`.trim();
   const style = { width: size, height: size, ...teamVars(teamAbbr) };
 
-  if (status === 'fallback') {
+  const club = cutout ? teamFor(teamAbbr) : null;
+  if (club && (status === 'fallback' || his === false)) {
+    return (
+      <span
+        className={`${className} ${className}--mark`.trim()}
+        data-same={club.inkDark === club.primary || undefined}
+        aria-hidden="true"
+      >
+        <TeamLogo abbr={teamAbbr} size={222} surface="dark" />
+      </span>
+    );
+  }
+
+  if (status === 'fallback' || his === false) {
     return (
       <span className={`${classes} headshot--initials`} style={style} aria-hidden="true">
         {initialsFor(name)}
@@ -56,7 +84,7 @@ export default function PlayerHeadshot({
 
   return (
     <span className={classes} style={style} data-status={status}>
-      {status === 'loading' && (
+      {(status === 'loading' || his == null) && (
         <span className="headshot__shimmer skeleton" aria-hidden="true" />
       )}
       <img
@@ -70,6 +98,7 @@ export default function PlayerHeadshot({
         loading={loading}
         fetchPriority={loading === 'eager' ? 'high' : 'auto'}
         decoding="async"
+        style={his == null ? { visibility: 'hidden' } : undefined}
         onLoad={() => setStatus('ready')}
         onError={() => setStatus('fallback')}
       />

@@ -74,6 +74,49 @@ export function mlbHeadshotSrcSet(playerId, options = {}) {
   return `${one} 1x, ${two} 2x`;
 }
 
+/* --- Is it a photo of him? -------------------------------------------------
+   The CDN answers 200 with a picture that is not the player in two cases: the
+   generic silhouette for someone it has no photo of, and, in the 2026-27
+   lockout, one home-plate graphic for nearly every active player (MLB takes
+   likenesses down while there is no agreement with the union).
+
+   Neither is worth a list of known files, which would be out of date the day
+   MLB drew a new one. The CDN sends each file's fingerprint (ETag), and lets a
+   page read it. An id that is nobody gives the silhouette's; two stars giving
+   the same one means a blanket graphic is up, and gives that. */
+const NOBODY = '1';
+const STARS = ['660271', '592450']; // Ohtani, Judge
+
+const fingerprints = new Map(); // id -> Promise<string | null>
+
+function fingerprint(playerId) {
+  const id = String(playerId).trim();
+  if (!fingerprints.has(id)) {
+    const asked = fetch(mlbHeadshotUrl(id), { method: 'HEAD' })
+      .then((res) => (res.ok ? res.headers.get('etag') : null))
+      .catch(() => null)
+      .then((tag) => {
+        if (tag == null) fingerprints.delete(id); // ask again next time
+        return tag;
+      });
+    fingerprints.set(id, asked);
+  }
+  return fingerprints.get(id);
+}
+
+/** Whether a photo's fingerprint is a stand-in's, given the silhouette's and the two stars'. */
+export function isStandIn(tag, nobody, [a, b]) {
+  if (tag == null) return false; // not known, so show what there is
+  return tag === nobody || (a != null && a === b && tag === a);
+}
+
+/** Resolves false when MLB would send a stand-in for him; true if it cannot be told. */
+export async function hasOwnPhoto(playerId) {
+  if (!isMlbPlayerId(playerId)) return false;
+  const [his, nobody, ...stars] = await Promise.all([playerId, NOBODY, ...STARS].map(fingerprint));
+  return !isStandIn(his, nobody, stars);
+}
+
 /** 'Rafael Devers' → 'RD'. The fallback when there is no usable id. */
 export function initialsFor(name) {
   if (!name) return '?';

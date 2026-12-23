@@ -288,7 +288,7 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
     <div className="pcards__slot" data-id={id} data-side={side} data-replaying={replay != null || undefined}>
       {onBack && other && (
         <button type="button" className="pcards__back" onClick={onBack}>
-          <span aria-hidden="true">←</span> Back to {other.name}
+          Back to {other.name}
         </button>
       )}
       <div className="modal__card--player" style={teamVars(player.teamAbbr)}>

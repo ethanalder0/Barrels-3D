@@ -13,10 +13,12 @@ import {
   liveStatus,
   matchPlayers,
   prepareIndex,
+  playerLine,
   positionLabel,
   overallTier,
   OVERALL_TIERS,
 } from './playerSearch.js';
+import { isStandIn } from './headshots.js';
 
 let failures = 0;
 
@@ -116,6 +118,19 @@ check('at the plate with no live games', atThePlate(index, [games[0]]).length ==
 check('a starter reads SP', positionLabel('P', 'SP') === 'SP');
 check('a reliever reads RP', positionLabel('P', 'RP') === 'RP');
 check('a pitcher with no role yet reads P', positionLabel('P', undefined) === 'P');
+check('the line under a name', playerLine({ team: 'Cubs', pos: 'CF', number: '4' }) === 'Cubs center fielder, #4');
+check('... without a number, or a club', playerLine({ team: 'Reds', pos: 'SP' }) === 'Reds starting pitcher'
+  && playerLine({ team: '', pos: 'C', number: '9' }) === 'Catcher, #9');
+check('... for a position with no name here', playerLine({ team: 'Mets', pos: 'XX' }) === 'Mets XX' && playerLine({}) === '');
+
+// Is the photo his? Fingerprints: his, an id that is nobody's, and two stars'.
+check('a photo of his own', !isStandIn('his', 'silhouette', ['ohtani', 'judge']));
+check('the silhouette is not him', isStandIn('silhouette', 'silhouette', ['ohtani', 'judge']));
+check('nor is a graphic both stars have', isStandIn('plate', 'silhouette', ['plate', 'plate']));
+check('a star’s own photo is his', !isStandIn('judge', 'silhouette', ['ohtani', 'judge']));
+check('his own photo while the graphic is up', !isStandIn('his', 'silhouette', ['plate', 'plate']));
+check('unknown shows what there is', !isStandIn(null, null, [null, null]) && !isStandIn('his', null, [null, null]));
+
 check('a hitter keeps his position', positionLabel('SS', 'SP') === 'SS' && positionLabel('TWP', 'RP') === 'TWP');
 check('50 is average', overallTier(50).label === 'Average');
 check('the tiers meet without a gap', overallTier(54).label === 'Average' && overallTier(55).label === 'Above average' && overallTier(80).label === 'Generational talent' && overallTier(79).label === 'Superstar');

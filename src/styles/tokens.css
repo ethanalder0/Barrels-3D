@@ -54,33 +54,23 @@
   --c-warn: #a5801a;
 
   /* --- Player card ---------------------------------------------------------
-     The card is the one component in the app that does NOT follow the page
-     palette or flip with the theme. It is meant to read as a physical object
-     sitting on top of the app — a printed trading card is navy-and-gold in a
-     dark room too — so it carries its own closed palette and is deliberately
-     excluded from the dark-theme block below. Everything here is scoped to the
-     card; nothing else consumes these.
+     A printed stamp laid on the page: white stock, black type and the site's
+     green, with the panel behind the player in his club's color (--team, from
+     teamVars). Paper does not go dark with the lights, so none of these are in
+     the dark-theme block below.
   ------------------------------------------------------------------------- */
-  --card-navy: #17456f;
-  --card-navy-deep: #0f2f50;
-  --card-navy-ink: #12304e;
-  --card-navy-ink-2: #18324e;
-  --card-gold: #d9a441;
-  --card-gold-pale: #f2dcae;
-  --card-gold-dark: #7d5c1c;
-  --card-stock: #f7f4ec;      /* the card stock itself */
-  --card-stock-2: #fbf9f3;    /* the back's writing surface */
-  --card-stock-3: #f2efe6;    /* tinted tiles and the footer */
-  --card-perf: #eceadf;       /* shows THROUGH the perforated edge */
-  --card-label: #6b6253;
-  --card-rule: rgba(28, 25, 23, 0.08);
-  --card-rule-dot: rgba(28, 25, 23, 0.18);
-  --card-photo-top: #2b2c2e;
-  --card-photo-mid: #1a1b1d;
-  --card-photo-bottom: #121314;
+  --card-paper: #ffffff;
+  --card-wash: #edf1ee; /* tracks, hovered rows */
+  --card-ink: #000000;
+  --card-muted: #5c5f63;
+  --card-hair: rgba(0, 0, 0, 0.13);
+  --card-line: rgba(0, 0, 0, 0.42);
+  --card-green: #08733a;
+  --card-on-green: #ffffff;
+  --card-red: #b8322a; /* below average, in the runs strips */
 
-  --font-card-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --font-card-label: 'Archivo', system-ui, -apple-system, sans-serif;
+  /* The replay's interludes, as on a broadcast. */
+  --font-hud: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
 
   /* --- Ability ratings ----------------------------------------------------
      Four tiers of the 0-100 percentile scale on a player card. Warm rather
@@ -93,10 +83,10 @@
   --c-rating-track: #dfe4e1;
 
   /* The wheel's three groups, for rules on the page. The wheel itself keeps the
-     card's fixed colours; these lift on the dark page where those would vanish. */
-  --c-group-hitting: #17456f;
-  --c-group-running: #c8922f;
-  --c-group-fielding: #8a3d32;
+     card's fixed colors; these lift on the dark page where those would vanish. */
+  --c-group-hitting: #08733a;
+  --c-group-running: #6cbd8f;
+  --c-group-fielding: #1c2420;
 
   /* --- Surfaces that were hardcoded before dark mode ---------------------- */
   --c-glow: var(--c-paper);                 /* no glow */
@@ -239,9 +229,9 @@
   --c-rating-avg: #93806a;
   --c-rating-low: #6b6472;
   --c-rating-track: #2a322f;
-  --c-group-hitting: #7ea6cc;
-  --c-group-running: #d9a441;
-  --c-group-fielding: #c9806f;
+  --c-group-hitting: #2f9c5f;
+  --c-group-running: #a3dfbd;
+  --c-group-fielding: #dfe5e2;
   --c-on-seam: #2a1512; /* seam lifts to a light red here, so the label darkens */
 
   --c-glow-fade: rgba(16, 20, 19, 0);

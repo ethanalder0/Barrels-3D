@@ -195,9 +195,10 @@ def player_index(people: list[dict], teams: dict, playing_time: dict | None = No
 def board_rows(people: list[dict], teams: dict, clubs: dict | None = None) -> list[dict]:
     """statsapi's roster list -> who the Players page lists, and on which club.
 
-    `clubs` is get_current_teams(), so a player's club here is the one on his
-    card. A minor-league affiliate is not in `teams`, which leaves him with no
-    club: he is still a rated player, but on no roster and in no team's numbers.
+    `clubs` is get_current_teams(): where each player is now. A minor-league
+    affiliate is not in `teams`, which leaves him with no club: he is still a
+    rated player, but on no roster and in no team's numbers. (His card says the
+    club he last played for in the majors, which is what it is about.)
     Without `clubs` (that lookup failed) the season list has to do.
     """
     rows = []
@@ -987,6 +988,24 @@ def snapshot(feed: dict) -> dict:
 
 # --- standalone player card -------------------------------------------------
 
+def _season_club(person: dict, is_pitcher: bool, teams: dict) -> dict:
+    """The big-league club he last played for this season; {} if he has not.
+
+    For someone whose own record now has him on a minor-league club. The card is
+    about his big-league season, so it goes by the club that was with. A traded
+    player's splits are his total, which names no club, then his latest first.
+    """
+    for group in ("pitching", "hitting") if is_pitcher else ("hitting", "pitching"):
+        for block in person.get("stats") or []:
+            if (block.get("group") or {}).get("displayName") != group:
+                continue
+            for split in block.get("splits") or []:
+                club = teams.get((split.get("team") or {}).get("id"))
+                if club:
+                    return club
+    return {}
+
+
 def player_card(person: dict, teams: dict | None = None) -> dict:
     """A player card for someone outside the current game.
 
@@ -1008,7 +1027,7 @@ def player_card(person: dict, teams: dict | None = None) -> dict:
 
     team = person.get("currentTeam") or {}
     # currentTeam omits the abbreviation, which is what the UI keys logos off.
-    resolved = (teams or {}).get(team.get("id")) or {}
+    resolved = (teams or {}).get(team.get("id")) or _season_club(person, is_pitcher, teams or {})
 
     return {
         "id": str(person.get("id") or ""),

@@ -1052,6 +1052,9 @@ class Server(ThreadingHTTPServer):
     """
 
     daemon_threads = True
+    # Connections allowed to wait to be picked up. The default, 5, turns people
+    # away: 200 at once had well over half refused, and none with this.
+    request_queue_size = 128
 
     def handle_error(self, request, client_address):
         exc = sys.exc_info()[1]

@@ -1,8 +1,7 @@
-import CardEdges from './CardEdges.jsx';
 import PlayerHeadshot from './PlayerHeadshot.jsx';
 import { IconClose } from './Icons.jsx';
 import { SHORT_LABELS, valueOf } from './RatingsWheel.jsx';
-import { OVERALL_TIERS, overallTier, positionLabel } from '../data/playerSearch.js';
+import { OVERALL_TIERS, overallTier, playerLine, positionLabel } from '../data/playerSearch.js';
 
 /* Overall is measured within a role: whose average is 50. */
 const ROLE_NOUN = { SP: 'starter', RP: 'reliever' };
@@ -44,19 +43,10 @@ export default function PlayerCardFront({
 
   return (
     <div className="pcard__front">
-      <CardEdges />
-
       <div className="pcard__photo">
-        {/* Repeating club text on the diagonal, the way a stamp's security
-            tint runs under the image. Real values only — no invented
-            "Premier" branding. */}
-        <WatermarkPattern
-          abbr={player.teamAbbr}
-          pos={pos}
-          season={season}
-        />
-
-        <span className="pcard__glow" aria-hidden="true" />
+        {/* His club, position and season on the diagonal, the way a stamp's
+            security tint runs under the image. */}
+        <WatermarkPattern words={[player.teamAbbr, pos, season]} />
 
         <PlayerHeadshot
           playerId={player.id}
@@ -65,8 +55,6 @@ export default function PlayerCardFront({
           size={300}
           className="pcard__shot"
         />
-
-        <span className="pcard__vignette" aria-hidden="true" />
 
         <button
           type="button"
@@ -105,17 +93,8 @@ export default function PlayerCardFront({
           </div>
         )}
 
-        {season && season.length === 4 && (
-          <div className="pcard__year" aria-hidden="true">
-            <span>{season.slice(0, 2)}</span>
-            <span>{season.slice(2)}</span>
-          </div>
-        )}
-
-        <span className="pcard__poslabel">{pos || ''}</span>
-
         <button type="button" className="pcard__flip pcard__flip--front" onClick={onFlip}>
-          Stats &amp; bio <span aria-hidden="true">⇄</span>
+          Stats and bio
         </button>
       </div>
 
@@ -124,9 +103,7 @@ export default function PlayerCardFront({
           <h3 id={nameId} className="pcard__name">
             {player.name}
           </h3>
-          <p className="pcard__team">
-            {[player.team, number && `#${number}`].filter(Boolean).join(' · ')}
-          </p>
+          <p className="pcard__team">{playerLine({ team: player.team, pos, number })}</p>
 
           <div className="pcard__ratings">
             {headline.map((key) => {
@@ -154,11 +131,12 @@ export default function PlayerCardFront({
 /* Twelve rows of repeated text, rotated together and clipped by the photo
    panel. Offsetting every third row keeps the columns from lining up into a
    grid, which is what makes it read as a printed tint rather than a table. */
-function WatermarkPattern({ abbr, pos, season }) {
-  const word = `${[abbr, pos, season].filter(Boolean).join(' · ')} · `;
-  if (!word.trim() || word.trim() === '·') return null;
+function WatermarkPattern({ words }) {
+  const shown = words.filter(Boolean);
+  if (!shown.length) return null;
 
-  const line = word.repeat(6);
+  // En spaces: ordinary ones would close up to one.
+  const line = shown.map((w) => `${w}\u2002\u2002`).join('').repeat(7);
   return (
     <div className="pcard__pattern" aria-hidden="true">
       {Array.from({ length: 12 }, (_, i) => (

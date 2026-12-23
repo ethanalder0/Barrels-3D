@@ -1,30 +1,27 @@
 /* ---------------------------------------------------------------------------
-   Card typefaces, self-hosted.
+   Typefaces, self-hosted.
 
-   The player card's design leans on two families doing very specific jobs:
-
-     Barlow Condensed   the big stuff — names, ratings, stat values. Condensed
-                        is what lets a 32px name fit across a 388px card.
-     Archivo            the small stuff — every uppercase, letter-spaced label.
-                        Holds its shape at 7.5px where most faces mush. The page's own
-                        text is set in it too (tokens.css).
+     Archivo            the page's text and the player card's, down to the 7.5px
+                        labels on its wheel (tokens.css).
+     Barlow Condensed   the replay's interludes, and the lettering on uniforms.
+     Besley             headings, and names on the card.
 
    Served from `public/fonts/` rather than fonts.googleapis.com. The rest of the
    app deliberately ships no external assets (see Icons.jsx — no icon font, no
-   CDN), and a card that renders in a fallback face while a third party is slow
-   is a card with the wrong proportions, not merely the wrong font.
+   CDN), and a page that renders in a fallback face while a third party is slow
+   is a page with the wrong proportions, not merely the wrong font.
 
    Archivo is a VARIABLE font: one file covers 100-900, which is why three
    weights cost one download. Barlow Condensed is static, so 700 and 800 are
    separate files. Both are split latin / latin-ext, and the ext subset is not
    optional decoration — it carries the accents in Díaz, Báez and Jesús.
 
-   Only the weights the card actually uses are here. Adding another means
+   Only the weights actually used are here. Adding another means
    adding its file too; the browser will otherwise synthesise a fake bold,
    which on a condensed face looks like a smear.
 --------------------------------------------------------------------------- */
 
-/* Barlow Condensed 700 — bio values, arsenal rows, career lines. */
+/* Barlow Condensed 700 */
 @font-face {
   font-family: 'Barlow Condensed';
   font-style: normal;
@@ -47,7 +44,7 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Barlow Condensed 800 — the player name and every headline number. */
+/* Barlow Condensed 800 */
 @font-face {
   font-family: 'Barlow Condensed';
   font-style: normal;

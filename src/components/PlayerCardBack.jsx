@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import CardEdges from './CardEdges.jsx';
 import { IconClose } from './Icons.jsx';
 import PlayerSearch from './PlayerSearch.jsx';
 import RatingsWheel, { GROUP_STYLES, groupStyle, valueOf } from './RatingsWheel.jsx';
 import SprayField from './SprayField.jsx';
 import HitChart from './HitChart.jsx';
-import { isPitcherRow, positionLabel } from '../data/playerSearch.js';
+import { isPitcherRow, playerLine, positionLabel } from '../data/playerSearch.js';
 
 /* ---------------------------------------------------------------------------
    The back of the card: the bio, and every number that did not earn a slot on
@@ -85,14 +84,9 @@ export default function PlayerCardBack({
   const number =
     player.number && player.number !== '—' ? String(player.number).replace(/^#/, '') : null;
   const pos = positionLabel(player.posAbbr || player.pos, ratings?.overall?.role);
-  const subtitle = [pos, number && `#${number}`, player.team]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
     <div className="pcard__back">
-      <CardEdges />
-
       <div className="pcard__backinner">
         <header className="pcard__backhead">
           <div className="pcard__ovr pcard__ovr--sm" data-empty={valueOf(ratings?.overall, scale) == null}>
@@ -101,7 +95,7 @@ export default function PlayerCardBack({
 
           <div className="pcard__backid">
             <h3 className="pcard__backname">{player.name}</h3>
-            <p className="pcard__backsub">{subtitle}</p>
+            <p className="pcard__backsub">{playerLine({ team: player.team, pos, number })}</p>
           </div>
 
           <button
@@ -153,7 +147,7 @@ export default function PlayerCardBack({
 
           {player.isPitcher ? (
             <>
-              <Section label="Season · pitching">
+              <Section label="Season pitching">
                 <Tiles
                   cells={[
                     [pitching.era, 'ERA'],
@@ -174,7 +168,6 @@ export default function PlayerCardBack({
               >
                 {sc && (
                   <Tiles
-                    tinted={false}
                     cells={[
                       [dec(sc.xera), 'xERA'],
                       /* FIP comes from the qualified-pitcher board, so a
@@ -220,7 +213,7 @@ export default function PlayerCardBack({
                         <span>{pct(p.usagePct, 0)}</span>
                         <span>{speed(p.velo)}</span>
                         <span>{pct(p.whiffPct, 0)}</span>
-                        <span className="arsenal__rv">{rate(p.xwoba)}</span>
+                        <span>{rate(p.xwoba)}</span>
                       </div>
                     ))}
                   </div>
@@ -229,7 +222,7 @@ export default function PlayerCardBack({
             </>
           ) : (
             <>
-              <Section label="Season · hitting">
+              <Section label="Season hitting">
                 <Tiles
                   cells={[
                     [season.avg, 'AVG'],
@@ -250,7 +243,6 @@ export default function PlayerCardBack({
               >
                 {sc && (
                   <Tiles
-                    tinted={false}
                     cells={[
                       [rate(sc.woba), 'wOBA', null, 'Weighted on-base average: each way of reaching base weighted by the runs it is worth'],
                       [rate(sc.wops), 'wOPS', null, opsNote('wOBA', sc.lgOps)],
@@ -274,7 +266,7 @@ export default function PlayerCardBack({
               </Section>
 
               {player.ratingsSeason && personId && onPlayHit && (
-                <Section label={`Hits · ${player.ratingsSeason}`}>
+                <Section label={`${player.ratingsSeason} hits`}>
                   <HitChart
                     personId={personId}
                     season={player.ratingsSeason}
@@ -320,7 +312,7 @@ export default function PlayerCardBack({
                             ],
                             [
                               player.running?.hpTo1b == null ? '—' : `${player.running.hpTo1b}`,
-                              'Home→1B',
+                              'Home to 1B',
                               'sec',
                             ],
                             [signed(player.fielding?.oaa), 'OAA'],
@@ -336,7 +328,7 @@ export default function PlayerCardBack({
                   rather than implying a season figure. A card opened from the
                   leaderboards has no game behind it, so both blocks drop out. */}
               {!seasonOnly && (
-                <Section label="Batted balls · this game">
+                <Section label="Batted balls this game">
                   <Tiles
                     cells={[
                       [batted.battedBalls ?? 0, 'Tracked'],
@@ -362,7 +354,7 @@ export default function PlayerCardBack({
             {player.ratingsSeason ? `${player.ratingsSeason} season` : 'Season data'}
           </span>
           <button type="button" className="pcard__flip pcard__flip--back" onClick={onFlip}>
-            Ratings <span aria-hidden="true">⇄</span>
+            Show the front
           </button>
         </footer>
       </div>
@@ -391,13 +383,13 @@ function ValueStrip({ value }) {
       note:
         value.direction == null
           ? 'from xwOBA'
-          : `xwOBA ${runs(value.bat - value.direction)} · direction ${runs(value.direction)}`,
+          : `xwOBA ${runs(value.bat - value.direction)}, direction ${runs(value.direction)}`,
     },
     {
       key: 'defense',
       label: 'Defense',
       runs: value.defense,
-      note: `glove ${runs(value.fielding)} · position ${runs(value.position)}`,
+      note: `glove ${runs(value.fielding)}, position ${runs(value.position)}`,
     },
     { key: 'legs', label: 'Legs', runs: value.legs, note: 'speed, baserunning' },
   ];
@@ -425,13 +417,13 @@ function ValueStrip({ value }) {
 function ForecastSection({ forecast }) {
   if (forecast.kind === 'pitcher') return <PitcherForecastSection forecast={forecast} />;
   if (forecast.wrcPlus == null) {
-    return <Section label={`Projection · ${forecast.season}`} note={forecast.note}>{null}</Section>;
+    return <Section label={`${forecast.season} projection`} note={forecast.note}>{null}</Section>;
   }
   if (forecast.war != null) return <HitterWarForecastSection forecast={forecast} />;
   const [lo, hi] = forecast.band;
   const actual = forecast.actual;
   return (
-    <Section label={`Projection · ${forecast.season}`}>
+    <Section label={`${forecast.season} projection`}>
       <div
         className="valuestrip valuestrip--forecast"
         data-parts={actual ? 3 : 2}
@@ -476,7 +468,7 @@ const WAR_PART_LABELS = [
    layout. WAR is added up from its parts in runs, so the parts are shown with
    the runs a win costs: the sum is checkable on the card. */
 function HitterWarForecastSection({ forecast }) {
-  const label = `Projection · ${forecast.season}`;
+  const label = `${forecast.season} projection`;
   const actual = forecast.actual;
   const [lo, hi] = forecast.band;
   const [warLo, warHi] = forecast.warBand;
@@ -492,7 +484,7 @@ function HitterWarForecastSection({ forecast }) {
           <span className="valuestrip__label">wRC+</span>
           <span className="valuestrip__runs">{forecast.wrcPlus}</span>
           <span className="valuestrip__note">
-            likely {lo}–{hi} · 100 is average
+            likely {lo}–{hi}, 100 is average
           </span>
         </div>
         <div className="valuestrip__part">
@@ -548,7 +540,7 @@ function HitterWarForecastSection({ forecast }) {
 /* FIP-, innings and WAR, with the season's actual line beneath once it has
    been played. FIP- reads like ERA-: lower is better, 100 is average. */
 function PitcherForecastSection({ forecast }) {
-  const label = `Projection · ${forecast.season}`;
+  const label = `${forecast.season} projection`;
   if (forecast.fipMinus == null) {
     return <Section label={label} note={forecast.note}>{null}</Section>;
   }
@@ -565,7 +557,7 @@ function PitcherForecastSection({ forecast }) {
           <span className="valuestrip__label">FIP-</span>
           <span className="valuestrip__runs">{forecast.fipMinus}</span>
           <span className="valuestrip__note">
-            likely {lo}–{hi} · lower is better
+            likely {lo}–{hi}, lower is better
           </span>
         </div>
         <div className="valuestrip__part">
@@ -575,7 +567,7 @@ function PitcherForecastSection({ forecast }) {
             {forecast.role === 'starter'
               ? 'as a starter'
               : forecast.leverage != null
-                ? `in relief · leverage ${forecast.leverage.toFixed(1)}`
+                ? `in relief, leverage ${forecast.leverage.toFixed(1)}`
                 : 'in relief'}
           </span>
         </div>
@@ -772,9 +764,9 @@ function SimilarSection({ player, similar, scale, comparingWith, onCompare }) {
                 <span className="similar__who">
                   <span className="similar__name">{s.name ?? 'Unknown'}</span>
                   <span className="similar__meta">
-                    {[s.position ?? (s.role === 'DH' ? 'DH' : null), `OVR ${valueOf(s.overall, scale) ?? '—'}`]
+                    {[s.position ?? (s.role === 'DH' ? 'DH' : null), `overall ${valueOf(s.overall, scale) ?? '—'}`]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(', ')}
                   </span>
                   <span className="similar__why">
                     Alike: {s.alike.map((a) => a.label).join(', ')}
@@ -786,7 +778,7 @@ function SimilarSection({ player, similar, scale, comparingWith, onCompare }) {
                   )}
                 </span>
                 <span className="similar__go" aria-hidden="true">
-                  {active ? '✓' : '→'}
+                  {active ? '✓' : ''}
                 </span>
               </button>
             </li>
@@ -862,9 +854,6 @@ function Bio({ k, v, wide }) {
 
 /** Four across, value over label over an optional unit.
  *
- * `tinted` gives the block the filled look the season line uses; the expected
- * block stays outlined so the two read as different kinds of number.
- *
  * The third line is where units live. A card has no room to write "89.2 mph"
  * at 19px, and a label of "EV MPH" reads as one garbled word — hanging the
  * unit under the label keeps the number big and the meaning intact. */
@@ -875,9 +864,9 @@ const opsNote = (from, lgOps) =>
   `but a walk, single, double and homer each count for the runs they are worth, and on-base counts ` +
   `more than slugging, as it should`;
 
-function Tiles({ cells, tinted = true }) {
+function Tiles({ cells }) {
   return (
-    <div className={`tiles${tinted ? ' tiles--tinted' : ''}`}>
+    <div className="tiles">
       {cells.map(([value, label, unit, title]) => (
         <div className="tiles__cell" key={label} title={title ?? undefined}>
           <span className="tiles__val">{value ?? '—'}</span>

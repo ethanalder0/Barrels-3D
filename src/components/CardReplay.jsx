@@ -6,7 +6,6 @@ import { parkFor } from '../replay/field/park.js';
 import { contactVariantFor, playContact } from '../audio/crack.js';
 import { forReplay, isNightGame } from './ReplayViewport.jsx';
 import { NAMES, hitDetail, where } from './HitChart.jsx';
-import CardEdges from './CardEdges.jsx';
 import { IconClose, IconReplay } from './Icons.jsx';
 
 /* ---------------------------------------------------------------------------
@@ -122,8 +121,6 @@ export default function CardReplay({ hit, showing, onClose }) {
 
   return (
     <div className="pcard__back cardreplay">
-      <CardEdges />
-
       <div className="cardreplay__inner">
         {/* The engine's own. React never renders into it. */}
         <div className="cardreplay__mount" ref={mountRef} />
@@ -141,7 +138,7 @@ export default function CardReplay({ hit, showing, onClose }) {
               <strong>{NAMES[hit.result]}</strong> {where(hit)}
               {atBat && (
                 <span className="cardreplay__sub">
-                  {atBat.inningLabel} · off {atBat.pitcher}
+                  {atBat.inningLabel}, off {atBat.pitcher}
                 </span>
               )}
             </span>

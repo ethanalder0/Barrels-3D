@@ -242,4 +242,21 @@ assert hr["dist"] == 415 and hr["ev"] == 104.2 and hr["des"].endswith("left fiel
 assert hits[0]["opp"] == "KC" and hits[0]["away"] is False and hits[0]["ev"] is None, hits[0]
 print("season hits: at-bat index, opponent, and rows dropped OK")
 
+# --- the club on a card: his own, or the one his big-league season was with
+clubs = {110: {"abbreviation": "BAL", "teamName": "Orioles"}, 135: {"abbreviation": "SD", "teamName": "Padres"},
+         158: {"abbreviation": "MIL", "teamName": "Brewers"}}
+def card_club(current, splits, group="hitting", pos="OF"):
+    card = projection.player_card({
+        "id": 1, "currentTeam": current, "primaryPosition": {"abbreviation": pos},
+        "stats": [{"group": {"displayName": group}, "splits": [{"stat": {}, **({"team": {"id": t}} if t else {})} for t in splits]}],
+    }, clubs)
+    return card["team"], card["teamAbbr"]
+minors = {"id": 552, "name": "Syracuse Mets"}
+assert card_club({"id": 135}, [110]) == ("Padres", "SD"), "a big-league club of his own wins"
+assert card_club(minors, [110]) == ("Orioles", "BAL")
+assert card_club(minors, [None, 135, 158]) == ("Padres", "SD"), "traded: the total, then the latest club"
+assert card_club(minors, [None, 135, 158], "pitching", "P") == ("Padres", "SD")
+assert card_club(minors, []) == ("Syracuse Mets", None), "no big-league season: where he is"
+print("card club: minor-league assignments show the big-league club OK")
+
 print("\nAll assertions passed.")

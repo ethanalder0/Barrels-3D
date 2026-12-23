@@ -82,12 +82,12 @@ export function fieldLayout({ scale, ox = 150, oy }) {
 /** The park under the dots. */
 export function FieldBackdrop({ layout }) {
   const f = layout;
-  const dirt = 'rgba(217, 164, 65, 0.16)';
+  const dirt = 'rgba(8, 115, 58, 0.16)';
   return (
     <g aria-hidden="true">
-      <path d={f.outfield} fill="var(--card-stock-3)" stroke="rgba(23, 69, 111, 0.22)" strokeWidth="1.2" />
+      <path d={f.outfield} fill="var(--card-wash)" stroke="rgba(0, 0, 0, 0.25)" strokeWidth="1.2" />
       <path d={f.skin} fill={dirt} />
-      <path d={f.grass} fill="var(--card-stock-3)" />
+      <path d={f.grass} fill="var(--card-wash)" />
       <circle cx={f.home.x} cy={f.home.y} r={FIELD.homeCircle * f.scale} fill={dirt} />
       <circle cx={f.mound.x} cy={f.mound.y} r={FIELD.moundCircle * f.scale} fill={dirt} />
       {f.bases.map((b, i) => (
@@ -98,10 +98,10 @@ export function FieldBackdrop({ layout }) {
           width="2.6"
           height="2.6"
           transform={`rotate(45 ${b.x} ${b.y})`}
-          fill="rgba(23, 69, 111, 0.35)"
+          fill="rgba(0, 0, 0, 0.4)"
         />
       ))}
-      <path d={f.lines} stroke="rgba(23, 69, 111, 0.28)" strokeWidth="1" strokeDasharray="4 4" />
+      <path d={f.lines} stroke="rgba(0, 0, 0, 0.3)" strokeWidth="1" strokeDasharray="4 4" />
     </g>
   );
 }
@@ -126,10 +126,10 @@ export default function SprayField({ hits }) {
             cx={clamp(cx, 6, 294)}
             cy={clamp(cy, 2, 174)}
             r={hard ? 4.2 : 3.4}
-            fill={hard ? 'var(--card-gold-dark)' : 'var(--card-navy)'}
-            opacity={hard ? 0.95 : 0.55}
+            fill={hard ? 'var(--card-green)' : 'var(--card-ink)'}
+            opacity={hard ? 0.95 : 0.4}
           >
-            <title>{[h.traj, h.ev != null && `${h.ev} mph`].filter(Boolean).join(' · ')}</title>
+            <title>{[h.traj, h.ev != null && `${h.ev} mph`].filter(Boolean).join(', ')}</title>
           </circle>
         );
       })}

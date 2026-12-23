@@ -128,6 +128,20 @@ export const isPitcherRow = (row) => row?.pos === 'P';
     "P" until then. Two-way players keep TWP. */
 export const positionLabel = (pos, role) => (pos === 'P' && (role === 'SP' || role === 'RP') ? role : pos);
 
+const POSITION_NAMES = {
+  P: 'pitcher', SP: 'starting pitcher', RP: 'relief pitcher', TWP: 'two-way player',
+  C: 'catcher', '1B': 'first baseman', '2B': 'second baseman', '3B': 'third baseman', SS: 'shortstop',
+  LF: 'left fielder', CF: 'center fielder', RF: 'right fielder', IF: 'infielder', OF: 'outfielder',
+  DH: 'designated hitter', PH: 'pinch hitter', PR: 'pinch runner', UT: 'utility player',
+};
+
+/** "Cubs center fielder, #4": the line under a player's name on his card. */
+export function playerLine({ team, pos, number }) {
+  const words = [team, POSITION_NAMES[pos] ?? pos].filter(Boolean).join(' ');
+  const line = [words, number && `#${number}`].filter(Boolean).join(', ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
 /**
  * What an Overall means, for the key beside the card's number. 50 is the
  * average player in his role, counted by playing time; the cuts follow the

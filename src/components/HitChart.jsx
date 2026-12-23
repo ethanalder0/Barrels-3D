@@ -48,12 +48,12 @@ export function where(hit) {
   return [shortDate(hit.date), hit.opp && `${hit.away ? 'at' : 'vs'} ${hit.opp}`].filter(Boolean).join(' ');
 }
 
-/** "111.6 mph · 30° · 425 ft", or the metric equivalents. */
+/** "111.6 mph, 30°, 425 ft", or the metric equivalents. */
 export function hitDetail(hit, units) {
   const metric = units === 'metric';
   const speed = hit.ev == null ? null : metric ? `${(hit.ev * 1.60934).toFixed(1)} km/h` : `${hit.ev.toFixed(1)} mph`;
   const dist = hit.dist == null ? null : metric ? `${Math.round(hit.dist * 0.3048)} m` : `${hit.dist} ft`;
-  return [speed, hit.la != null && `${Math.round(hit.la)}°`, dist].filter(Boolean).join(' · ');
+  return [speed, hit.la != null && `${Math.round(hit.la)}°`, dist].filter(Boolean).join(', ');
 }
 
 /** One request per player and season, made when `active` first turns true. */
