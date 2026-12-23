@@ -81,8 +81,8 @@ TEAMS = [
 # them; their regular mark is orange and shows on both.
 SAME_LOGO_ON_DARK = {"NYM"}
 
-PAGE_BG = "#EEEBF6"        # --c-bg in the light theme
-PANEL_BG_DARK = "#182040"  # --c-surface-raised in the dark theme
+PAGE_BG = "#FFFFFF"        # --c-bg in the light theme
+PANEL_BG_DARK = "#1A201E"  # --c-surface-raised in the dark theme
 
 
 def slugify(name):

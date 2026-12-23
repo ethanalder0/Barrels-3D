@@ -1,31 +1,24 @@
 /* ---------------------------------------------------------------------------
-   Design tokens: Barrels 3D, "Day game" direction.
+   Design tokens: Barrels 3D.
 
-   The colors come out of the replay itself: the page is its hazy lavender sky,
-   the text the dark green of the outfield wall, links the infield clay, and the
-   one bright color is the yellow of the foul poles. The dark theme below is the
-   same park at night. Everything color-ish lives here as a custom property and
-   the dark theme swaps the same names 1:1, so no component names a color.
-
-   Yellow is only ever a fill or a mark (the current tab, a live chip, the
-   longest home run), never text on the page: it cannot be read on lavender.
+   A white page, black type and one color: the green of the grass. It marks
+   what is current, live or clickable, and fills the field on Home. Everything
+   color-ish lives here as a custom property and the dark theme swaps the same
+   names 1:1, so no component names a color.
 --------------------------------------------------------------------------- */
 
 :root {
   /* --- Palette ------------------------------------------------------------ */
-  --c-paper: #eeebf6; /* page: the sky */
-  --c-paper-2: #dcd7ea; /* count chips, wells */
-  --c-ink: #0c2a1e; /* text, heavy rules, filled controls: the wall */
-  --c-muted: #4b5a5c; /* secondary text, inactive nav */
-  --c-hair: rgba(12, 42, 30, 0.16); /* row dividers */
-  --c-clay: #8d4526; /* links and marked text */
-  --c-pole: #f7c61f; /* the current tab, live, the longest home run */
-  --c-on-pole: #0c2a1e; /* text on it, in both themes */
-  --c-halo: #b9a4cf; /* sky behind names on the home field */
-  --c-turf: #0f3a28; /* the band of games on Home, in both themes */
-  --c-turf-text: #ffffff;
-  --c-turf-muted: #b3cabf;
-  --c-turf-line: rgba(255, 255, 255, 0.16);
+  --c-paper: #ffffff; /* page */
+  --c-paper-2: #edf1ee; /* count chips, wells */
+  --c-ink: #000000; /* text, heavy rules, filled controls */
+  --c-muted: #5c5f63; /* secondary text, inactive nav */
+  --c-hair: rgba(0, 0, 0, 0.13); /* row dividers */
+  --c-green: #08733a; /* links, the current tab, live; reads as text */
+  --c-on-green: #ffffff; /* text on it */
+  --c-grass: #08733a; /* the field on Home, and what is filled to match it */
+  --c-grass-2: #2f9159; /* its infield and warning track */
+  --c-on-grass: #ffffff; /* text and lines on it, in both themes */
   --c-amber: #c9a227; /* "connecting" dot */
   --c-final: #e8b24a; /* "Final" over the replay */
 
@@ -33,27 +26,27 @@
   --c-bg: var(--c-paper);
   --c-surface: var(--c-paper); /* no cards: panels sit on the page itself */
   --c-surface-sunken: var(--c-paper-2);
-  --c-surface-raised: #f8f6fc; /* menus / modals */
+  --c-surface-raised: #ffffff; /* menus / modals */
 
   /* --- Line work --------------------------------------------------------- */
   --c-line: var(--c-hair);
-  --c-line-strong: rgba(12, 42, 30, 0.45);
+  --c-line-strong: rgba(0, 0, 0, 0.42);
 
   /* --- Type -------------------------------------------------------------- */
   --c-text: var(--c-ink);
   --c-text-muted: var(--c-muted);
-  --c-text-faint: #55625f; /* tertiary; still clears 4.5:1 on paper */
+  --c-text-faint: #65696d; /* tertiary; still clears 4.5:1 on paper */
   --c-text-on-accent: var(--c-paper);
 
   /* --- Accents ----------------------------------------------------------- */
-  --c-accent: var(--c-clay);
-  --c-accent-hover: #6f3319;
-  --c-accent-soft: #f3dc8a;
+  --c-accent: var(--c-green);
+  --c-accent-hover: #04512a;
+  --c-accent-soft: #bfe3cd;
   --c-accent-softer: var(--c-paper-2);
 
   /* --- Baseball semantics ------------------------------------------------- */
   --c-seam: #a5372a; /* the stitching on a ball is still red */
-  --c-live: var(--c-pole);
+  --c-live: var(--c-green);
   --c-leather: #e9d9c1;
 
   /* --- Status ------------------------------------------------------------ */
@@ -97,7 +90,7 @@
   --c-rating-good: #a97c50;  /* 60-79 */
   --c-rating-avg: #c3ab8a;   /* 40-59 */
   --c-rating-low: #cbbda9;   /* under 40 */
-  --c-rating-track: #d3cee3;
+  --c-rating-track: #dfe4e1;
 
   /* The wheel's three groups, for rules on the page. The wheel itself keeps the
      card's fixed colours; these lift on the dark page where those would vanish. */
@@ -107,12 +100,12 @@
 
   /* --- Surfaces that were hardcoded before dark mode ---------------------- */
   --c-glow: var(--c-paper);                 /* no glow */
-  --c-glow-fade: rgba(238, 235, 246, 0);
+  --c-glow-fade: rgba(255, 255, 255, 0);
   --c-appbar-bg: var(--c-paper);            /* opaque, ruled off below */
-  --c-scrim: rgba(12, 42, 30, 0.5);        /* behind modals */
-  --c-glass: rgba(238, 235, 246, 0.88);     /* the splash hint pill */
+  --c-scrim: rgba(0, 0, 0, 0.5);           /* behind modals */
+  --c-glass: rgba(255, 255, 255, 0.88);     /* the splash hint pill */
   --c-knob: var(--c-paper);                 /* switch handle */
-  --c-drop: rgba(12, 42, 30, 0.2);          /* drop-shadow on the swing art */
+  --c-drop: rgba(0, 0, 0, 0.2);             /* drop-shadow on the swing art */
 
   /* Text drawn ON a filled swatch (the strike-zone dots). These need their own
      names because the fills invert between themes: seam is dark in light mode
@@ -130,7 +123,7 @@
   --shadow-xs: none;
   --shadow-sm: none;
   --shadow-md: none;
-  --shadow-lg: 0 12px 32px rgba(12, 42, 30, 0.25);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.25);
 
   /* --- Radii: square everywhere. Discs and dots use 50% directly. --------- */
   --r-sm: 0;
@@ -204,34 +197,36 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Dark theme: a night game.
+   Dark theme: the same page with the lights off.
 
    Opt-in only: App.jsx stamps data-theme="dark" on <html> when the setting is
    on. Deliberately not wired to prefers-color-scheme, because the setting
    ships OFF by default and a media query would override that for anyone whose
    OS is dark.
 
-   The page takes the replay's night sky, and every alias above follows on its
-   own.
+   The green lifts where it is text or a mark, and stays deep where it is grass.
+   Every alias above follows on its own.
 --------------------------------------------------------------------------- */
 
 :root[data-theme='dark'] {
-  --c-halo: #0a0f26;
-  --c-paper: #0f1430;
-  --c-paper-2: #1f2648;
-  --c-ink: #eceaf6;
-  --c-muted: #a9aeca;
-  --c-hair: rgba(236, 234, 246, 0.15);
-  --c-clay: #eda679;
+  --c-paper: #101413;
+  --c-paper-2: #222927;
+  --c-ink: #f1f4f2;
+  --c-muted: #a7b0ac;
+  --c-hair: rgba(241, 244, 242, 0.15);
+  --c-green: #58c98a;
+  --c-on-green: #06170e;
+  --c-grass: #0e6637;
+  --c-grass-2: #2a8553;
 
-  --c-surface-raised: #182040;
-  --c-line-strong: rgba(236, 234, 246, 0.42);
-  --c-text-faint: #979dbb;
+  --c-surface-raised: #1a201e;
+  --c-line-strong: rgba(241, 244, 242, 0.42);
+  --c-text-faint: #939c98;
 
-  --c-accent-hover: #f6bf9b;
-  --c-accent-soft: #5a4a14;
+  --c-accent-hover: #8fe0b2;
+  --c-accent-soft: #1c5435;
   --c-seam: #ee7e69;
-  --c-leather: #2c3154;
+  --c-leather: #33302a;
 
   --c-good: #83b788;
   --c-warn: #dda85f;
@@ -243,15 +238,15 @@
   --c-rating-good: #cc9d66;
   --c-rating-avg: #93806a;
   --c-rating-low: #6b6472;
-  --c-rating-track: #262d50;
+  --c-rating-track: #2a322f;
   --c-group-hitting: #7ea6cc;
   --c-group-running: #d9a441;
   --c-group-fielding: #c9806f;
   --c-on-seam: #2a1512; /* seam lifts to a light red here, so the label darkens */
 
-  --c-glow-fade: rgba(15, 20, 48, 0);
+  --c-glow-fade: rgba(16, 20, 19, 0);
   --c-scrim: rgba(0, 0, 0, 0.6);
-  --c-glass: rgba(24, 32, 64, 0.88);
+  --c-glass: rgba(26, 32, 30, 0.88);
   --c-drop: rgba(0, 0, 0, 0.5);
 
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);

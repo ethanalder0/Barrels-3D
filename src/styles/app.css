@@ -36,8 +36,8 @@
 }
 
 /* --- Header ------------------------------------------------------------
-   68px, ruled off with a 2px ink line. The active tab is marked by a bar of
-   foul-pole yellow along the header's bottom edge. */
+   68px, ruled off with a hairline. The active tab is marked by a green bar
+   along the header's bottom edge. */
 
 .appbar {
   position: sticky;
@@ -45,18 +45,7 @@
   z-index: 20;
   height: var(--header-h);
   background: var(--c-paper);
-  border-bottom: 2px solid var(--c-ink);
-}
-
-/* On Home, before the page is scrolled: the sky is the header's background. */
-.appbar[data-over-field] {
-  background: transparent;
-  border-bottom-color: transparent;
-}
-
-.appbar[data-over-field] .navlink,
-.appbar[data-over-field] .psearch__input::placeholder {
-  color: var(--c-ink);
+  border-bottom: 1px solid var(--c-hair);
 }
 
 .appbar__inner {
@@ -105,7 +94,7 @@
 .navlink[aria-current='page'] {
   font-weight: 700;
   color: var(--c-ink);
-  box-shadow: inset 0 -5px 0 var(--c-pole);
+  box-shadow: inset 0 -5px 0 var(--c-green);
 }
 
 .navlink:focus-visible {
@@ -167,7 +156,7 @@
 }
 
 .navmenu__item[data-current='true'] {
-  box-shadow: inset 5px 0 0 var(--c-pole);
+  box-shadow: inset 5px 0 0 var(--c-green);
 }
 
 .navmenu__label {
@@ -203,7 +192,7 @@
   --ps-line: var(--c-line);
   --ps-strong: var(--c-line-strong);
   --ps-hover: var(--c-paper-2);
-  --ps-accent: var(--c-clay);
+  --ps-accent: var(--c-green);
   --ps-font: var(--font-sans);
 }
 
@@ -472,14 +461,14 @@
 
 .appbar__inning {
   font-size: var(--t-xs);
-  color: var(--c-clay);
+  color: var(--c-green);
   font-weight: 600;
   filter: brightness(1.35);
 }
 
 .appbar__game:hover,
 .appbar__game[aria-expanded='true'] {
-  background: var(--c-clay);
+  background: var(--c-green);
 }
 
 .appbar__game:hover .appbar__inning,
@@ -594,7 +583,7 @@
 }
 
 .gamemenu__status[data-status='live'] {
-  color: var(--c-clay);
+  color: var(--c-green);
   font-weight: 600;
 }
 
@@ -620,7 +609,7 @@
   font-family: var(--font-num);
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .gamemenu__all:hover,
@@ -771,13 +760,13 @@
   margin: var(--s-4) 0;
   padding: var(--s-3) var(--s-4);
   border: 1px solid var(--c-ink);
-  border-left: 4px solid var(--c-clay);
+  border-left: 4px solid var(--c-green);
   color: var(--c-muted);
   font-size: 14px;
 }
 
 .live__togames {
-  color: var(--c-clay);
+  color: var(--c-green);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -889,7 +878,7 @@
 }
 
 .bbstrip__value[data-yes] {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .bbstrip__value[data-none] {
@@ -945,7 +934,7 @@
 .scoreteam__bat {
   align-self: center;
   padding: 3px 7px;
-  background: var(--c-clay);
+  background: var(--c-green);
   color: var(--c-paper);
   font-family: var(--font-num);
   font-size: 12px;
@@ -972,7 +961,7 @@
   font-family: var(--font-num);
   font-size: 12px;
   font-weight: 500;
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .scoreband__who {
@@ -1009,7 +998,7 @@
 }
 
 .scoreband__inning > span {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .scoreband__idle {
@@ -1034,7 +1023,7 @@
   width: 24px;
   height: 24px;
   transform: rotate(45deg);
-  background: var(--c-clay);
+  background: var(--c-green);
   opacity: 0.18;
   transition: opacity var(--dur-med) var(--ease-out);
 }
@@ -1082,7 +1071,7 @@
 }
 
 .pip--out {
-  background: var(--c-clay);
+  background: var(--c-seam);
 }
 
 .pip[data-on='true'] {
@@ -1148,7 +1137,7 @@
 }
 
 .linescore td[data-current] {
-  background: var(--c-clay);
+  background: var(--c-green);
   color: var(--c-paper);
   font-weight: 600;
 }
@@ -2249,7 +2238,7 @@
 }
 
 .actionreplay__highlights[aria-pressed='true'] {
-  background: var(--c-clay);
+  background: var(--c-green);
 }
 
 .actionreplay__step {
@@ -2280,7 +2269,7 @@
   margin-right: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .actionreplay__empty,
@@ -2355,7 +2344,7 @@
 
 .cmp[data-better='away'] .cmp__value--away,
 .cmp[data-better='home'] .cmp__value--home {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .cmp__bar {
@@ -2384,7 +2373,7 @@
 
 .cmp[data-better='away'] .cmp__half--away > span,
 .cmp[data-better='home'] .cmp__half--home > span {
-  background: var(--c-clay);
+  background: var(--c-green);
   opacity: 1;
 }
 
@@ -2420,7 +2409,7 @@
 }
 
 .gameleaders__row[aria-current='true'] {
-  box-shadow: inset 4px 0 0 var(--c-pole);
+  box-shadow: inset 4px 0 0 var(--c-green);
   padding-left: 8px;
   margin-left: -8px;
   width: calc(100% + 8px);
@@ -2525,7 +2514,7 @@
   background: none;
   color: var(--c-ink);
   font-weight: 700;
-  box-shadow: inset 0 -4px 0 var(--c-pole);
+  box-shadow: inset 0 -4px 0 var(--c-green);
 }
 
 .boxscore .panel__head {
@@ -2615,7 +2604,7 @@
 }
 
 .linkish:hover {
-  color: var(--c-clay);
+  color: var(--c-green);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -2680,7 +2669,7 @@
   font-family: var(--font-num);
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-clay);
+  color: var(--c-green);
   white-space: nowrap;
 }
 
@@ -2708,7 +2697,7 @@
 }
 
 .games__colhead > span:first-child {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .games__rule {
@@ -2768,11 +2757,11 @@
 }
 
 .gcard[data-status='live'] .gcard__status {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .gcard__fav {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .gcard__venue {
@@ -2845,7 +2834,7 @@
 }
 
 .gcard__cta--on {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .gcard__cta--on::before {
@@ -2898,7 +2887,7 @@
 }
 
 .emptyday__link:hover:not(:disabled) {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .emptyday__link:disabled {
@@ -2923,7 +2912,7 @@
 /* --- Settings -------------------------------------------------------------
    Favourite teams across the full width, then the preferences in two ruled
    columns. Controls are square: segmented in a 1.5px ink outline, a 52×28
-   switch that fills red, a hairline slider with an ink tick for a thumb. */
+   switch that fills green, a hairline slider with an ink tick for a thumb. */
 
 .favteams {
   padding-top: 32px;
@@ -2939,7 +2928,7 @@
 }
 
 .favteams__mark {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .favteams__hint {
@@ -3010,7 +2999,7 @@
 }
 
 .favteams__team[aria-pressed='true'] .favteams__star {
-  color: var(--c-clay);
+  color: var(--c-green);
   filter: brightness(1.3);
 }
 
@@ -3100,8 +3089,8 @@
 }
 
 .switch[aria-checked='true'] {
-  background: var(--c-clay);
-  border-color: var(--c-clay);
+  background: var(--c-green);
+  border-color: var(--c-green);
 }
 
 .switch[aria-checked='true']::after {
@@ -3131,7 +3120,7 @@
   height: 18px;
   background: linear-gradient(
       to right,
-      var(--c-clay) 0 var(--fill, 50%),
+      var(--c-green) 0 var(--fill, 50%),
       var(--c-line-strong) var(--fill, 50%) 100%
     )
     center / 100% 2px no-repeat;
@@ -5209,135 +5198,98 @@
 
 
 /* --- Home / landing -------------------------------------------------------
-   The field with the latest home runs over it, the day's games on a band of
-   turf under it, then the leaders. */
+   Where the home runs landed, the day's games in a ruled row under it, then
+   the leaders. */
 
 .home {
   display: flex;
   flex-direction: column;
 }
 
-/* Both run the full width of the window; what is in them keeps to the page. */
-.hrfield,
-.hrfield__under,
-.ticker {
-  --bleed: max(var(--gutter), calc((100vw - var(--shell-max)) / 2 + var(--gutter)));
-  margin-inline: calc(50% - 50vw);
-  padding-inline: var(--bleed);
-}
-
+/* Its rule runs the full width of the window; what is in it keeps to the page. */
 .hrfield {
-  position: relative;
-  height: 780px;
-  margin-top: calc(var(--header-h) * -1); /* up under the header */
-  padding-top: calc(var(--header-h) + 44px);
-  overflow: hidden;
+  margin-inline: calc(50% - 50vw);
+  padding: 40px max(var(--gutter), calc((100vw - var(--shell-max)) / 2 + var(--gutter))) 32px;
+  border-bottom: 1px solid var(--c-ink);
+  display: grid;
+  grid-template: 'head field' auto 'list field' 1fr / minmax(0, 540px) minmax(0, 1fr);
+  column-gap: 48px;
 }
 
-/* The picture and the paths are cropped alike, so they stay lined up. */
-.hrfield__photo,
-.hrfield__paths {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.hrfield__head {
+  grid-area: head;
 }
 
-.hrfield__photo {
-  object-fit: cover;
-  object-position: left bottom;
+.hrfield__list {
+  grid-area: list;
 }
 
-.hrfield[data-anchor='xMaxYMax'] .hrfield__photo {
-  object-position: right bottom;
+.hrfield__head h1 {
+  font-size: 54px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
-/* Each ball leaves the bat as the page opens. */
-.hrfield__paths path {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.6;
-  stroke-opacity: 0.72;
-  stroke-dasharray: 1;
-  animation: hr-flight 1100ms var(--ease-out) backwards;
+.hrfield__head p {
+  margin-top: 14px;
+  font-size: 17px;
+  color: var(--c-muted);
 }
 
-.hrfield__paths path[data-marked] {
-  stroke: #ffd21f;
-  stroke-width: 4.5;
-  stroke-opacity: 1;
-  stroke-linecap: round;
-  animation-duration: 1500ms;
-  animation-delay: 250ms;
-}
-
-/* A wide, unseen line over each marked path, to make it easy to hit. */
-.hrfield__marked {
-  cursor: pointer;
-}
-
-.hrfield__paths .hrfield__reach {
-  stroke: transparent;
-  stroke-width: 18;
-  stroke-dasharray: none;
-  animation: none;
-  pointer-events: stroke;
-}
-
-@keyframes hr-flight {
-  from {
-    stroke-dashoffset: 1;
-    stroke-opacity: 0;
-  }
-}
-
-/* The page's own ink, with the sky behind it so a path can cross under. */
-.hrlabel {
-  position: absolute;
-  font-size: 15px;
-  line-height: 1.3;
-  text-align: center;
-  white-space: nowrap;
-  color: var(--c-ink);
-  text-shadow: 0 0 4px var(--c-halo), 0 0 4px var(--c-halo), 0 0 4px var(--c-halo), 0 0 8px var(--c-halo);
-}
-
-.hrlabel b,
-.hrlabel span {
-  display: block;
-}
-
-.hrlabel b {
-  font-weight: 650;
-}
-
-.hrlabel:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* The text column lets clicks through to the paths beside it. */
-.hrfield__text {
-  position: relative;
-  pointer-events: none;
-}
-
-.hrfield__text > * {
-  pointer-events: auto;
-}
-
-/* Across from the headline, in open sky. */
 .hrfield__switch {
-  position: absolute;
-  top: 6px;
-  right: 0;
+  margin-top: 20px;
 }
 
 .hrfield__switch button {
-  height: 40px;
-  padding: 0 16px;
-  font-size: 15px;
-  color: var(--c-ink);
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.hrfield__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.hrfield__actions .btn {
+  height: 48px;
+  margin-top: 16px;
+  font-size: 16px;
+}
+
+/* About the size of what is coming, so the page does not jump. */
+.hrfield__wait {
+  height: 212px;
+}
+
+.hrfield__wait--list {
+  height: 400px;
+  margin-top: 20px;
+}
+
+/* Name, then two figures. The row that is picked out on the field is green, and
+   comes out past the rules on both sides so its text stays in line. */
+.hrlist__head,
+.hrlist__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px 92px;
+  align-items: center;
+  column-gap: 13px;
+}
+
+.hrlist__head {
+  margin-top: 22px;
+  padding-bottom: 7px;
+  border-bottom: 2px solid var(--c-ink);
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.hrlist__head span:not(:first-child),
+.hrlist__row > :nth-last-child(-n + 2) {
+  text-align: right;
 }
 
 .hrlist {
@@ -5346,112 +5298,142 @@
   list-style: none;
 }
 
-.hrlist button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
+.hrlist__row {
+  grid-template-columns: 24px minmax(0, 1fr) 82px 92px;
+  width: calc(100% + 24px);
   height: 42px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--c-line-strong);
-  font-size: 17px;
+  margin-inline: -12px;
+  padding-inline: 12px;
+  background: linear-gradient(var(--c-hair), var(--c-hair)) bottom / calc(100% - 24px) 1px no-repeat;
+  font-size: 16px;
   text-align: left;
-}
-
-.hrlist button[aria-pressed='true'] {
-  border-color: transparent;
-  box-shadow: inset 6px 0 var(--c-pole);
-  background: var(--c-ink);
-  color: var(--c-paper);
-  font-weight: 600;
-}
-
-.hrlist button[aria-pressed='false']:hover {
-  background: color-mix(in srgb, var(--c-ink) 12%, transparent);
-}
-
-.hrlist button > :first-child:not(b) {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Beside the field: narrower on a small laptop, where the field comes closer. */
-.hrfield__text .hrlist {
-  width: min(320px, 100vw - 1040px);
-  margin-top: 20px;
+/* A traded hitter has no one club, so the name takes the mark's place. */
+.hrlist__row > .hrlist__name:first-child {
+  grid-column: 1 / 3;
 }
 
-/* Under the picture on a tablet: the five across. */
-@media (min-width: 701px) {
-  .hrfield__under .hrlist {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0 12px;
-    padding-block: 16px;
+.hrlist__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hrlist__row[data-lit] {
+  background: var(--c-grass);
+  color: var(--c-on-grass);
+  font-weight: 700;
+}
+
+.hrlist__row:not([data-lit]):hover {
+  background-color: var(--c-paper-2);
+}
+
+/* Stays in sight beside the long list. */
+.overhead {
+  grid-area: field;
+  position: sticky;
+  top: calc(var(--header-h) + 16px);
+  align-self: start;
+  width: 100%;
+  height: auto;
+  max-height: min(680px, calc(100dvh - var(--header-h) - 40px));
+  min-height: 380px;
+  overflow: visible;
+}
+
+.overhead__grass {
+  fill: var(--c-grass);
+}
+
+.overhead__dirt {
+  fill: var(--c-grass-2);
+}
+
+.overhead__track {
+  fill: none;
+  stroke: var(--c-grass-2);
+}
+
+.overhead__chalk {
+  fill: none;
+  stroke: var(--c-on-grass);
+  stroke-width: 1.6;
+}
+
+.overhead__bases {
+  fill: var(--c-on-grass);
+}
+
+/* Each ball leaves the bat as the page opens, and its mark appears as it lands. */
+.overhead__out path,
+.overhead__in path {
+  fill: none;
+  stroke: var(--c-green);
+  stroke-width: 0.9;
+  stroke-opacity: 0.8;
+  stroke-dasharray: 1;
+  animation: hr-flight 900ms var(--ease-out) backwards;
+}
+
+.overhead__in path {
+  stroke: var(--c-on-grass);
+  stroke-opacity: 0.6;
+}
+
+.overhead__out path[data-lit],
+.overhead__in path[data-lit] {
+  stroke-width: 2.6;
+  stroke-opacity: 1;
+}
+
+.overhead__out path[data-lit] {
+  stroke: var(--c-ink);
+}
+
+@keyframes hr-flight {
+  from {
+    stroke-dashoffset: 1;
   }
+}
 
-  .hrfield__under .hrlist button {
-    height: 100%;
-    min-height: 64px;
-    padding-block: 8px;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 2px;
-    font-size: 15px;
+.overhead__ball {
+  cursor: pointer;
+}
+
+.overhead__reach {
+  fill: transparent;
+}
+
+.overhead__dot {
+  fill: var(--c-paper);
+  stroke: var(--c-green);
+  stroke-width: 2;
+  animation: hr-land 240ms 520ms var(--ease-out) backwards;
+}
+
+.overhead__ball[data-lit] .overhead__dot {
+  fill: var(--c-ink);
+  stroke: var(--c-paper);
+}
+
+.overhead__name {
+  fill: var(--c-ink);
+  stroke: var(--c-paper);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+  animation: hr-land 240ms 620ms var(--ease-out) backwards;
+}
+
+@keyframes hr-land {
+  from {
+    opacity: 0;
   }
-
-  .hrfield__under .hrlist button > :first-child {
-    white-space: normal;
-  }
-
-  .hrfield__under .hrlist button[aria-pressed='true'] {
-    padding-left: 16px;
-  }
-}
-
-/* Two buttons side by side would run onto the field. */
-@media (min-width: 701px) and (max-width: 1500px) {
-  .hrfield__actions {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
-
-.hrfield__text h1 {
-  max-width: 10em;
-  font-size: 52px;
-  line-height: 1.12;
-  text-wrap: balance;
-}
-
-.hrfield__text p {
-  max-width: 15em;
-  margin-top: 16px;
-  font-size: 18px;
-}
-
-.hrfield__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 22px;
-}
-
-.hrfield__actions .btn {
-  height: 50px;
-  font-size: 17px;
-}
-
-.hrfield__second {
-  border: 2px solid var(--c-ink);
-}
-
-.hrfield__second:hover {
-  background: var(--c-ink);
-  color: var(--c-paper);
 }
 
 .home > .notice {
@@ -5462,16 +5444,14 @@
 .ticker {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  background: var(--c-turf);
-  color: var(--c-turf-text);
 }
 
 .ticker__game {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 16px;
-  border-right: 1px solid var(--c-turf-line);
+  padding: 18px 20px;
+  border-right: 1px solid var(--c-hair);
   text-align: left;
   transition: background var(--dur-fast) var(--ease-out);
 }
@@ -5485,7 +5465,7 @@
 }
 
 .ticker__game:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--c-paper-2);
 }
 
 .ticker__status {
@@ -5494,17 +5474,17 @@
   gap: 8px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--c-turf-muted);
+  color: var(--c-muted);
   white-space: nowrap;
 }
 
 .ticker__game[data-live] .ticker__status > span:first-child {
-  color: var(--c-pole);
+  color: var(--c-green);
   font-weight: 700;
 }
 
 .ticker__fav {
-  color: var(--c-pole);
+  color: var(--c-green);
 }
 
 .ticker__team {
@@ -5512,19 +5492,124 @@
   align-items: center;
   gap: 8px;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ticker__team[data-lost] {
-  opacity: 0.6;
+  color: var(--c-muted);
+  font-weight: 450;
 }
 
 .ticker__abbr {
   flex: 1;
 }
 
-.ticker__runs {
-  font-weight: 700;
+@media (max-width: 1100px) {
+  .hrfield {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+  }
+
+  .overhead {
+    min-height: 0;
+  }
+
+  .overhead__name {
+    font-size: 20px;
+  }
+
+  .hrfield__head h1 {
+    font-size: 40px;
+  }
+
+  .ticker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ticker__game:nth-child(3n) {
+    border-right: none;
+  }
+
+  .ticker__game:nth-child(3n + 1) {
+    padding-left: 0;
+  }
+
+  .ticker__game:nth-child(-n + 3) {
+    border-bottom: 1px solid var(--c-hair);
+  }
+}
+
+/* One column: the field between the headline and the list. */
+@media (max-width: 900px) {
+  .hrfield {
+    grid-template: 'head' 'field' 'list' / minmax(0, 1fr);
+    padding-top: 28px;
+  }
+
+  .overhead {
+    position: static;
+    max-height: 560px;
+    margin-top: 20px;
+  }
+
+  .overhead__name {
+    font-size: 19px;
+  }
+
+  .hrfield__wait {
+    height: 150px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hrfield {
+    padding-top: 20px;
+    padding-bottom: 24px;
+  }
+
+  .hrfield__head h1 {
+    font-size: 36px;
+  }
+
+  .hrfield__head p {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+
+  .hrfield__switch {
+    display: flex;
+    margin-top: 16px;
+  }
+
+  .hrfield__switch button {
+    flex: 1;
+    height: 40px;
+  }
+
+  .overhead__name {
+    font-size: 26px;
+    stroke-width: 7;
+  }
+
+  .overhead__dot {
+    stroke-width: 3;
+  }
+
+  .hrlist__head {
+    grid-template-columns: minmax(0, 1fr) 66px 76px;
+    column-gap: 10px;
+  }
+
+  .hrlist__row {
+    grid-template-columns: 24px minmax(0, 1fr) 66px 76px;
+    column-gap: 10px;
+    height: 46px;
+    font-size: 15px;
+  }
+
+  .hrfield__actions .btn {
+    flex: 1;
+  }
 }
 
 /* --- League leaders ------------------------------------------------------- */
@@ -5655,36 +5740,11 @@
   padding: 12px 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .board__more:hover {
   color: var(--c-ink);
-}
-
-@media (max-width: 1100px) {
-  .ticker {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .ticker__game:nth-child(3n) {
-    border-right: none;
-  }
-
-  .ticker__game:nth-child(3n + 1) {
-    padding-left: 0;
-  }
-
-  .ticker__game:nth-child(-n + 3) {
-    border-bottom: 1px solid var(--c-turf-line);
-  }
-}
-
-@media (max-width: 1000px) {
-  .hrfield__switch {
-    position: static;
-    margin-bottom: 18px;
-  }
 }
 
 @media (max-width: 900px) {
@@ -5693,79 +5753,6 @@
     row-gap: 24px;
   }
 }
-
-@media (max-width: 700px) {
-  .hrfield {
-    height: 700px;
-    padding-top: calc(var(--header-h) + 20px);
-  }
-
-  .hrfield__text h1 {
-    max-width: none;
-    font-size: 31px;
-  }
-
-  .hrfield__switch {
-    margin-bottom: 14px;
-  }
-
-  .hrfield__switch button {
-    height: 36px;
-  }
-
-  .hrfield__actions .btn:not(:only-child) {
-    flex: 1;
-    padding: 0 8px;
-    font-size: 15px;
-  }
-
-  .hrlabel {
-    font-size: 14px;
-  }
-
-  .hrfield__under .hrlist button {
-    height: 48px;
-    gap: 8px;
-    padding: 0 12px;
-    font-size: 16px;
-  }
-
-  .hrlist--bests b {
-    flex: 0 0 86px;
-  }
-
-  .hrlist--bests span:first-of-type {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hrfield__text p {
-    max-width: none;
-    margin-top: 12px;
-    font-size: 16px;
-  }
-
-  .hrfield__actions {
-    margin-top: 16px;
-  }
-
-  .hrfield__actions .btn {
-    height: 44px;
-    padding: 0 18px;
-    font-size: 16px;
-  }
-
-  .hrfield__paths path[data-marked] {
-    stroke-width: 3.5;
-  }
-
-  .hrfield__paths path {
-    stroke-width: 1.2;
-  }
-}
-
 
 /* --- Responsive ------------------------------------------------------------ */
 
@@ -6015,7 +6002,7 @@
   }
 
   .navlink[aria-current='page'] {
-    color: var(--c-clay);
+    color: var(--c-green);
     box-shadow: none;
   }
 
@@ -6080,7 +6067,7 @@
     flex: none;
     width: 140px;
     padding: 10px;
-    border: 1px solid var(--c-turf-line);
+    border: 1px solid var(--c-hair);
   }
 
   .statable th,
@@ -6455,7 +6442,7 @@
 
 .pteams__mark[aria-pressed='true'] {
   border-radius: 0;
-  box-shadow: inset 0 -5px 0 var(--c-pole);
+  box-shadow: inset 0 -5px 0 var(--c-green);
 }
 
 /* Presets. */
@@ -6707,7 +6694,7 @@
 }
 
 .pslider[data-active='true'] .pslider__value {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .pslider__rail {
@@ -6729,7 +6716,7 @@
 }
 
 .pslider__fill {
-  background: var(--c-clay);
+  background: var(--c-green);
 }
 
 .pslider__avg {
@@ -6808,7 +6795,7 @@
   font-size: inherit;
   line-height: inherit;
   font-weight: 400;
-  color: var(--c-clay);
+  color: var(--c-green);
   text-align: left;
 }
 
@@ -6955,11 +6942,11 @@ button.psentence__term:hover {
 }
 
 .ptable__th[data-sorted='true'] button {
-  box-shadow: inset 0 -4px 0 var(--c-pole);
+  box-shadow: inset 0 -4px 0 var(--c-green);
 }
 
 .ptable__arrow {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .ptable__limit {
@@ -7235,7 +7222,7 @@ button.psentence__term:hover {
 }
 
 .pscore[data-lead='true'] .pscore__label {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 .pscore__value {
@@ -7338,7 +7325,7 @@ button.psentence__term:hover {
 
 .prank[data-top='true'] .prank__rank {
   font-weight: 600;
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 /* The league leaders' bar, along the bottom of a row. */
@@ -7347,7 +7334,7 @@ button.psentence__term:hover {
   left: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--c-clay);
+  background: var(--c-green);
   pointer-events: none;
 }
 
@@ -7477,7 +7464,7 @@ button.psentence__term:hover {
 
 .pboard__head button[data-on='true'] {
   background: var(--c-paper-2);
-  box-shadow: inset 0 -4px 0 var(--c-pole);
+  box-shadow: inset 0 -4px 0 var(--c-green);
   font-weight: 700;
   color: var(--c-ink);
 }
@@ -7879,7 +7866,7 @@ button.psentence__term:hover {
 
 /* --- How Overall works --------------------------------------------------------
    One reading column with the charts at its full width. Scorecard palette:
-   hairline rules, the clay accent on the best-fit line. */
+   hairline rules, the green accent on the best-fit line. */
 
 .players__how {
   margin-top: 10px;
@@ -7892,7 +7879,7 @@ button.psentence__term:hover {
 }
 
 .players__how:hover {
-  color: var(--c-clay);
+  color: var(--c-green);
 }
 
 /* --- Projections --------------------------------------------------------------
@@ -8009,7 +7996,7 @@ button.psentence__term:hover {
 }
 
 .pstand__table thead th.pstand__club {
-  color: var(--c-clay);
+  color: var(--c-green);
   text-align: left;
 }
 
@@ -8053,7 +8040,7 @@ button.psentence__term:hover {
 
 .pstand [data-sign='down'],
 .pclub [data-sign='down'] {
-  color: var(--c-clay);
+  color: var(--c-seam);
 }
 
 .pclub__back {
@@ -8440,7 +8427,7 @@ button.psentence__term:hover {
 }
 
 .scatter__fit {
-  stroke: var(--c-clay);
+  stroke: var(--c-green);
   stroke-width: 1.6;
   stroke-dasharray: 5 4;
   fill: none;
@@ -8462,9 +8449,9 @@ button.psentence__term:hover {
 }
 
 .scatter__dot[data-active='true'] {
-  fill: var(--c-clay);
+  fill: var(--c-green);
   fill-opacity: 1;
-  stroke: var(--c-clay);
+  stroke: var(--c-green);
 }
 
 .scatter__labels text {
@@ -8523,7 +8510,7 @@ button.psentence__term:hover {
   width: 18px;
   height: 0;
   border-radius: 0;
-  border-top: 2px dashed var(--c-clay);
+  border-top: 2px dashed var(--c-green);
   background: none;
   opacity: 1;
 }

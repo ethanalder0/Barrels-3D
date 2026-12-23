@@ -73,7 +73,7 @@ assert len(got["homeRuns"]) == 13 and got["homeRuns"][-1]["hit"] is None
 # --- The leaders ---
 
 def split(pid, count, pa):
-    return {"player": {"id": pid, "fullName": f"Player {pid}"}, "stat": {"homeRuns": count, "plateAppearances": pa}}
+    return {"player": {"id": pid, "fullName": f"Player {pid}"}, "team": {"id": 143}, "stat": {"homeRuns": count, "plateAppearances": pa}}
 
 
 def savant(pid, game_pk, ab, dist, x="120.0"):
@@ -93,6 +93,7 @@ def lead(day, seasons, rows, feeds=None):
         return feeds[pk]  # a game with no feed raises, as a failed request would
 
     player_hits.fetch, mlb_api.get_home_run_feed = fetch, feed_of
+    mlb_api.get_teams = lambda season: {143: {"abbreviation": "PHI"}}
     return home_runs.leaders(day), asked
 
 
@@ -103,7 +104,7 @@ got, asked = lead(date(2026, 9, 3), {2026: table}, [savant(1, 7, 3, 400), savant
 assert got["season"] == 2026 and [r["playerId"] for r in got["leaders"]] == ["2", "1", "3", "6", "5"], got
 assert asked["ids"] == [2, 1, 3, 6, 5] and asked["events"] == "home\\.\\.run|"
 one = got["leaders"][1]
-assert (one["name"], one["count"]) == ("Player 1", 45)
+assert (one["name"], one["team"], one["count"]) == ("Player 1", "PHI", 45)
 assert [(r["gamePk"], r["atBat"], r["hit"]["totalDistance"]) for r in one["homeRuns"]] == [(8, 11, 444.0), (7, 2, 400.0)]
 assert got["leaders"][2]["homeRuns"] == []
 

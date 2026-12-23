@@ -11,7 +11,7 @@ import TeamLogo from '../components/TeamLogo.jsx';
 /* ---------------------------------------------------------------------------
    Landing screen.
 
-     · the latest home runs on one field, and a way into the longest
+     · where the latest home runs landed, each a way into its replay
        (HomeRunField.jsx)
      · the day's games, favourite clubs first
      · league leaders
@@ -98,7 +98,7 @@ function TickerGame({ game, favorite, onSelect }) {
       </span>
       {['away', 'home'].map((side) => (
         <span className="ticker__team" key={side} data-lost={loser === side || undefined}>
-          <TeamLogo abbr={game[side].abbr} size={18} surface="dark" />
+          <TeamLogo abbr={game[side].abbr} size={18} />
           <span className="ticker__abbr">{game[side].abbr}</span>
           <span className="ticker__runs u-num">
             {game.status === 'scheduled' ? '' : (game[side].runs ?? '–')}

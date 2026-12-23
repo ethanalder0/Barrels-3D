@@ -144,15 +144,15 @@ a {
   transform: translateY(1px);
 }
 
-/* Ink fill. Inverts with the theme, so dark mode gets light-on-dark. */
+/* Green fill, in both themes. */
 .btn--primary {
-  background: var(--c-ink);
-  color: var(--c-paper);
+  background: var(--c-grass);
+  color: var(--c-on-grass);
 }
 
 .btn--primary:hover {
-  background: var(--c-pole);
-  color: var(--c-on-pole);
+  background: var(--c-ink);
+  color: var(--c-paper);
 }
 
 .btn--ghost {
@@ -174,7 +174,7 @@ a {
 
 /* --- Chips / pills ----------------------------------------------------- */
 
-/* Outlined label. Variants: --live (yellow fill), --red (clay outline),
+/* Outlined label. Variants: --live (green fill), --red (green outline),
    --count (filled paper-2 tally), --ink (ink fill). */
 .chip {
   display: inline-flex;
@@ -192,14 +192,14 @@ a {
 }
 
 .chip--live {
-  background: var(--c-pole);
-  border-color: var(--c-pole);
-  color: var(--c-on-pole);
+  background: var(--c-green);
+  border-color: var(--c-green);
+  color: var(--c-on-green);
 }
 
 .chip--red {
-  border-color: var(--c-clay);
-  color: var(--c-clay);
+  border-color: var(--c-green);
+  color: var(--c-green);
   font-weight: 600;
 }
 

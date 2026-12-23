@@ -101,7 +101,7 @@ export function fetchHomeRuns(opts) {
 
 /**
  * The season's top five home run hitters and every one they hit:
- * `{ season, leaders: [{ playerId, name, count, homeRuns }] }`.
+ * `{ season, leaders: [{ playerId, name, team, count, homeRuns }] }`.
  */
 export function fetchHomeRunLeaders(opts) {
   return getJSON('/home-runs/leaders', opts);

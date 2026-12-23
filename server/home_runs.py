@@ -1,6 +1,6 @@
 """The home runs on the home page's field: the latest day's, and the leaders'.
 
-The page draws every home run from the latest day of games, all on one field.
+The page shows where every home run from the latest day of games landed.
 "Latest" means the newest day whose games have all finished, so the picture does
 not change under someone during the evening. A light day, or a World Series game
 nobody homered in, would leave the field nearly empty, so earlier days are added
@@ -175,8 +175,8 @@ def _fill_from_feeds(rows: list[dict]) -> None:
 
 
 def leaders(as_of: date) -> dict:
-    """{season, leaders: [{playerId, name, count, homeRuns}]}, most first, each one's
-    home runs longest first. Last season's until this one has a home run in it."""
+    """{season, leaders: [{playerId, name, team, count, homeRuns}]}, most first, each
+    one's home runs longest first. Last season's until this one has a home run in it."""
     for season in (as_of.year, as_of.year - 1):
         # More than are shown, so that a tie for the last place is broken here:
         # by fewer plate appearances, not by whatever order MLB sent.
@@ -194,9 +194,11 @@ def leaders(as_of: date) -> dict:
     _fill_from_feeds([r for rows in by_batter.values() for r in rows])
     for rows in by_batter.values():
         rows.sort(key=lambda r: -(r["hit"]["totalDistance"] or 0))
+    clubs = mlb_api.get_teams(season)  # the stats name a club without its abbreviation
     return {"season": season, "leaders": [{
         "playerId": str(s["player"]["id"]),
         "name": s["player"]["fullName"],
+        "team": (clubs.get((s.get("team") or {}).get("id")) or {}).get("abbreviation"),
         "count": s["stat"]["homeRuns"],
         "homeRuns": by_batter.get(str(s["player"]["id"]), []),
     } for s in splits]}
