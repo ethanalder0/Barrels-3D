@@ -36,7 +36,8 @@ const initialState = {
   picks: 0,
   /* A play to open once its game has loaded: { gameId, atBatId }. Set by an
      address naming one (?ab=), and cleared when it is selected or turns out not
-     to be in the game. */
+     to be in the game. One picked in the app also has `scroll`: the live page
+     brings the replay into view when it starts. */
   pendingPlay: fromAddress.pendingPlay ?? null,
   /* Which day's scoreboard the games screen is showing. null means today, so
      the common case needs no date in state and the app opens on today without
@@ -131,9 +132,10 @@ function reducer(state, action) {
         ...state,
         scoreboardDate: action.date,
         selectedGameId: action.gameId,
-        pendingPlay: { gameId: action.gameId, atBatId: action.atBatId },
+        pendingPlay: { gameId: action.gameId, atBatId: action.atBatId, scroll: true },
         followLatest: false,
         highlights: null,
+        playerCardId: null, // it may have been picked on a card
         screen: 'live',
       };
     case 'dropPendingPlay':

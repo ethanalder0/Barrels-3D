@@ -106,6 +106,7 @@ audio/
   crack.js                 contact sounds: three recorded tiers, synth fallback
 hooks/
   useReducedMotion.js      the OS reduce-motion preference, live
+  useDialog.js             focus, Escape and scroll lock for anything over the page
 state/
   AppState.jsx             UI state (screen, selection, settings, favourites)
   LiveDataProvider.jsx     the backend connection; falls back to stubs
@@ -1917,6 +1918,11 @@ would not fit the window (a phone), it is shrunk to fit, and the HUD undoes
 the shrink (`--hud`) so its buttons stay big enough to tap. In a comparison
 the turned card reaches over its neighbour, so it goes on top. Escape turns
 back from a replay before it closes the card.
+
+The home page plays its home runs on the same face with no card behind it
+(`HomeRunReplay.jsx`): it grows from the middle of the window to the size of a
+card on its side, and Close shrinks it away. On both, the words at the top left
+name the play and open its game on the live page, at that play.
 
 The face runs an engine of its own rather than the live screen's. That one is
 wired to the page through a single mount (`replay/index.js`), and the card

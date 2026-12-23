@@ -14,7 +14,9 @@ import { IconClose, IconReplay } from './Icons.jsx';
    Picking a hit on the spray chart turns the card on its side, like a phone
    going landscape, and the play runs on this face inside the card's border
    rather than leaving for the game. One button runs it again; the other turns
-   the card back upright to the stats (CardSlot in PlayerCard.jsx).
+   the card back upright to the stats (CardSlot in PlayerCard.jsx). The home
+   page shows the same face with no card behind it (HomeRunReplay.jsx). The
+   words at the top left name the play, and open its game on the live page.
 
    The face runs an engine of its own. The live screen's replay is wired to the
    page through a single mount (replay/index.js and the contract in
@@ -28,15 +30,17 @@ import { IconClose, IconReplay } from './Icons.jsx';
 --------------------------------------------------------------------------- */
 
 /**
- * @param hit      a hit from the spray chart: { game, ab, result, date, opp, … }
+ * @param hit      a hit from the spray chart: { game, ab, result, date, opp, … }.
+ *                 One with a `batter` is titled with the name; one with no
+ *                 `opp` gets it from the game once that has loaded.
  * @param showing  the card is on its side and has stopped turning: the cue to start
  *                 the engine and play. Not before: building the scene holds
  *                 the page for the best part of a second, which would freeze
  *                 the card mid-turn. Behind the loading note, it goes unseen.
- * @param onClose  turn the card back to the stats
+ * @param onClose  turn the card back to the stats, or put the replay away
  */
 export default function CardReplay({ hit, showing, onClose }) {
-  const { state } = useAppState();
+  const { state, actions } = useAppState();
   const settings = state.settings;
   const mountRef = useRef(null);
   const engineRef = useRef(null);
@@ -118,6 +122,10 @@ export default function CardReplay({ hit, showing, onClose }) {
 
   const replay = () => engineRef.current?.play();
   const atBat = play.atBat;
+  const away = atBat?.half === 'top';
+  const placed = hit.opp || !atBat ? hit : { ...hit, away, opp: play.game?.[away ? 'home' : 'away']?.abbr };
+
+  const openGame = () => actions.openPlay({ gameId: String(hit.game), date: hit.date, atBatId: `ab-${hit.ab}` });
 
   return (
     <div className="pcard__back cardreplay">
@@ -133,15 +141,19 @@ export default function CardReplay({ hit, showing, onClose }) {
 
         <div className="cardreplay__hud">
           <div className="cardreplay__top">
-            <span className="hitchart__badge" data-result={hit.result}>{hit.result}</span>
-            <span className="cardreplay__title">
-              <strong>{NAMES[hit.result]}</strong> {where(hit)}
-              {atBat && (
-                <span className="cardreplay__sub">
-                  {atBat.inningLabel}, off {atBat.pitcher}
+            <button type="button" className="cardreplay__game" onClick={openGame} title="Open this game">
+              <span className="hitchart__badge" data-result={hit.result}>{hit.result}</span>
+              <span className="cardreplay__title">
+                <span className="cardreplay__play">
+                  <strong>{hit.batter ?? NAMES[hit.result]}</strong> {where(placed)}
                 </span>
-              )}
-            </span>
+                {atBat && (
+                  <span className="cardreplay__sub">
+                    {atBat.inningLabel}, off {atBat.pitcher}
+                  </span>
+                )}
+              </span>
+            </button>
           </div>
 
           <div className="cardreplay__bottom">

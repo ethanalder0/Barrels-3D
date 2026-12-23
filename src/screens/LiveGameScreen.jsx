@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import Scorebug from '../components/Scorebug.jsx';
-import ReplayViewport, { forReplay, isNightGame } from '../components/ReplayViewport.jsx';
+import ReplayViewport, { forReplay, isNightGame, scrollReplayIntoView } from '../components/ReplayViewport.jsx';
 // Parked with the strip below while it is decided whether to keep it.
 // import BattedBallStrip from '../components/BattedBallStrip.jsx';
 import BoxScore from '../components/BoxScore.jsx';
@@ -39,6 +39,17 @@ export default function LiveGameScreen() {
 
   // Dressed for the replay: both clubs, and the numbers on both backs.
   const atBat = useMemo(() => forReplay(shown, game, players), [shown, game, players]);
+
+  /* A play opened from another page: once its game is in and it is selected,
+     bring the replay into view. Not before, as the page above it fills in. */
+  const arriving = useRef(false);
+  useEffect(() => {
+    if (state.pendingPlay) arriving.current = !!state.pendingPlay.scroll;
+    else if (arriving.current) {
+      arriving.current = false;
+      scrollReplayIntoView();
+    }
+  }, [state.pendingPlay]);
 
   /* Highlights pick each next play themselves. After the newest one, a game
      still going goes back to following live; a finished one stays on its

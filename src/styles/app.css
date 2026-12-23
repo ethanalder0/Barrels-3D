@@ -3398,6 +3398,47 @@
   to { opacity: 0; visibility: hidden; }
 }
 
+/* The same face over the home page, with no card to turn (HomeRunReplay.jsx).
+   It grows from the middle of the window to the size a card on its side has
+   there, the 32px kept clear around it included. */
+.hrreplay {
+  --hud: 1;
+  /* Out of the modal's padding, which is wider than the clear space. */
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(606px, calc(100vw - 32px), calc((100vh - 32px) * 606 / 388));
+  height: fit-content;
+  aspect-ratio: 606 / 388;
+  background: var(--card-paper);
+  outline: none;
+  animation: hrreplay-grow 0.45s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+.hrreplay:focus-visible {
+  box-shadow: none;
+}
+
+.hrreplay[data-phase='closing'] {
+  animation: hrreplay-shrink 0.28s cubic-bezier(0.5, 0, 0.8, 0.4) both;
+}
+
+.modal:has(> .hrreplay[data-phase='closing']) .modal__scrim {
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.28s linear;
+}
+
+@keyframes hrreplay-grow {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+@keyframes hrreplay-shrink {
+  from { transform: scale(1); }
+  to { transform: scale(0); }
+}
+
 .cardreplay__inner {
   position: relative;
   height: 100%;
@@ -3446,10 +3487,30 @@
 
 .cardreplay__top {
   display: flex;
-  align-items: flex-start;
-  gap: calc(8px * var(--hud));
   background: linear-gradient(180deg, rgba(12, 13, 14, 0.72), rgba(12, 13, 14, 0));
   padding-bottom: calc(22px * var(--hud));
+}
+
+/* What the play was, and the way to its game. */
+.cardreplay__game {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(8px * var(--hud));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cardreplay__play {
+  text-decoration: underline 1px rgba(255, 255, 255, 0.45);
+  text-underline-offset: 0.2em;
+}
+
+.cardreplay__game:hover .cardreplay__play {
+  text-decoration-color: currentColor;
 }
 
 .cardreplay__top .hitchart__badge {
@@ -3523,7 +3584,8 @@
 --------------------------------------------------------------------------- */
 
 .pcard__face,
-.pcard__replay {
+.pcard__replay,
+.hrreplay {
   --hole-tl: radial-gradient(circle 4px at 0 0, transparent 3.7px, #000 4.2px);
   --hole-tr: radial-gradient(circle 4px at 100% 0, transparent 3.7px, #000 4.2px);
   --hole-bl: radial-gradient(circle 4px at 0 100%, transparent 3.7px, #000 4.2px);

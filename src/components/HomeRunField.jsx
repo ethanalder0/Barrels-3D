@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { fetchHomeRunLeaders, fetchHomeRuns } from '../data/liveClient.js';
 import { FIELD, VIEW, dayName, daySpan, landedHeadline, landing } from '../data/homeField.js';
 import { HOME_CIRCLE_RADIUS, MOUND_CENTER_Z, MOUND_RADIUS } from '../replay/field/spec.js';
+import HomeRunReplay from './HomeRunReplay.jsx';
 import TeamLogo from './TeamLogo.jsx';
 
 /* ---------------------------------------------------------------------------
@@ -16,7 +17,8 @@ import TeamLogo from './TeamLogo.jsx';
    winter, and it opens on the leaders.
 
    One home run at a time is picked out on the field and named: the longest,
-   until a row or a ball is pointed at. Choosing either opens its replay.
+   until a row or a ball is pointed at. Choosing either plays it over the page
+   (HomeRunReplay.jsx).
 
    It says what the site is when there is nothing to draw: if the home runs
    cannot be had, the field is empty and the headline is about the site.
@@ -47,6 +49,7 @@ const speed = (hr) => (hr.hit?.launchSpeed ? `${hr.hit.launchSpeed.toFixed(1)} m
 
 export default function HomeRunField({ liveGames }) {
   const { state, actions } = useAppState();
+  const [watching, setWatching] = useState(null);
   const day = useFetched(fetchHomeRuns);
   const season = useFetched(fetchHomeRunLeaders);
   const [pointedAt, setPointedAt] = useState(null);
@@ -71,7 +74,9 @@ export default function HomeRunField({ liveGames }) {
   const longest = homeRuns[0]?.hit?.totalDistance ? homeRuns[0] : null;
   const lit = homeRuns.find((hr) => keyOf(hr) === pointedAt) ?? longest;
 
-  const watch = (hr) => actions.openPlay({ gameId: String(hr.gamePk), date: hr.date, atBatId: `ab-${hr.atBat}` });
+  // The leaders' home runs come without a name on each.
+  const watch = (hr) => setWatching({ ...hr, batter: hr.batter ?? leader?.name });
+  const doneWatching = useCallback(() => setWatching(null), []);
   /** A row or a ball: pointing at it picks it out, choosing it plays it. */
   const pick = (hr) => ({
     onClick: () => watch(hr),
@@ -148,6 +153,8 @@ export default function HomeRunField({ liveGames }) {
           </div>
         )}
       </div>
+
+      {watching && <HomeRunReplay key={keyOf(watching)} hr={watching} onClosed={doneWatching} />}
     </section>
   );
 }

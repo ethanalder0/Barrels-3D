@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
+import { prefersReducedMotion, useDialog } from '../hooks/useDialog.js';
 import { IconClose } from './Icons.jsx';
 import { fetchPlayer } from '../data/liveClient.js';
 import { teamVars } from '../data/teamStyle.js';
@@ -56,7 +57,6 @@ export default function PlayerCard() {
 
   const loaded = useLoadedPlayers(slots.filter(Boolean));
   const containerRef = useRef(null);
-  const returnFocusTo = useRef(null);
   const isOpen = Boolean(left);
 
   const compareFrom = useCallback(
@@ -83,49 +83,7 @@ export default function PlayerCard() {
     if (right) pushRecent(right);
   }, [right]);
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    returnFocusTo.current = document.activeElement;
-    containerRef.current?.focus();
-
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        actions.closePlayer();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-
-      // `:not([inert] *)` matters: each card's hidden face is still in the DOM.
-      // The visibility check drops the card a phone has tucked away.
-      const focusables = [
-        ...(containerRef.current?.querySelectorAll(
-          'button:not([inert] *), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        ) ?? []),
-      ].filter((el) => el.offsetParent !== null);
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = overflow;
-      returnFocusTo.current?.focus?.();
-    };
-  }, [isOpen, actions]);
+  useDialog(containerRef, isOpen, actions.closePlayer);
 
   if (!isOpen) return null;
 
@@ -168,10 +126,6 @@ export default function PlayerCard() {
   );
 }
 
-const reducedMotion = () =>
-  document.documentElement.dataset.reduceMotion === 'always' ||
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
 /* Turning the card on its side for a hit's replay, the way a phone turns to
    landscape: a quarter turn, after which the card's height is its width. The
    replay face is laid out landscape inside it and turned the other way, so it
@@ -205,10 +159,10 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
   const playHit = useCallback((hit) => {
     setFit(landscapeFit(cardRef.current));
     setReplay(hit);
-    setPhase(reducedMotion() ? 'landscape' : 'turning');
+    setPhase(prefersReducedMotion() ? 'landscape' : 'turning');
   }, []);
   const closeReplay = useCallback(() => {
-    if (reducedMotion()) {
+    if (prefersReducedMotion()) {
       setReplay(null);
       setPhase(null);
     } else setPhase('returning');

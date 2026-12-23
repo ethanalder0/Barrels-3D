@@ -4,7 +4,7 @@
    There is no stadium and no horizon. The field is an island, and everything
    around it, below it included, is sky:
 
-     night   near-black, a faint band of galaxy, thousands of stars and a big
+     night   near-black, a faint band of galaxy, thousands of stars and a
              moon hanging over the outfield
      day     a lighter field of cosmic dust — lavender, peach and teal clouds
              over a periwinkle gradient — with the stars still faintly there
@@ -31,7 +31,10 @@ const STARS = 6000;
    and negative is toward left, elevation is above the horizon. Low over
    left-centre, because the catcher's view — the one the app opens on —
    looks out that way and only about 11 degrees up. */
-const MOON = { theta: -17, elevation: 6.5, radius: 2.8 }; // degrees
+const MOON = { theta: -17, elevation: 6.5, radius: 1.9 }; // degrees
+// How much of the painted disc and its halo to show. At full strength the
+// moon was the brightest thing on screen and pulled the eye off the ball.
+const MOONLIGHT = { disc: 0.6, halo: 0.45 };
 
 /* --- Noise -------------------------------------------------------------- */
 
@@ -357,12 +360,13 @@ function buildMoon() {
     .multiplyScalar(RADIUS * 0.9);
   const size = 2 * RADIUS * 0.9 * Math.tan((MOON.radius * Math.PI) / 180);
 
-  const sprite = (canvas, scale, order, blending) => {
+  const sprite = (canvas, scale, order, blending, light) => {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: texture,
+        color: new THREE.Color().setScalar(light),
         transparent: true,
         depthWrite: false,
         fog: false,
@@ -376,8 +380,8 @@ function buildMoon() {
     s.frustumCulled = false;
     return s;
   };
-  group.add(sprite(glowCanvas(), 5, -8, THREE.AdditiveBlending));
-  group.add(sprite(moonCanvas(), 1, -7, THREE.NormalBlending));
+  group.add(sprite(glowCanvas(), 5, -8, THREE.AdditiveBlending, MOONLIGHT.halo));
+  group.add(sprite(moonCanvas(), 1, -7, THREE.NormalBlending, MOONLIGHT.disc));
   return group;
 }
 
