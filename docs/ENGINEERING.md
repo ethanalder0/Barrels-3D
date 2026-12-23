@@ -2209,7 +2209,7 @@ batters faced a game), which would leave out most relievers. Counting stats
 
 `/projections` (Stats → Projections) ranks next season's projections
 for everyone on a roster, both by WAR: hitters with wRC+ and PA beside it,
-pitchers with FIP- and innings, sortable, with a team filter and starters/relievers for
+pitchers with FIP- and innings, sortable, with a team filter, positions for hitters and starters/relievers for
 pitchers. `server/forecast_board.py` gathers the cards' own projections, so
 the page and a card never disagree, and `GET /api/projections` serves it built
 in the background like the Players page's ratings (`PlayerBoard`, now given

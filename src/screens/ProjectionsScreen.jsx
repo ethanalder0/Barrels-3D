@@ -66,6 +66,30 @@ const ACTUAL_COLUMNS = {
 // Lower is better for these, so they sort ascending first.
 const ASCENDING = new Set(['fipMinus', 'actualFip', 'age', 'name']);
 
+/* The hitters' position filter. The few MLB lists only as "OF" or "IF" are in
+   their group but under no one position; a two-way player hits as the DH. */
+const POSITIONS = [
+  ['C', 'Catcher'],
+  ['1B', 'First base'],
+  ['2B', 'Second base'],
+  ['3B', 'Third base'],
+  ['SS', 'Shortstop'],
+  ['LF', 'Left field'],
+  ['CF', 'Center field'],
+  ['RF', 'Right field'],
+  ['DH', 'Designated hitter'],
+];
+const POSITION_GROUPS = [
+  ['infield', 'All infielders', ['1B', '2B', '3B', 'SS', 'IF']],
+  ['outfield', 'All outfielders', ['LF', 'CF', 'RF', 'OF']],
+];
+
+function playsAt(r, position) {
+  const pos = r.pos === 'TWP' ? 'DH' : r.pos;
+  const group = POSITION_GROUPS.find(([id]) => id === position);
+  return group ? group[2].includes(pos) : pos === position;
+}
+
 const DEFAULT_SORT = { hitters: 'war', pitchers: 'war' };
 
 const show = (value, decimal) => (value == null ? '—' : decimal ? value.toFixed(1) : String(value));
@@ -183,6 +207,7 @@ function ProjectionBoard({
   const [ownPool, setOwnPool] = useState('hitters');
   const [ownClub, setOwnClub] = useState(null);
   const [role, setRole] = useState('all');
+  const [position, setPosition] = useState('');
   const [team, setTeam] = useState('');
   const pool = frozen ? pinnedPool : ownPool;
   const club = frozen ? pinnedClub : ownClub;
@@ -225,7 +250,9 @@ function ProjectionBoard({
   const teams = useMemo(() => [...new Set(all.map((r) => r.team).filter(Boolean))].sort(), [all]);
   const rows = useMemo(() => {
     const kept = all.filter(
-      (r) => (!team || r.team === team) && (pool === 'hitters' || role === 'all' || r.role === role),
+      (r) =>
+        (!team || r.team === team) &&
+        (pool === 'hitters' ? !position || playsAt(r, position) : role === 'all' || r.role === role),
     );
     const value = (r) => (sort.key === 'name' ? r.name : r[sort.key]);
     return [...kept].sort((a, b) => {
@@ -235,7 +262,7 @@ function ProjectionBoard({
       if (vb == null) return -1;
       return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir;
     });
-  }, [all, team, role, pool, sort]);
+  }, [all, team, position, role, pool, sort]);
 
   const columns = COLUMNS[pool] ? [...COLUMNS[pool], ...(frozen ? ACTUAL_COLUMNS[pool] : [])] : [];
   // An upcoming board projects `target` from `season`; a frozen one is `season`, from `base`.
@@ -344,6 +371,24 @@ function ProjectionBoard({
                 ))}
               </div>
             )}
+            {pool === 'hitters' && (
+              <label className="projections__team">
+                <span>Position</span>
+                <select
+                  value={position}
+                  onChange={(e) => {
+                    setPosition(e.target.value);
+                    setShown(PAGE);
+                  }}>
+                  <option value="">All positions</option>
+                  {[...POSITION_GROUPS, ...POSITIONS].map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="projections__team">
               <span>Team</span>
               <select
@@ -361,11 +406,15 @@ function ProjectionBoard({
               </select>
             </label>
             <span className="projections__count">
-              {rows.length} {pool}
+              {rows.length} {rows.length === 1 ? pool.slice(0, -1) : pool}
             </span>
           </div>
 
-          <ProjectionTable rows={rows.slice(0, shown)} columns={columns} pool={pool} sort={sort} onSort={onSort} />
+          {rows.length > 0 ? (
+            <ProjectionTable rows={rows.slice(0, shown)} columns={columns} pool={pool} sort={sort} onSort={onSort} />
+          ) : (
+            <p className="atbats__empty">No {pool} match these filters.</p>
+          )}
 
           {rows.length > shown && (
             <button type="button" className="btn btn--ghost projections__more" onClick={() => setShown((n) => n + PAGE)}>
