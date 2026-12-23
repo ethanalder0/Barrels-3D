@@ -6,8 +6,6 @@
 > and next season's projections all work end to end. Fielders, runners and
 > plenty of polish are still to come. See [Status](#status).
 
-![Francisco Lindor home run, replayed in 3D from MLB tracking data](docs/gifs/lindor_swing_and_a_drive.gif)
-
 ## What it is
 
 A box score tells you *that* a ball was hit 104 mph to right field. Barrels 3D shows you the play.
@@ -28,16 +26,25 @@ rated on what Statcast measures: how hard he swings, how good his pitches are
 on shape and velocity alone, how much ground he covers. Every rating is
 shrunk for sample size and shown with its uncertainty. The ratings add up to
 an Overall in runs, to team ratings, and to projections for next season:
-wRC+ for hitters, FIP-, innings and WAR for pitchers, and a record for every
-club. Each model is backtested season by season against what actually
-happened, and against MLB.com's published projections and ZiPS where they
-exist.
+wRC+, plate appearances and WAR for hitters, FIP-, innings and WAR for
+pitchers, and a record for every club. Each model is backtested season by
+season against what actually happened, and against MLB.com's published
+projections and ZiPS where they exist.
 
 ## Tour
 
-### Follow a game pitch by pitch
+### Where the home runs landed
 
-![Following a game live: scorebug, count and runners update as each pitch plays in 3D](docs/gifs/live_game.gif)
+The home page opens on a field seen from above, with every home run from the
+latest day of games drawn where it landed, longest first in the list beside
+it. Switch to **Home run leaders** for every home run this season by any of
+the top five hitters, which is where the page opens in the winter. Pick a home
+run and its 3D replay opens over the page.
+
+Below the field are today's games, your favourite teams first, and sabermetric
+leaderboards (WAR, wRC+, wOBA, FIP, ERA-). Each board opens to a full top 50.
+
+### Follow a game pitch by pitch
 
 Pick a game and the replay follows it. Each new pitch plays in 3D as the feed
 reports it. The scorebug, count, runners and at-bat list stay in step
@@ -45,37 +52,30 @@ with what's on screen.
 
 ### Two broadcast cameras, day or night
 
-![The same kind of play from the centre-field broadcast camera, under the lights](docs/gifs/2_views.gif)
-
 Watch from behind the plate or from the centre-field TV camera. A night game
 gets a dark sky and stadium lights. You can also force day or night for every
 game in Settings.
 
 ### Player cards
 
-![Opening a player card and flipping it to the stats side](docs/gifs/card_showoff.gif)
-
 Click any player's name to open their card. The front has his Overall and
 headline ratings. Flip it for a wheel of every rating, his bio, season line,
 Statcast numbers, pitch arsenal, next season's projection, and the five
-players most like him. A hitter's card also has a spray chart of every hit
-he had that season. Click any hit and the card turns on its side, like a
-phone going landscape, to play its 3D replay; close it and the card turns
-back upright to the stats. Pick one to see the two cards
-side by side, or
-compare with anyone through the search.
+players most like him. Pick one of the five to see the two cards side by
+side, or compare with anyone through the search.
 
-### League leaders
-
-![Browsing the league leaderboards and opening a full top-50 board](docs/gifs/leaderboard.gif)
-
-The home page shows today's games and sabermetric leaderboards (WAR, wRC+,
-wOBA, FIP, ERA-). Each board opens to a full top 50.
+A hitter's card also has a spray chart of every hit he had that season. Click
+any hit and the card turns on its side, like a phone going landscape, to play
+its 3D replay; close it and the card turns back upright to the stats. The
+words at the top of the replay say what the play was, and open its game at
+that play.
 
 ### Player and team stats
 
 **Stats → Player stats** lists every rostered player by any rating, with
 filters (minimums and maximums), presets, and starters and relievers apart.
+The same list can show the numbers behind the ratings instead: traditional
+stats, expected and batted-ball stats, or speed and defence.
 **Team stats** ranks the thirty clubs on Hitting, Starters, Relievers and Team
 Overall, and opens any club's roster. **How Overall works** explains the
 numbers and checks them against each club's actual record.
@@ -83,11 +83,13 @@ numbers and checks them against each club's actual record.
 ### Projections and standings
 
 **Stats → Projections** ranks next season's projections for everyone on a
-40-man roster: hitters by wRC+, pitchers by WAR with FIP- and innings beside
-it, each with the range it is likely to land in. The **Standings** tab adds
-the players up into a projected record for every club. Pick a club for the
-runs behind it, player by player. It rebuilds every hour, so a signing or
-trade reaches the standings when the roster changes.
+40-man roster by WAR, hitters with wRC+ and plate appearances beside it and
+pitchers with FIP- and innings, each with the range it is likely to land in.
+Filter by team, by position, or by starters and relievers. The **Standings**
+tab adds the players up into a projected record for every club. Pick a club
+for the runs behind it, player by player. It rebuilds every hour, so a signing
+or trade reaches the standings when the roster changes. **Bouncebacks** lists
+who the projections expect to be clearly better than last season, and why.
 
 On Opening Day the projections freeze, and the page becomes the season
 under way: every club's record, the record it is headed for, and its odds of
@@ -97,10 +99,9 @@ has done since. After the World Series, the page projects the next season.
 
 ### Favourite teams and dark mode
 
-![Picking favourite teams and switching to dark mode](docs/gifs/settings.gif)
-
-Follow your clubs so their games come first. Dark mode is a warm espresso
-palette, and team logos switch to versions drawn for dark backgrounds.
+Follow your clubs so their games come first. The site is white with one
+green; dark mode is near-black with the same green, and team logos switch to
+versions drawn for dark backgrounds.
 
 ## Features
 
@@ -137,6 +138,8 @@ palette, and team logos switch to versions drawn for dark backgrounds.
   average and slugging included.
 - Any past date can be browsed, and *replay mode* re-runs a finished game as if
   it were live.
+- The latest day's home runs, and the season's home run leaders', on an overhead
+  field on the home page. Each plays its 3D replay over the page.
 - League leaderboards: WAR, wRC+, wOBA, FIP, ERA-, xBA, sprint speed and more.
 - Player search from anywhere (<kbd>/</kbd>), shareable addresses for pages
   and cards, favourite teams, and light and dark themes.
@@ -157,19 +160,25 @@ palette, and team logos switch to versions drawn for dark backgrounds.
   FIP- from his skills, rated against his own role (starter or reliever).
 - The five most similar players for every card, matched on the ratings alone.
 - A spray chart of every hit a batter had that season, from Statcast. Each
-  hit plays its own 3D replay on the card, and the hardest-hit balls are
-  listed under it.
-- Player and team stats pages with filters, presets, rosters and team ratings.
+  hit plays its own 3D replay on the card, which links to its game, and the
+  hardest-hit balls are listed under it.
+- Player and team stats pages with filters, presets, rosters and team ratings,
+  and traditional, expected and defensive stats for the same players.
 
 **Projections**
 - Next season's **wRC+** for hitters, from the bat alone: three seasons and a
   career of expected stats, and age.
+- Next season's **plate appearances** and **WAR** for hitters. WAR is projected
+  part by part (batting, fielding, baserunning, position) and added up.
 - Next season's **FIP-**, **innings** and **WAR** for pitchers. FIP- comes from
   skills (strikeouts, walks, ground balls, barrels, zone contact and Stuff),
   not past results.
 - **Projected standings** for every club from its 40-man roster, expected
   playing time and each player's projection, balanced so the league's wins
   equal its losses.
+- **Bouncebacks**: hitters, starters and relievers projected to be clearly better
+  than last season, with the reason (an injury, a track record, bad luck, good
+  Stuff). In the backtest, two in three of the hitters it picked improved.
 - Every projection has an 80% range, checked to hold 80% of the time in the
   backtest.
 - **Live standings and odds** from Opening Day: each club's projection blended
@@ -227,12 +236,14 @@ flowchart LR
 
 ### How good the projections are
 
-Each is backtested a season at a time, on weights fitted only on earlier
-seasons (2018–2026, 2020 skipped):
+Each is backtested a season at a time (2018–2026, 2020 skipped). The wRC+ and
+FIP- rows use weights fitted only on earlier seasons; the WAR and club wins
+rows use weights fitted on every season but the one being projected:
 
 | | Barrels 3D | Simple baseline | Published |
 |---|---|---|---|
 | Hitter wRC+, typical miss | 21.65 | 22.33 (three seasons of wRC+) | 22.02 (MLB.com) |
+| Hitter WAR, typical miss | 1.11 | 1.17 (three seasons of WAR) | 1.09 (MLB.com, 2022–26; ours is also 1.09 on those) |
 | Pitcher FIP-, typical miss | 19.3 | 20.1 (past FIP-) | 20.5 (MLB.com, 2022–26), 19.9 (ZiPS, 2026) |
 | Club wins, typical miss (RMSE) | 10.2 | 10.5 (last season's run differential) | |
 
@@ -324,7 +335,7 @@ npm run selftest:follow
 ```
 
 The app's data helpers (player search, the Players page, the How Overall works
-report, shareable addresses):
+report, shareable addresses, the home page's field):
 
 ```bash
 npm run selftest:search
@@ -340,6 +351,10 @@ npm run selftest:report
 
 ```bash
 npm run selftest:url
+```
+
+```bash
+npm run selftest:homefield
 ```
 
 And the backend:
@@ -364,6 +379,10 @@ python server/situationtest.py
 python server/livetest.py
 ```
 
+```bash
+python server/homerunstest.py
+```
+
 ## Refitting the models
 
 The fitted models live in `server/models/` and are refitted once a year,
@@ -378,6 +397,10 @@ python scripts/build_forecast.py
 
 ```bash
 python scripts/build_forecast_pitching.py
+```
+
+```bash
+python scripts/build_forecast_war.py
 ```
 
 ```bash
@@ -396,10 +419,17 @@ python scripts/backtest_live_standings.py --cache <folder> --write
 python scripts/build_ratings_report.py
 ```
 
-The fits write to `server/models/`. The two projection scripts and the ratings
+The fits write to `server/models/`. The three projection scripts and the ratings
 report also write their backtests to `src/data/`, where the site's explainer
 pages read them. `--cache` is a folder of your choice for the rosters and
 seasons the team backtest downloads.
+
+Once Opening Day has passed, store that season's projections and commit the
+file, so the next refit cannot change the record:
+
+```bash
+python scripts/freeze_preseason.py --season 2027
+```
 
 The two LightGBM models in `ml/` (batted-ball outcomes and Stuff) train on
 every Statcast pitch since 2023, which `ml/fetch.py` downloads through
@@ -481,7 +511,7 @@ ml/                batted-ball outcome and Stuff models: data, training,
 scripts/           model fits and backtests, and asset builds (parks, teams)
 public/            static assets served as-is (player model, fonts, audio)
 assets/            source assets (Blender build file, park and colour data)
-docs/              engineering notes, and the GIFs in this README
+docs/              engineering notes
 field.html         the replay lab: the engine on its own, with test at-bats
 skintones.html     dev-only picker: a skin tone per player, one headshot at a time
 ```

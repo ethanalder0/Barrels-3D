@@ -128,7 +128,7 @@ data/
   ratingsReport.js(.json)  the How Overall works numbers (build_ratings_report.py)
 screens/
   SplashScreen.jsx         splash → swing animation → into the app
-  HomeScreen.jsx           landing page: intro, today's slate, league leaders
+  HomeScreen.jsx           landing page: home runs, today's games, league leaders
   LiveGameScreen.jsx       scorebug + viewport + box score + rail
   GameListScreen.jsx       game picker
   LeaderboardScreen.jsx    one leaderboard, fifty deep
@@ -148,6 +148,8 @@ components/
   GameLeaders.jsx          this game's best, each row replays its event
   TeamCompare.jsx          team batting stats side by side
   BoxScore.jsx
+  HomeRunField.jsx         the home page's overhead field and its lists
+  HomeRunReplay.jsx        a home run's replay, over the home page
   PlayerCard.jsx           the flippable card, in a modal over the game
   PlayerSearch.jsx         find a player: header box, and Compare with on a card
   PlayerCardFront.jsx      portrait, overall, four headline ratings
@@ -1488,24 +1490,48 @@ Real tracked data, live:
 
 ## Home screen
 
-Signing in lands on **Home**, not on whichever game is next — a scorebug for an
-arbitrary game is a poor first impression.
+Entering the app lands on **Home**, not on whichever game is next: a scorebug
+for an arbitrary game is a poor first impression. From the top
+(`HomeScreen.jsx`):
 
-Home is a landing page, not a pitch. It used to open with a lede paragraph and
-three cards explaining what the app does (how the poller works, what the
-strike-zone plot is drawn from, that the replay engine was coming). Nobody who
-has just signed in needs any of that — they know what they opened — and it
-pushed the only thing they came for below the fold. Everything above the
-leaderboards now answers one question: what is on right now, and how do I get
-into it.
+* where the latest home runs landed, each one a way into its replay
+* today's games, live ones first and favourite clubs ahead of those
+  (`TICKER_LIMIT` caps them at six, one row on a wide window)
+* the league leaders
 
-* a masthead — who is signed in, today's date, and the two ways in
-* today's slate as three counts, live ones in the accent
-* the games themselves as tiles, favourite clubs first, each one click from
-  the game
+### Where the home runs landed
 
-`TILE_LIMIT` in `HomeScreen.jsx` caps the tiles at six — two rows of three on a
-wide window — with an **All N games** link to the full schedule.
+A field seen from overhead with a list beside it (`HomeRunField.jsx`), and a
+switch for whose home runs it shows:
+
+* **Latest day.** Every one from the newest day whose games have all finished,
+  longest first, so the picture does not change during an evening. A day with
+  fewer than twelve borrows from the days before it, and the page says which
+  days it covers.
+* **Home run leaders.** Every one this season by the top five hitters. Picking a
+  hitter in the list changes whose are on the field.
+
+It opens on the latest day, unless that was over a week ago; then it is the
+winter, and it opens on the leaders. The choice is kept in the app's state, so
+coming back from a game finds the same view.
+
+`server/home_runs.py` serves both (`/api/home-runs` and
+`/api/home-runs/leaders`). The latest day comes from each game's own feed,
+asked for by field: about 3 KB a game instead of 1 MB, and the same numbers the
+replay uses. The leaders' come from one Statcast search, because their games
+would be about two hundred feeds; the few home runs Statcast has only part of
+are filled in from the feed.
+
+Thirty parks' home runs are drawn on one field, the replay's stand-in park (330
+feet down the lines, 400 to center), so a ball that cleared a near fence can
+land inside this one. The hit coordinates give the direction and the measured
+distance gives the length (`data/homeField.js`).
+
+Pointing at a row or a ball names it on the field. Choosing one plays it over
+the page (`HomeRunReplay.jsx`), on the player card's replay face; see
+[Season hits, each one a replay](#season-hits-each-one-a-replay). The field is
+left out of the accessibility tree, since the list says the same and works by
+keyboard.
 
 ### Favourite teams
 
@@ -1513,10 +1539,11 @@ Settings → **Favorite teams**: all thirty clubs as logos, click to follow. Thi
 is a question about which badge you recognise, so a dropdown of names would be
 the wrong control even though it is less markup.
 
-Favourites are the one piece of state that is **persisted** (`localStorage`,
-under `barrels:favorites`, in `src/data/favorites.js`). Everything else here is
-session-local by design; a set of favourite teams you have to re-pick on every
-reload is not a feature, it is a chore.
+Favourites are **persisted** (`localStorage`, under `barrels:favorites`, in
+`src/data/favorites.js`); a set of favourite teams you have to re-pick on every
+reload is not a feature, it is a chore. So are the rating scale, recent player
+searches and whether the splash has been seen. Everything else is
+session-local by design.
 
 * Stored as the feed's own abbreviations (`NYY`, `LAD`) — the same key `TEAMS`,
   the logos and the team colours already use, so a favourite needs no lookup
