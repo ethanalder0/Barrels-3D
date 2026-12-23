@@ -21,6 +21,10 @@
 }
 
 .shell__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 40px;
   width: calc(100% - 2 * var(--gutter));
   max-width: calc(var(--shell-max) - 2 * var(--gutter));
   margin: 0 auto;
@@ -33,6 +37,16 @@
 
 .shell__foot p {
   max-width: 560px;
+}
+
+.shell__credit a {
+  color: var(--c-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.shell__credit a:hover {
+  color: var(--c-green);
 }
 
 /* --- Header ------------------------------------------------------------

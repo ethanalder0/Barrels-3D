@@ -2,6 +2,9 @@
 
 **Every MLB at-bat, rebuilt in three dimensions: live, pitch by pitch.**
 
+See it live at **[barrels3d.app](https://barrels3d.app)**. Made by
+[Ethan Alder](https://github.com/ethanalder0).
+
 > **Work in progress.** The live companion, the 3D replay, the player ratings
 > and next season's projections all work end to end. Fielders, runners and
 > plenty of polish are still to come. See [Status](#status).
@@ -550,6 +553,8 @@ subject to [its terms of use](http://gdx.mlb.com/components/copyright.txt). It
 is used here for personal, non-commercial purposes.
 
 ## License
+
+Made by [Ethan Alder](https://github.com/ethanalder0).
 
 The source code is released under the [MIT License](LICENSE). The license
 covers this project's own code and original assets only. It does not cover the

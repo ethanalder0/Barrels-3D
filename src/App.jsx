@@ -89,6 +89,12 @@ export default function App() {
           Baseball or any club. Team names and logos belong to their owners. Game data © MLB Advanced
           Media, used for non-commercial purposes.
         </p>
+        <p className="shell__credit">
+          Made by Ethan Alder ·{' '}
+          <a href="https://github.com/ethanalder0" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+        </p>
       </footer>
       <PlayerCard />
     </div>
