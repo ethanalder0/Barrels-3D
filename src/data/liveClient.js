@@ -254,6 +254,15 @@ export function fetchPlayerHits(personId, season, { signal } = {}) {
   return getJSON(`/player/${personId}/hits?season=${encodeURIComponent(season)}`, { signal });
 }
 
+/**
+ * Every strikeout a pitcher had in a season, for the card's strike zone chart:
+ * `{ strikeouts: [{ game, date, ab, result: 'K', batter, called, code, pitch,
+ * px, pz, zone, velo, spin, stuff, opp, away }] }`. `stuff` is Stuff+.
+ */
+export function fetchPlayerStrikeouts(personId, season, { signal } = {}) {
+  return getJSON(`/player/${personId}/strikeouts?season=${encodeURIComponent(season)}`, { signal });
+}
+
 export async function fetchSnapshot(gamePk, opts) {
   return localizeSnapshot(await getJSON(`/game/${gamePk}`, opts));
 }

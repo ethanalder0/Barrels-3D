@@ -4,6 +4,7 @@ import PlayerSearch from './PlayerSearch.jsx';
 import RatingsWheel, { GROUP_STYLES, groupStyle, valueOf } from './RatingsWheel.jsx';
 import SprayField from './SprayField.jsx';
 import HitChart from './HitChart.jsx';
+import StrikeoutChart from './StrikeoutChart.jsx';
 import { isPitcherRow, playerLine, positionLabel } from '../data/playerSearch.js';
 
 /* ---------------------------------------------------------------------------
@@ -219,6 +220,18 @@ export default function PlayerCardBack({
                   </div>
                 )}
               </Section>
+
+              {player.ratingsSeason && personId && onPlayHit && (
+                <Section label={`${player.ratingsSeason} strikeouts`}>
+                  <StrikeoutChart
+                    personId={personId}
+                    season={player.ratingsSeason}
+                    active={showing}
+                    units={units}
+                    onPlay={onPlayHit}
+                  />
+                </Section>
+              )}
             </>
           ) : (
             <>

@@ -35,6 +35,7 @@ DATA = ML / "data" / "stuff.parquet"
 FEATURES = ["pitch_type", "velo", "hb", "ivb", "arm_angle", "velo_gap", "hb_gap", "ivb_gap"]
 TOLERANCE = 1e-9
 CHECKS_IN_FILE = 40
+SCALE_SAMPLE = 600_000  # pitches; the mean and spread are good to 0.001
 
 
 def flatten(structure: dict) -> dict:
@@ -66,7 +67,8 @@ def flatten(structure: dict) -> dict:
 
 
 def main() -> int:
-    booster = lgb.Booster(model_file=str(SOURCE))
+    booster = lgb.Booster(model_str=SOURCE.read_text())  # text mode: git may check it out with CRLF,
+    # which LightGBM reads as a corrupt file
     if booster.feature_name() != FEATURES:
         sys.exit(f"model features {booster.feature_name()} != {FEATURES}")
     dump = booster.dump_model()
@@ -101,6 +103,13 @@ def main() -> int:
           f"largest difference from LightGBM {worst:.2e}")
     if worst > TOLERANCE:
         sys.exit("plain walker does not match LightGBM; not exporting")
+
+    # What one pitch's prediction averages and how widely it spreads, in runs per
+    # 100: what stuff_model.py puts a single pitch on the Stuff+ scale with.
+    sample = df.sample(min(SCALE_SAMPLE, len(df)), random_state=11)
+    pred = 100 * booster.predict(sample[FEATURES])
+    model["pitchScale"] = {"mean": round(float(pred.mean()), 4), "sd": round(float(pred.std()), 4)}
+    print(f"one pitch, runs per 100: {model['pitchScale']}")
 
     # What the server's view costs, on the latest season.
     season = int(df["season"].max())

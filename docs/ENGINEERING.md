@@ -89,6 +89,8 @@ GET /api/player/<personId>         one player card: bio, season line,
                                    ability ratings, season Statcast, arsenal
 GET /api/player/<personId>/hits    every hit he had in a season (?season=),
                                    each with the game and at-bat that replay it
+GET /api/player/<personId>/strikeouts   every strikeout he pitched in a season,
+                                   the same way, with location and Stuff+
 GET /api/game/<gamePk>             one snapshot, no streaming
 GET /api/stream/<gamePk>           SSE: snapshot / play / status
     ?replay=1&speed=6
@@ -107,6 +109,7 @@ audio/
 hooks/
   useReducedMotion.js      the OS reduce-motion preference, live
   useDialog.js             focus, Escape and scroll lock for anything over the page
+  useSeasonPlays.js        a card's season of hits or strikeouts, loaded when shown
 state/
   AppState.jsx             UI state (screen, selection, settings, favourites)
   LiveDataProvider.jsx     the backend connection; falls back to stubs
@@ -124,6 +127,8 @@ data/
   playerBoard.js           the Players page's filtering and ranking, no React
   statColumns.js           Player stats' stat categories: columns, formats, sorting
   playerSearch.js          player search matching, no React, no network
+  seasonPlays.js           what the card's two season charts and their replays share
+  strikeZone.js            where the strikeout chart puts a pitch (npm run selftest:zone)
   ratingScale.js           percentiles or 20-80 grades, per browser
   ratingsReport.js(.json)  the How Overall works numbers (build_ratings_report.py)
 screens/
@@ -154,6 +159,9 @@ components/
   PlayerSearch.jsx         find a player: header box, and Compare with on a card
   PlayerCardFront.jsx      portrait, overall, four headline ratings
   PlayerCardBack.jsx       ratings wheel and rows, bio, season line, Statcast, arsenal
+  HitChart.jsx             a hitter's season of hits, on SprayField.jsx's field
+  StrikeoutChart.jsx       a pitcher's season of strikeouts, on the strike zone
+  CardReplay.jsx           either one's replay, on the card turned on its side
   RatingsWheel.jsx         the pizza-chart wheel: one slice per attribute, with bands
   MiniWheel.jsx            the same wheel at table-row size
   PlayerHeadshot.jsx       MLB headshot from a player id, with fallback
@@ -190,6 +198,10 @@ replay/
   follow.js                following live: which new pitches to play, and when
   interlude.js             between innings, or over? from the game's own state
   follow.selftest.js       offline check of both (npm run selftest:follow)
+  player/
+    bat.js                 the bat and how it sits in the bottom hand
+    batDrop.js             its fall once he lets go (npm run selftest:batdrop)
+    runTurn.js             steers a mirrored batter's run toward first
   pitch/
     trajectory.js          the pitch fit — release assumed, plate crossing exact
   ball/
@@ -590,37 +602,77 @@ handle. The rulebook's ceilings are 42 in and 2.61 in and nobody swings them.
 The profile, the wood colour and the grip are all constants at the top of the
 file.
 
-**It is parented to the top hand's bone**, so it follows the swing with no
+**It is parented to the bottom hand's bone**, so it follows the swing with no
 per-frame work at all — and because it hangs inside the model, a left-hander's
-mirrored scale mirrors the bat along with him for free.
+mirrored scale mirrors the bat along with him for free. The bottom hand is the
+one nearer the pitcher, and the one that finishes a one-handed follow-through:
+in every swing clip the top hand opens and comes away first (0.1 to 0.2 s after
+contact on a ball in play). The bat used to hang from the top hand, so it left
+with the wrong one.
 
-The grip was **measured, not guessed** — twice, because the first measurement
-was of the wrong thing. Both halves of it live in the top hand's own local
-space, where they are constants rather than curves.
+The grip was **measured, not guessed**. Both halves of it live in the bottom
+hand's own local space, where they are constants rather than curves.
 
 **Which way it points** is the *knuckle row*, not the line between the wrists.
 A wrist bone sits at the base of the hand while the bat runs through the
 fingers, so the wrist line is about 70 degrees off and the bat sat across the
 forearms. With a fist closed round a shaft the four metacarpal heads lie along
 it, and the two fists' knuckle rows come out parallel to within **1.3 degrees**
-in every clip at every frame sampled — which is what you get when both hands
-hold one straight object.
+through contact on a ball in play — which is what you get when both hands hold
+one straight object.
 
-**Where it crosses the hand** was fitted rather than eyeballed: all 32 finger
-joints of both hands projected onto the plane across that axis, and a
-least-squares circle taken through them. The centre lands **2.5 in into the
-hand** from the wrist and moves by less than a third of an inch across a swing.
-
-Projected onto the axis, the top fist then spans -1.2 to +2.5 in about that seat
-and the bottom fist -4.5 to -1.1 in: adjacent and not overlapping, which is a
-proper two-handed grip, and the knob goes just past the bottom of the lower
-fist. Checked against the running engine: 34.0 in end to end with the knob
-0.2-0.7 in below the lowest joint of the bottom hand.
+**Where it crosses the hand** is the middle of the closed fist: the centre of
+the bottom hand's finger joints seen down that axis, 3.2 in out from the wrist.
+The knob goes just past the bottom of that fist. Moving the bat between hands
+left the contact times alone: the sweet spot at contact is within 0.5 in of
+where the top hand had it in `batter_hit`, 1.3 in in `batter_homerun` and
+2.6 in in `batter_swing_miss`, and its closest pass to the plate comes at the
+same instant to within one 240 Hz step.
 
 Bone space carries Mixamo's centimetres — one bone-local unit is 0.0328 ft — so
 the bat is built in feet at true size and divided by the bone's own world scale,
 read off the matrix rather than assumed, so rescaling the character cannot
 silently resize the bat.
+
+#### The bat drop
+
+In `batter_hit` and `batter_homerun` the bottom hand opens too, as he leaves for
+first, and the bat falls. `LETS_GO` in `player.js` holds the instant of each,
+measured off the fingers: 1.465 s and 2.30 s, which is 0.4 and 0.9 s after
+contact. The other clips never let go: `batter_hit_lefty` stops before that hand
+opens, so a left-hander's hit and every foul finish with the bat in hand.
+
+`replay/player/batDrop.js` solves the fall as a rigid rod with a round end at
+the knob and one at the barrel. It leaves with the speed and turn the hand gave
+it (the clip stepped 1/60 s before the release and at it), then gravity, bounce
+and friction until it lies still, 0.5 to 0.7 s later. The knobs are in `DROP` at
+the top of the file.
+
+**It is solved once per clip, when the player is built, and looked up after
+that.** Players are seeked, not advanced, so a bat falling by its own `dt` would
+drift in slow motion and could not be scrubbed. The lookup takes the play's time
+even past the end of the clip, because a batter holding his last frame can still
+have a bat in the air. Once loose the bat is parented to a node on the
+ground that is mirrored with the player, so a left-hander's drop is mirrored too; scrubbing back before
+the release puts it in his hand again. `npm run selftest:batdrop` checks that
+drops settle flat, stay above the ground and never jump.
+
+#### A left-hander's home run trot
+
+`batter_homerun` ends by jogging to first, so mirrored it jogged to third. The
+steps are fine and only their direction is wrong, so `replay/player/runTurn.js`
+turns the whole man 130° toward first as he takes them, for a mirrored batter
+only. No keyframe is touched.
+
+The turn is made between 2.7 and 3.6 s, while he stands on his front foot, and
+about that toe, so the foot does not slide. It mostly cancels the mirrored clip
+swinging him round to third: a left-hander's swing already finishes facing the
+first base side. He leaves heading 47° to the first base side of straightaway
+center, and first is at 45°. `RUN_TURN` in `player.js` holds the numbers;
+re-measure them if the clip is replaced. The bat on the ground hangs off the
+player's `ground` node, not the model, so it does not turn with him.
+
+Left-handed hits still play `batter_hit_lefty` and stay in the box.
 
 #### The glove
 
@@ -1973,6 +2025,51 @@ the wrong play. If the at-bat is not in the game, the game opens as usual.
 each other. Pointing anywhere picks the nearest hit within reach, not the dot
 under the pointer, so a fingertip works. The list under the chart (hardest
 hit first) is the same hits for a keyboard.
+
+### Season strikeouts, on the strike zone
+
+The pitcher's counterpart, on the back of his card: every strike three of the
+season where it crossed the plate, from the catcher's side
+(`StrikeoutChart.jsx`). Strikeouts only: a season is 100 to 250 dots where all
+his pitches would be 2,500. Picking, filtering, the replay on the turned card
+and the caching are the hit chart's own, now shared (`seasonPlays.js`,
+`useSeasonPlays.js`, `_season_plays` in `app.py`).
+
+`server/pitcher_strikeouts.py` makes the same Savant request with the pitcher
+asked for instead of the batter. A row is the pitch that ended the at-bat, so
+its game and at-bat replay it with nothing else needed. Checked against GUMBO on
+117 strikeouts in 24 games: the at-bat, batter, call and zone all agree. A
+strike three called on the pitch clock has no pitch, so it is not drawn and the
+chart can be one short of his season line.
+
+**Where it crossed is worked out, not read.** From 2026 Savant's `plate_x` /
+`plate_z` are at the middle of the plate; before that, and in GUMBO and the
+replay always, they are at its front edge. The pitch drops about an inch in
+between, enough to move a dot off the spot its replay shows. So the location
+comes from the release point and the tracked velocity and acceleration instead,
+which lands within 0.005 ft of GUMBO in 2023, 2025 and 2026 alike.
+
+**One zone for every batter.** The real zone's top and bottom move with the
+batter's height, so pitches drawn at their own heights would land on the wrong
+side of a shared line. `strikeZone.js` keeps a pitch's share of the way up when
+it is inside its batter's zone, and its distance in feet from the edge when it
+is outside.
+
+**Pitch colors** are near Savant's, moved apart until any two pitches one man
+throws stay distinct with protan or deutan color blindness (OKLab difference of
+8 or more). Changeup and splitter are closer than that, because only 4 pitchers
+in 2026 threw both. Hollow is a called strike.
+
+**Nastiest is Stuff+, not spin.** Ranked by spin the list is whoever throws a
+curveball: Skubal's top five were 82 mph curves the Stuff model rates below
+average. `stuff_model.pitch_stuff_plus` scores each pitch against the pitcher's
+season arm angle and primary fastball from the boards, then puts it on a scale
+where 100 is the average pitch and 10 points is one standard deviation of
+single pitches. `stuff_export.py` measures that scale (`pitchScale` in
+`stuff_trees.json`), so a retrain moves it too. It is for picking pitches worth
+watching and feeds no rating: the model was built to judge a pitcher's typical
+pitch, one pitch is noisier, and it says nothing of location. If the season
+boards are unavailable the chart still draws, without the list.
 
 ### Player search
 

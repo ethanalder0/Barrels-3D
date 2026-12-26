@@ -20,7 +20,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { attachBat } from './bat.js';
+import { attachBat, BAT } from './bat.js';
+import { DROP, poseAt, solveDrop } from './batDrop.js';
+import { solveTurn, turnAt } from './runTurn.js';
 import { batterStance, pitcherStance } from './stance.js';
 import { CLOTH, paintNumberPanel, palette } from './uniform.js';
 
@@ -93,6 +95,46 @@ export const MOMENT = {
   [CLIPS.pitcherPitch]: 1.633,
 };
 
+/* ---------------------------------------------------------------------------
+   WHEN HE LETS GO OF THE BAT
+
+   Seconds into each clip, MEASURED like the moments above: the bottom hand's
+   fingers go from closed to open over about a tenth of a second, and the bat
+   goes in the middle of that and falls from there (batDrop.js). On the home
+   run it goes a little past half way, 30 ms later: the hand is swinging away
+   from him by then, and any earlier the knob clips his back shin on the way
+   down.
+
+   A clip that is not listed never lets go. batter_hit_lefty stops before that
+   hand opens, so a left-hander's hit and every foul end with the bat still in
+   his hand, and a swing and a miss takes it back to his stance.
+--------------------------------------------------------------------------- */
+export const LETS_GO = {
+  [CLIPS.batterHit]: 1.465,
+  [CLIPS.batterHomerun]: 2.3,
+};
+
+/* ---------------------------------------------------------------------------
+   WHICH WAY A LEFT-HANDER RUNS
+
+   Mirrored, the home run clip jogs off toward third. From `from` to `to`
+   seconds he is turned `degrees` toward first (runTurn.js), pivoting on the toe
+   he is standing on. Those seconds are the clip's own, measured off the toes:
+   he stands on that foot alone between them. `toe` is the MODEL's left or right
+   — a mirrored man's are the other way round. The degrees take the clip's last stride from 83 to the third base side
+   of straightaway center to 47 on the first base side; first itself is at 45.
+
+   Re-measure if the clip is replaced. A right-hander is never turned.
+--------------------------------------------------------------------------- */
+export const RUN_TURN = {
+  [CLIPS.batterHomerun]: {
+    from: 2.7,
+    to: 3.6,
+    degrees: 130,
+    toe: 'mixamorigLeftToeBase',
+  },
+};
+
 let modelPromise = null;
 
 /** The GLB, fetched and parsed once however many players ask for it. */
@@ -122,6 +164,12 @@ class Player {
     this.model = cloneSkinned(gltf.scene);
     this.model.scale.setScalar(SCALE);
     this.root.add(this.model);
+
+    /* What he leaves behind him: a bat on the dirt hangs off this rather than
+       off the model, so it stays put when he is turned (see RUN_TURN). */
+    this.ground = new THREE.Group();
+    this.ground.scale.setScalar(SCALE);
+    this.root.add(this.ground);
 
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = new Map();
@@ -189,8 +237,104 @@ class Player {
 
     /* Only the batter carries one. It is parented to a hand bone rather than
        posed each frame, so it follows the swing at no cost and inherits a
-       left-hander's mirror along with the rest of him. */
+       left-hander's mirror along with the rest of him. Where he lets go of it,
+       it moves to the ground and follows a drop solved here (batDrop.js). */
     this.bat = kind === 'batter' ? attachBat(this.model) : null;
+    this.drops = new Map();
+    this.turns = new Map();
+    if (this.bat) {
+      this.grip = {
+        hand: this.bat.parent,
+        position: this.bat.position.clone(),
+        quaternion: this.bat.quaternion.clone(),
+        scale: this.bat.scale.clone(),
+      };
+      for (const [name, at] of Object.entries(LETS_GO)) {
+        if (this.actions.has(name)) this.drops.set(name, this.solveBatDrop(name, at));
+      }
+      for (const [name, turn] of Object.entries(RUN_TURN)) {
+        if (this.actions.has(name)) this.turns.set(name, this.solveRunTurn(name, turn));
+      }
+      this.current?.stop();
+      this.current = null;
+    }
+  }
+
+  /** One clip's turn to first, from where the planted toe is (runTurn.js). */
+  solveRunTurn(name, turn) {
+    const toe = this.model.getObjectByName(turn.toe);
+    const at = new THREE.Vector3();
+    return solveTurn(turn, (t) => {
+      this.seek(name, t);
+      this.model.worldToLocal(toe.getWorldPosition(at));
+      // Only a mirrored player is ever turned, and the turn is made outside the mirror.
+      return { x: -SCALE * at.x, z: SCALE * at.z };
+    });
+  }
+
+  /** Turn a mirrored player toward first, if clip `name` has him running at `t`. */
+  steer(name, t) {
+    const solved = this.mirrored ? this.turns.get(name) : null;
+    const { yaw, x, z } = solved ? turnAt(solved, t) : { yaw: 0, x: 0, z: 0 };
+    this.model.rotation.y = yaw;
+    this.model.position.set(x, 0, z);
+  }
+
+  /**
+   * The bat's fall for one clip, from the moment he lets go of it.
+   *
+   * The hand's own movement is what throws it, so the clip is stepped to just
+   * before the release and to the release, and the difference is the speed and
+   * the turn the bat leaves with.
+   */
+  solveBatDrop(name, at) {
+    const dt = 1 / 60;
+    const toModel = new THREE.Matrix4();
+    const pose = (t) => {
+      this.seek(name, t);
+      this.model.updateWorldMatrix(true, true);
+      toModel.copy(this.model.matrixWorld).invert().multiply(this.bat.matrixWorld);
+      const p = { knob: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+      toModel.decompose(p.knob, p.quaternion, new THREE.Vector3());
+      p.axis = new THREE.Vector3(0, 1, 0).applyQuaternion(p.quaternion);
+      return p;
+    };
+    const metres = (inches) => inches / 12 / SCALE;
+    const length = metres(BAT.lengthIn);
+    const balance = (p) => p.knob.clone().addScaledVector(p.axis, DROP.balance * length);
+
+    const before = pose(at - dt);
+    const release = pose(at);
+    return solveDrop({
+      knob: release.knob,
+      quaternion: release.quaternion,
+      velocity: balance(release).sub(balance(before)).divideScalar(dt),
+      angularVelocity: before.axis.clone().cross(release.axis).divideScalar(dt),
+      length,
+      knobRadius: metres(BAT.knobDiameterIn / 2),
+      barrelRadius: metres(BAT.barrelDiameterIn / 2),
+    });
+  }
+
+  /**
+   * The bat in his hand, or on its way to the ground: wherever clip `name` has
+   * it at `t`. Safe in any order, so scrubbing back puts it in his hand again.
+   */
+  placeBat(name, t) {
+    if (!this.bat) return;
+    const drop = this.drops.get(name);
+    if (drop && t > LETS_GO[name]) {
+      if (this.bat.parent !== this.ground) {
+        this.ground.add(this.bat);
+        this.bat.scale.setScalar(1 / SCALE); // built in feet, the model is in metres
+      }
+      poseAt(drop, t - LETS_GO[name], this.bat);
+    } else if (this.bat.parent !== this.grip.hand) {
+      this.grip.hand.add(this.bat);
+      this.bat.position.copy(this.grip.position);
+      this.bat.quaternion.copy(this.grip.quaternion);
+      this.bat.scale.copy(this.grip.scale);
+    }
   }
 
   /**
@@ -257,6 +401,7 @@ class Player {
     this.root.position.set(x, y, z);
     this.root.rotation.y = facing;
     this.model.scale.set(mirror ? -SCALE : SCALE, SCALE, SCALE);
+    this.ground.scale.copy(this.model.scale);
     this.mirrored = !!mirror;
   }
 
@@ -283,6 +428,8 @@ class Player {
     const next = this.actions.get(name);
     if (!next || next === this.current) return next;
 
+    this.placeBat(name, from);
+    this.steer(name, from);
     next.reset();
     next.setLoop(hold ? THREE.LoopOnce : THREE.LoopRepeat, hold ? 1 : Infinity);
     next.clampWhenFinished = hold;
@@ -296,7 +443,12 @@ class Player {
     return next;
   }
 
-  /** Park a clip at an exact time, for scrubbing rather than playing. */
+  /**
+   * Park a clip at an exact time, for scrubbing rather than playing.
+   *
+   * `t` may run past the end of the clip: he holds his last frame there, but a
+   * bat he let go of is still falling.
+   */
   seek(name, t) {
     const action = this.actions.get(name);
     if (!action) return;
@@ -308,6 +460,8 @@ class Player {
     action.paused = true;
     action.time = Math.max(0, Math.min(action.getClip().duration, t));
     this.mixer.update(0);
+    this.placeBat(name, t);
+    this.steer(name, t);
   }
 
   update(dt) {

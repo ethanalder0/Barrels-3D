@@ -14,32 +14,37 @@
 
    HOW IT IS HELD
 
-   The bat is parented to the TOP hand's bone, so it follows the swing for free
-   and needs no per-frame work — and because it hangs inside the model, a
+   The bat is parented to the BOTTOM hand's bone, so it follows the swing for
+   free and needs no per-frame work — and because it hangs inside the model, a
    left-hander's mirrored scale mirrors the bat with him (see stance.js).
 
+   The bottom hand, because that is the one that keeps hold of it. In every
+   swing clip the top hand opens and comes away 0.1 to 0.2 s after contact on a
+   ball in play, and the bottom one (the hand nearer the pitcher) finishes the
+   follow-through alone. Hung from the top hand, the bat left with the wrong one.
+
    Two things have to be right for it to sit in the hands: which way it points,
-   and where across the palm it lies. Both are MEASURED off the rig, in the top
-   hand's own local space, where they come out as constants instead of curves.
+   and where across the palm it lies. Both are MEASURED off the rig, in the
+   bottom hand's own local space, where they come out as constants instead of
+   curves.
 
    DIRECTION. Not the line between the wrists — that was the first guess and it
    is about 70 degrees off, because a wrist bone sits at the base of the hand
    while the bat runs through the fingers. The giveaway is the KNUCKLE ROW:
    with a fist closed round a shaft, the four metacarpal heads lie along it.
-   The two fists' knuckle rows are parallel to within 1.3 degrees in every clip
-   at every frame sampled, which is what you get when both hands hold one
-   straight object, and the row is fixed in hand space because the finger pose
-   is baked.
+   The two fists' knuckle rows are parallel to within 1.3 degrees while both
+   hands are on the bat through contact on a ball in play, which is what you get
+   when both hands hold one straight object, and the row is fixed in hand space
+   because the finger pose is baked.
 
-   SEAT. The shaft is the cylinder the fingers wrap around, so it was fitted:
-   all 32 finger joints of both hands projected onto the plane across that axis
-   and a least-squares circle taken through them. The centre lands 2.5 in into
-   the hand from the wrist and barely moves across the swing (2.4 to 2.7 in).
+   SEAT. The shaft is the cylinder the fingers wrap around, so it runs through
+   the middle of the closed fist: the centre of the bottom hand's finger joints,
+   seen down that axis. That also puts the barrel where the top hand had it at
+   contact, to within 0.5 in (batter_hit) and 1.3 in (batter_homerun), so the
+   contact times in player.js still hold.
 
-   LENGTH ALONG THE GRIP. Projected onto the axis, the top fist spans -1.2 to
-   +2.5 in about that seat and the bottom fist -4.5 to -1.1 in: adjacent and
-   not overlapping, which is a proper two-handed grip. The knob goes just past
-   the bottom of the lower fist.
+   LENGTH ALONG THE GRIP. The bottom fist ends about 2 in below the seat, and
+   the knob goes just past it.
 
    UNITS. Bone space carries Mixamo's centimetres, so one bone-local unit is
    0.0328 ft. The bat is built in FEET at true size and then divided by the
@@ -67,18 +72,18 @@ export const BAT = {
   /** The knob at the very bottom, inches across. */
   knobDiameterIn: 1.9,
 
-  /** Which hand carries it. For a right-hander this is the upper hand. */
-  bone: 'mixamorigRightHand',
+  /** Which hand carries it: the lower one, which never lets go in the swing. */
+  bone: 'mixamorigLeftHand',
 
   /**
    * Which way the barrel points, in that hand's local space — the knuckle row,
    * measured (see above). Normalised on use, so only the ratio matters.
    *
    * For bearings while nudging it: in this hand's space +Y runs out toward the
-   * fingertips and +X from the pinky side across toward the thumb, so the bat
-   * lies very nearly along +X.
+   * fingertips and -X from the pinky side across toward the thumb, so the bat
+   * lies very nearly along -X.
    */
-  axis: [0.986, 0.168, 0.005],
+  axis: [-0.983, 0.184, 0.018],
 
   /**
    * Where the shaft crosses the hand, in INCHES in that same local space,
@@ -88,13 +93,13 @@ export const BAT = {
    * Raise the middle number to push it out toward the knuckles, lower it to
    * pull it back into the palm.
    */
-  seatIn: [-0.43, 2.5, 0.2],
+  seatIn: [0.55, 3.2, 0.95],
 
   /**
    * How far the knob sits back down the grip from that seat, in inches. The
-   * bottom fist ends about 4.5 in down, so this leaves the knob just past it.
+   * fist ends about 2 in down, so this leaves the knob just past it.
    */
-  knobFromGripIn: 5.2,
+  knobFromGripIn: 3.1,
 
   /**
    * Extra rotation about the grip axis, in degrees. Purely cosmetic: it spins
@@ -203,7 +208,7 @@ export function attachBat(model) {
   }
 
   /* Start at the seat — across the palm rather than at the wrist — then run
-     back down the grip to put the knob below the bottom hand. */
+     back down the grip to put the knob below the hand. */
   const seat = BAT.seatIn.map((inches) => toUnits(inches * IN));
   bat.position.set(seat[0], seat[1], seat[2]);
   bat.position.addScaledVector(axis, -toUnits(BAT.knobFromGripIn * IN));

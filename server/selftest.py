@@ -242,6 +242,45 @@ assert hr["dist"] == 415 and hr["ev"] == 104.2 and hr["des"].endswith("left fiel
 assert hits[0]["opp"] == "KC" and hits[0]["away"] is False and hits[0]["ev"] is None, hits[0]
 print("season hits: at-bat index, opponent, and rows dropped OK")
 
+# --- a season's strikeouts, for a pitcher's strike zone chart ----------------------
+import pitcher_strikeouts
+
+def strikeout(**over):
+    return {"game_pk": "823167", "game_date": "2026-09-25", "at_bat_number": "41", "events": "strikeout",
+            "description": "swinging_strike", "pitch_type": "FF", "pitch_name": "4-Seam Fastball",
+            "release_speed": "98.4", "release_spin_rate": "2283", "pfx_x": "0.01", "pfx_z": "1.43",
+            "plate_x": "-0.54", "plate_z": "2.99", "sz_top": "3.254", "sz_bot": "1.642", "p_throws": "L",
+            "inning_topbot": "Bot", "home_team": "SF", "away_team": "LAD",
+            "des": "Christian Koss strikes out swinging.", **over}
+
+ks = pitcher_strikeouts.parse([
+    strikeout(),
+    strikeout(at_bat_number="3", game_date="2026-04-01", events="strikeout_double_play", description="called_strike",
+              pitch_type="KC", inning_topbot="Top", des="Bob Melvin challenged (pitch result), call on the field was "
+              "upheld: Luis Garcia Jr. called out on strikes. Someone caught stealing 2nd base."),
+    # A strike three on the pitch clock: no pitch, nowhere to draw it.
+    strikeout(description="automatic_strike", pitch_type="", plate_x="", plate_z=""),
+    strikeout(events="walk"),
+], (96.8, 3.2, 17.1, 896.0), 47.8)
+assert [k["ab"] for k in ks] == [2, 40], "strikeouts only, with a location, oldest first"
+assert ks[1]["batter"] == "Christian Koss" and ks[0]["batter"] == "Luis Garcia Jr.", ks
+assert ks[1]["opp"] == "SF" and ks[1]["away"] is True, "a visitor pitches in the bottom of an inning"
+assert ks[0]["opp"] == "LAD" and ks[0]["called"] is True and ks[1]["called"] is False
+assert ks[0]["code"] == "CU", "a knuckle curve counts as a curveball, as in the Stuff model"
+assert isinstance(ks[1]["stuff"], int), "Stuff+ on a tracked pitch"
+assert (ks[1]["px"], ks[1]["pz"]) == (-0.54, 2.99), "no tracked flight: Savant's own location"
+# The same pitch with its flight. Savant's 2.998 is mid-plate; the replay's ball
+# crosses the front edge, a little earlier and higher.
+flown = pitcher_strikeouts.parse([strikeout(
+    plate_x="-0.5413857", plate_z="2.9977382", release_pos_x="1.41", release_pos_y="54.12", release_pos_z="6.41",
+    vx0="-5.250989", vy0="-143.082956", vz0="-6.949848", ax="1.279991", ay="32.620479", az="-11.096403")])[0]
+assert abs(flown["px"] + 0.515) < 0.02 and 3.02 < flown["pz"] < 3.09, flown
+same = dict(velo=95.0, ivb=16.0, arm_angle=45.0, fastball=(95.0, 8.0, 16.0, 900))
+slow, fast = (stuff_model.pitch_stuff_plus("FF", **{**same, "hb": 8.0, "velo": v}) for v in (91.0, 100.0))
+assert slow < 100 < fast, f"higher is better, and harder is higher: {slow}, {fast}"
+assert stuff_model.pitch_stuff_plus("KN", 75.0, 0.0, 0.0, 45.0, None) is None, "no league to compare a knuckleball to"
+print("season strikeouts: batter, side, called and Stuff+ OK")
+
 # --- the club on a card: his own, or the one his big-league season was with
 clubs = {110: {"abbreviation": "BAL", "teamName": "Orioles"}, 135: {"abbreviation": "SD", "teamName": "Padres"},
          158: {"abbreviation": "MIL", "teamName": "Brewers"}}

@@ -5,13 +5,13 @@ import { createEngine } from '../replay/engine.js';
 import { parkFor } from '../replay/field/park.js';
 import { contactVariantFor, playContact } from '../audio/crack.js';
 import { forReplay, isNightGame } from './ReplayViewport.jsx';
-import { NAMES, hitDetail, where } from './HitChart.jsx';
+import { NAMES, playDetail, where } from '../data/seasonPlays.js';
 import { IconClose, IconReplay } from './Icons.jsx';
 
 /* ---------------------------------------------------------------------------
-   One hit's replay, on the card itself.
+   One play's replay, on the card itself: a hit, or a pitcher's strikeout.
 
-   Picking a hit on the spray chart turns the card on its side, like a phone
+   Picking one on the season's chart turns the card on its side, like a phone
    going landscape, and the play runs on this face inside the card's border
    rather than leaving for the game. One button runs it again; the other turns
    the card back upright to the stats (CardSlot in PlayerCard.jsx). The home
@@ -30,7 +30,8 @@ import { IconClose, IconReplay } from './Icons.jsx';
 --------------------------------------------------------------------------- */
 
 /**
- * @param hit      a hit from the spray chart: { game, ab, result, date, opp, … }.
+ * @param hit      a hit from the spray chart, or a strikeout from the zone chart:
+ *                 { game, ab, result, date, opp, … }.
  *                 One with a `batter` is titled with the name; one with no
  *                 `opp` gets it from the game once that has loaded.
  * @param showing  the card is on its side and has stopped turning: the cue to start
@@ -142,14 +143,18 @@ export default function CardReplay({ hit, showing, onClose }) {
         <div className="cardreplay__hud">
           <div className="cardreplay__top">
             <button type="button" className="cardreplay__game" onClick={openGame} title="Open this game">
-              <span className="hitchart__badge" data-result={hit.result}>{hit.result}</span>
+              {/* A strikeout looking is scored with the K backwards. */}
+              <span className="hitchart__badge" data-result={hit.result}>
+                <span className={hit.called ? 'cardreplay__looking' : undefined}>{hit.result}</span>
+              </span>
               <span className="cardreplay__title">
                 <span className="cardreplay__play">
                   <strong>{hit.batter ?? NAMES[hit.result]}</strong> {where(placed)}
                 </span>
                 {atBat && (
                   <span className="cardreplay__sub">
-                    {atBat.inningLabel}, off {atBat.pitcher}
+                    {atBat.inningLabel}, {hit.result === 'K' ? `struck out ${hit.called ? 'looking' : 'swinging'} by` : 'off'}{' '}
+                    {atBat.pitcher}
                   </span>
                 )}
               </span>
@@ -157,7 +162,7 @@ export default function CardReplay({ hit, showing, onClose }) {
           </div>
 
           <div className="cardreplay__bottom">
-            <span className="cardreplay__detail u-num">{hitDetail(hit, settings.units)}</span>
+            <span className="cardreplay__detail u-num">{playDetail(hit, settings.units)}</span>
             <div className="cardreplay__buttons">
               <button type="button" className="cardreplay__btn" onClick={replay} disabled={!ready}>
                 <IconReplay size={13} /> Replay

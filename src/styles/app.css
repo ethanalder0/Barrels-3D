@@ -4760,6 +4760,7 @@
   --hit-2B: #2e8b74;
   --hit-3B: #d08a2c;
   --hit-HR: #c43d32;
+  --hit-K: #08733a;
 }
 
 .hitchart {
@@ -4954,6 +4955,7 @@
 .hitchart__badge[data-result='2B'] { background: var(--hit-2B); }
 .hitchart__badge[data-result='3B'] { background: var(--hit-3B); }
 .hitchart__badge[data-result='HR'] { background: var(--hit-HR); }
+.hitchart__badge[data-result='K'] { background: var(--hit-K); }
 
 .hitchart__when {
   overflow: hidden;
@@ -4975,6 +4977,122 @@
 .hitchart__play {
   font-size: 8px;
   color: var(--card-green);
+}
+
+/* --- Season strikeouts on the strike zone (StrikeoutChart.jsx) -------------
+   The hit chart's layout, with the pitch in place of the result. The colors are
+   close to the ones Savant uses, moved apart until any two pitches one man
+   throws can be told from each other with either common kind of color blindness
+   (OKLab difference of 8 or more). A changeup and a splitter are the exception:
+   almost nobody throws both. The card is white in both themes, so is this. */
+.kchart {
+  --dot: #6d7278;
+}
+
+.kchart [data-pitch='FF'] { --dot: #be1b43; }
+.kchart [data-pitch='SI'] { --dot: #f07400; }
+.kchart [data-pitch='FC'] { --dot: #562908; }
+.kchart [data-pitch='SL'] { --dot: #c9bd00; --on-dot: #000; }
+.kchart [data-pitch='ST'],
+.kchart [data-pitch='SV'] { --dot: #af5af2; }
+.kchart [data-pitch='CU'] { --dot: #0b31bb; }
+.kchart [data-pitch='CH'] { --dot: #1fa577; }
+.kchart [data-pitch='FS'] { --dot: #3f9c94; }
+
+.kchart .hitchart__filters button[data-pitch]::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.kchart .hitchart__badge {
+  background: var(--dot);
+  color: var(--on-dot, #fff);
+}
+
+.kchart__zone rect {
+  fill: var(--card-wash);
+  stroke: rgba(0, 0, 0, 0.6);
+  stroke-width: 1.2;
+}
+
+.kchart__zone path {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.14);
+  stroke-width: 0.7;
+}
+
+.kchart__zone polygon {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.kchart__dot {
+  fill: var(--dot);
+  stroke: var(--card-paper);
+  stroke-width: 0.6;
+  opacity: 0.88;
+  transition: r 120ms ease;
+}
+
+.kchart__dot[data-called] {
+  fill: var(--card-paper);
+  stroke: var(--dot);
+  stroke-width: 1.5;
+}
+
+.kchart__dot[data-hovered='true'] {
+  opacity: 1;
+  stroke: var(--card-ink);
+  stroke-width: 1.2;
+}
+
+/* Which dots are which, in the corner no pitch reaches. */
+.kchart__key {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--card-muted);
+  pointer-events: none;
+}
+
+.kchart__key span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: 1.5px solid var(--card-muted);
+  border-radius: 50%;
+  background: var(--card-muted);
+}
+
+.kchart__key span[data-called]::before {
+  background: transparent;
+}
+
+.kchart__listhead {
+  display: flex;
+  justify-content: space-between;
+  padding-right: 22px; /* over the numbers, clear of the play arrows */
+}
+
+.kchart .hitchart__list button {
+  grid-template-columns: 26px minmax(0, 1fr) auto 28px 12px;
+}
+
+.cardreplay__looking {
+  display: inline-block;
+  transform: scaleX(-1);
 }
 
 /* --- Back footer ----------------------------------------------------------- */

@@ -54,11 +54,13 @@ jobs:
           npm run selftest
           npm run selftest:parks
           npm run selftest:follow
+          npm run selftest:batdrop
           npm run selftest:search
           npm run selftest:players
           npm run selftest:report
           npm run selftest:url
           npm run selftest:homefield
+          npm run selftest:zone
           pip install -r server/requirements.txt
           python server/selftest.py
           python server/ratingstest.py

@@ -73,6 +73,11 @@ its 3D replay; close it and the card turns back upright to the stats. The
 words at the top of the replay say what the play was, and open its game at
 that play.
 
+A pitcher's card has the same for his strikeouts: a strike zone with every
+strike three of the season where it crossed the plate, colored by pitch and
+hollow when it was called. Filter it to one pitch, or start with his nastiest,
+the five with the highest Stuff+.
+
 ### Player and team stats
 
 **Stats → Player stats** lists every rostered player by any rating, with
@@ -165,6 +170,8 @@ versions drawn for dark backgrounds.
 - A spray chart of every hit a batter had that season, from Statcast. Each
   hit plays its own 3D replay on the card, which links to its game, and the
   hardest-hit balls are listed under it.
+- A strike zone chart of every strikeout a pitcher had that season, by pitch,
+  replayed the same way, with the highest Stuff+ listed under it.
 - Player and team stats pages with filters, presets, rosters and team ratings,
   and traditional, expected and defensive stats for the same players.
 
@@ -337,6 +344,10 @@ npm run selftest:parks
 npm run selftest:follow
 ```
 
+```bash
+npm run selftest:batdrop
+```
+
 The app's data helpers (player search, the Players page, the How Overall works
 report, shareable addresses, the home page's field):
 
@@ -358,6 +369,10 @@ npm run selftest:url
 
 ```bash
 npm run selftest:homefield
+```
+
+```bash
+npm run selftest:zone
 ```
 
 And the backend:

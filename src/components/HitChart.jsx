@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { fetchPlayerHits } from '../data/liveClient.js';
+import { NAMES, TAP, distanceText, nearestPlay, playDetail, speedText, where } from '../data/seasonPlays.js';
+import { useSeasonPlays } from '../hooks/useSeasonPlays.js';
 import { FieldBackdrop, clamp, fieldLayout } from './SprayField.jsx';
 
 /* ---------------------------------------------------------------------------
@@ -25,6 +27,7 @@ const VIEWBOX = `${VIEW.x} 0 ${VIEW.w} ${VIEW.h}`;
 // How far from a hit, in SVG units, the pointer can be and still pick it.
 const PICK_RADIUS = 14;
 const LIST_SIZE = 5;
+const NO_HITS = [];
 
 const RESULTS = [
   { id: '1B', label: 'Singles' },
@@ -32,63 +35,14 @@ const RESULTS = [
   { id: '3B', label: 'Triples' },
   { id: 'HR', label: 'Home runs' },
 ];
-export const NAMES = { '1B': 'Single', '2B': 'Double', '3B': 'Triple', HR: 'Home run' };
 
-// A finger taps; a mouse clicks. Read once: a device does not change mid-visit.
-const TAP = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-
-function shortDate(iso) {
-  if (!iso) return '';
-  const d = new Date(`${iso}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
-/** "Sep 14 at MIN", "Jun 2 vs BOS". */
-export function where(hit) {
-  return [shortDate(hit.date), hit.opp && `${hit.away ? 'at' : 'vs'} ${hit.opp}`].filter(Boolean).join(' ');
-}
-
-/** "111.6 mph, 30°, 425 ft", or the metric equivalents. */
-export function hitDetail(hit, units) {
-  const metric = units === 'metric';
-  const speed = hit.ev == null ? null : metric ? `${(hit.ev * 1.60934).toFixed(1)} km/h` : `${hit.ev.toFixed(1)} mph`;
-  const dist = hit.dist == null ? null : metric ? `${Math.round(hit.dist * 0.3048)} m` : `${hit.dist} ft`;
-  return [speed, hit.la != null && `${Math.round(hit.la)}°`, dist].filter(Boolean).join(', ');
-}
-
-/** One request per player and season, made when `active` first turns true. */
-function useHits(personId, season, active) {
-  const [entry, setEntry] = useState({ key: null, status: 'idle' });
-  const key = personId && season ? `${personId}:${season}` : null;
-  const current = entry.key === key ? entry : { key, status: 'idle' };
-
-  useEffect(() => {
-    if (!active || !key || current.status !== 'idle') return undefined;
-    const controller = new AbortController();
-    setEntry({ key, status: 'loading' });
-    fetchPlayerHits(personId, season, { signal: controller.signal })
-      .then((payload) => setEntry({ key, status: 'ready', hits: payload.hits ?? [] }))
-      .catch((err) => {
-        if (err.name === 'AbortError') setEntry({ key, status: 'idle' });
-        else setEntry({ key, status: 'error', error: err.message });
-      });
-    return () => controller.abort();
-    // `current.status` is read, not watched: a finished load must not refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, key]);
-
-  return current;
-}
+const load = (personId, season, opts) => fetchPlayerHits(personId, season, opts).then((payload) => payload.hits ?? []);
 
 export default function HitChart({ personId, season, active, units, onPlay }) {
-  const { status, hits = [], error } = useHits(personId, season, active);
+  const { status, plays: hits = NO_HITS, error } = useSeasonPlays(load, personId, season, active);
   const [shown, setShown] = useState(null); // a result id, or null for every hit
   const [hovered, setHovered] = useState(null);
   const svgRef = useRef(null);
-
-  const metric = units === 'metric';
-  const speed = (v) => (v == null ? null : metric ? `${(v * 1.60934).toFixed(1)} km/h` : `${v.toFixed(1)} mph`);
-  const distance = (v) => (v == null ? null : metric ? `${Math.round(v * 0.3048)} m` : `${v} ft`);
 
   const counts = useMemo(() => {
     const c = { '1B': 0, '2B': 0, '3B': 0, HR: 0 };
@@ -104,39 +58,23 @@ export default function HitChart({ personId, season, active, units, onPlay }) {
     return hits
       .map((hit) => {
         const { cx, cy } = LAYOUT.place(hit);
-        return { hit, cx: clamp(cx, VIEW.x + 4, VIEW.x + VIEW.w - 4), cy: clamp(cy, 4, VIEW.h - 2) };
+        return { play: hit, cx: clamp(cx, VIEW.x + 4, VIEW.x + VIEW.w - 4), cy: clamp(cy, 4, VIEW.h - 2) };
       })
-      .sort((a, b) => order[a.hit.result] - order[b.hit.result]);
+      .sort((a, b) => order[a.play.result] - order[b.play.result]);
   }, [hits]);
 
-  const visible = shown ? dots.filter((d) => d.hit.result === shown) : dots;
+  const visible = shown ? dots.filter((d) => d.play.result === shown) : dots;
   const hardest = useMemo(
     () =>
       visible
-        .map((d) => d.hit)
+        .map((d) => d.play)
         .filter((h) => h.ev != null)
         .sort((a, b) => b.ev - a.ev)
         .slice(0, LIST_SIZE),
     [visible],
   );
 
-  /** The visible hit nearest the pointer, within reach. */
-  const nearest = (event) => {
-    const svg = svgRef.current;
-    const ctm = svg?.getScreenCTM();
-    if (!ctm) return null;
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-    let best = null;
-    let bestD = PICK_RADIUS * PICK_RADIUS;
-    for (const d of visible) {
-      const dd = (d.cx - p.x) ** 2 + (d.cy - p.y) ** 2;
-      if (dd < bestD) {
-        best = d.hit;
-        bestD = dd;
-      }
-    }
-    return best;
-  };
+  const nearest = (event) => nearestPlay(svgRef.current, event, visible, PICK_RADIUS);
 
   if (status === 'error') return <p className="pcard__note">Couldn’t load this season’s hits: {error}</p>;
   if (status !== 'ready') {
@@ -154,7 +92,6 @@ export default function HitChart({ personId, season, active, units, onPlay }) {
   if (!hits.length) return <p className="pcard__note">No tracked hits in {season}.</p>;
 
   const readout = hovered ?? null;
-  const detail = (h) => hitDetail(h, units);
 
   return (
     <div className="hitchart">
@@ -192,7 +129,7 @@ export default function HitChart({ personId, season, active, units, onPlay }) {
           }}
         >
           <FieldBackdrop layout={LAYOUT} />
-          {visible.map(({ hit, cx, cy }) => (
+          {visible.map(({ play: hit, cx, cy }) => (
             <circle
               key={`${hit.game}-${hit.ab}`}
               className="hitchart__dot"
@@ -210,7 +147,7 @@ export default function HitChart({ personId, season, active, units, onPlay }) {
         {readout ? (
           <>
             <strong>{NAMES[readout.result]}</strong> {where(readout)}
-            <span>{detail(readout)}</span>
+            <span>{playDetail(readout, units)}</span>
           </>
         ) : (
           <span>{TAP ? 'Tap' : 'Click'} a hit to watch it in 3D</span>
@@ -225,8 +162,8 @@ export default function HitChart({ personId, season, active, units, onPlay }) {
               <button type="button" onClick={() => onPlay(h)} title={h.des ?? undefined}>
                 <span className="hitchart__badge" data-result={h.result}>{h.result}</span>
                 <span className="hitchart__when">{where(h)}</span>
-                <span className="hitchart__ev">{speed(h.ev)}</span>
-                <span className="hitchart__dist">{distance(h.dist) ?? '—'}</span>
+                <span className="hitchart__ev">{speedText(h.ev, units)}</span>
+                <span className="hitchart__dist">{distanceText(h.dist, units) ?? '—'}</span>
                 <span className="hitchart__play" aria-hidden="true">▶</span>
               </button>
             </li>

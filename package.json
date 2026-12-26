@@ -11,11 +11,13 @@
     "selftest": "node src/replay/ball/selftest.js",
     "selftest:parks": "node src/replay/field/selftest.js",
     "selftest:follow": "node src/replay/follow.selftest.js",
+    "selftest:batdrop": "node src/replay/player/batDrop.selftest.js",
     "selftest:search": "node src/data/playerSearch.selftest.js",
     "selftest:players": "node src/data/playerBoard.selftest.js",
     "selftest:report": "node src/data/ratingsReport.selftest.js",
     "selftest:url": "node src/state/urlState.selftest.js",
-    "selftest:homefield": "node src/data/homeField.selftest.js"
+    "selftest:homefield": "node src/data/homeField.selftest.js",
+    "selftest:zone": "node src/data/strikeZone.selftest.js"
   },
   "dependencies": {
     "@fontsource-variable/besley": "^5.3.1",

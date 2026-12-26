@@ -28,6 +28,9 @@ backend stays `python server/app.py` with no extra install.
     GET /api/player/<personId>/hits?season=YYYY
                                         every hit he had that season, with the
                                         game and at-bat that replays it
+    GET /api/player/<personId>/strikeouts?season=YYYY
+                                        every strikeout he pitched that season,
+                                        the same way
     GET /api/game/<gamePk>              one snapshot, no streaming
     GET /api/stream/<gamePk>            Server-Sent Events: snapshot / play / status
         ?replay=1&speed=6               re-run a finished game as if it were live
@@ -69,6 +72,7 @@ import home_runs
 import leaders as leaders_mod
 import live_standings
 import mlb_api
+import pitcher_strikeouts
 import player_hits
 import preseason
 import projection
@@ -115,7 +119,7 @@ GAME_STATCAST_STALE_MAX = 900.0
 # by everyone reading the home page. Ten minutes is far fresher than a season
 # line moves.
 PLAYER_TTL = 600.0
-# A batter's hits for a season, from Savant's search (a few seconds a call).
+# A batter's hits for a season, or a pitcher's strikeouts, from Savant's search (a few seconds a call).
 # The season under way gains hits daily; a finished one never changes.
 HITS_TTL = 3600.0
 HITS_PAST_TTL = 7 * 86400.0
@@ -178,6 +182,7 @@ _player_cache: dict[tuple[int, int], tuple[float, dict]] = {}
 _players_cache: dict[int, tuple[float, list]] = {}
 _snapshot_cache: dict[int, tuple[float, dict]] = {}
 _hits_cache: dict[tuple[int, int], tuple[float, list]] = {}
+_strikeouts_cache: dict[tuple[int, int], tuple[float, list]] = {}
 _home_runs_caches: dict[str, tuple[dict[date, tuple[float, dict]], threading.Lock]] = {
     "recent": ({}, threading.Lock()), "leaders": ({}, threading.Lock())}
 
@@ -378,25 +383,48 @@ def _game_statcast(game_pk: int):
     return rows, 0.0
 
 
-def _player_hits(person_id: int, season: int):
-    """Cached season hits, and the age of what we return; stale beats nothing."""
+def _season_plays(cache: dict, label: str, fetch, person_id: int, season: int):
+    """Cached season plays, and the age of what we return; stale beats nothing.
+
+    `fetch` returns the plays and whether they are complete enough to keep.
+    """
     key = (person_id, season)
-    hit = _hits_cache.get(key)
+    hit = cache.get(key)
     now = time.monotonic()
     ttl = HITS_TTL if season >= _baseball_today().year else HITS_PAST_TTL
     if hit and now - hit[0] < ttl:
         return hit[1], 0.0
     try:
-        hits = player_hits.season_hits(person_id, season)
+        plays, keep = fetch(person_id, season)
     except Exception as exc:
         if hit:
             age = now - hit[0]
-            sys.stderr.write("[player-hits] %d/%d refresh failed (%s); serving cache %.0fs old\n"
-                             % (person_id, season, type(exc).__name__, age))
+            sys.stderr.write("[%s] %d/%d refresh failed (%s); serving cache %.0fs old\n"
+                             % (label, person_id, season, type(exc).__name__, age))
             return hit[1], age
         raise
-    _remember(_hits_cache, key, hits)
-    return hits, 0.0
+    if keep:
+        _remember(cache, key, plays)
+    return plays, 0.0
+
+
+def _player_hits(person_id: int, season: int):
+    return _season_plays(_hits_cache, "player-hits",
+                         lambda pid, year: (player_hits.season_hits(pid, year), True), person_id, season)
+
+
+def _player_strikeouts(person_id: int, season: int):
+    def fetch(pid, year):
+        # Without the season boards there is no Stuff+, but there is still a
+        # chart. Not kept, so the next look tries for both.
+        try:
+            boards = statcast.season(year)[0]
+        except Exception as exc:
+            sys.stderr.write(f"[strikeouts] {year} boards unavailable ({type(exc).__name__}); no Stuff+\n")
+            boards = None
+        return pitcher_strikeouts.season_strikeouts(pid, year, boards), boards is not None
+
+    return _season_plays(_strikeouts_cache, "strikeouts", fetch, person_id, season)
 
 
 def _roster_people(season: int) -> list[dict]:
@@ -939,12 +967,14 @@ class Handler(BaseHTTPRequestHandler):
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
 
-            # /api/player/<id>/hits -- matched before the bare /api/player/<id>.
-            if path.startswith("/api/player/") and path.endswith("/hits"):
+            # /api/player/<id>/hits and /strikeouts -- matched before the bare
+            # /api/player/<id>.
+            if path.startswith("/api/player/") and path.endswith(("/hits", "/strikeouts")):
                 person_id = int(path.split("/")[3])
                 season = _season(query)
-                hits, age = _player_hits(person_id, season)
-                payload = {"personId": person_id, "season": season, "hits": hits}
+                kind = path.rsplit("/", 1)[1]
+                plays, age = (_player_hits if kind == "hits" else _player_strikeouts)(person_id, season)
+                payload = {"personId": person_id, "season": season, kind: plays}
                 if age:
                     payload["stale"] = True
                     payload["ageSeconds"] = round(age)
