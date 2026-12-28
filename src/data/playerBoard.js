@@ -227,6 +227,7 @@ export function prepareBoard(payload) {
     players: (payload.players ?? []).map((row) => preparePlayer(row, attributes)),
     teams: payload.teams ?? {},
     games: payload.games || FULL_SEASON,
+    clubsKnown: Boolean(payload.clubsKnown), // so a man with no club is a free agent
     orders: new Map(),
   };
 }

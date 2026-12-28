@@ -33,7 +33,9 @@ projection makes each part and adds them up, rather than fitting WAR whole:
                      sprint speed is in.
   POSITIONAL         the standard adjustment (ratings.POSITION_RUNS) for where
                      he played last, prorated by his defensive outs, the rest
-                     as DH -- as on the card, over his projected PA.
+                     as DH -- as on the card, over his projected PA. A man
+                     whose club is moving him (planned_positions.py) gets the
+                     new position's, and his fielding is what he should save there.
   LEAGUE, REPLACEMENT a fixed number of runs per PA, read off last season.
 
 Runs per win, the runs a PA is worth and the replacement runs per PA are read
@@ -64,6 +66,7 @@ from pathlib import Path
 import forecast
 import mlb_api
 import model_files
+import planned_positions
 import ratings
 import statcast
 
@@ -208,10 +211,9 @@ def running_features(bats: dict, fields: dict, pid: str, target: int) -> list[fl
     return [*(_rate(bats, fields, pid, target - k, "runRuns") for k in LAGS), speed]
 
 
-def position_runs(bats: dict, fields: dict, pid: str, target: int) -> float:
-    """His positional adjustment per full season (ratings.SEASON_PA PA), from
-    where he played in the latest season he played at all: his defensive outs
-    at each position, the time they do not cover as DH."""
+def field_time(bats: dict, fields: dict, pid: str, target: int) -> tuple[dict, float]:
+    """(his defensive outs at each position, the share of his time they cover)
+    in the latest season he played at all."""
     for k in LAGS:
         year = target - k
         pa = _pa(bats, pid, year) / STRETCH.get(year, 1.0)
@@ -220,10 +222,20 @@ def position_runs(bats: dict, fields: dict, pid: str, target: int) -> float:
         fielded = sum(outs.values())
         if pa <= 0 and fielded <= 0:
             continue
-        share = min(1.0, fielded / (ratings.OUTS_PER_PA * pa)) if pa > 0 else 1.0
+        return outs, min(1.0, fielded / (ratings.OUTS_PER_PA * pa)) if pa > 0 else 1.0
+    return {}, 0.0
+
+
+def position_runs(bats: dict, fields: dict, pid: str, target: int) -> float:
+    """His positional adjustment per full season (ratings.SEASON_PA PA): where
+    he played last, or is to play now, and the rest of his time as DH."""
+    outs, share = field_time(bats, fields, pid, target)
+    planned, fielded = planned_positions.at(pid, target), sum(outs.values())
+    if planned:
+        played = ratings.POSITION_RUNS[planned]
+    else:
         played = sum(ratings.POSITION_RUNS[p] * o for p, o in outs.items()) / fielded if fielded else 0.0
-        return played * share + ratings.POSITION_RUNS["DH"] * (1.0 - share)
-    return ratings.POSITION_RUNS["DH"]
+    return played * share + ratings.POSITION_RUNS["DH"] * (1.0 - share)
 
 
 # --- the projection -------------------------------------------------------------------
@@ -255,6 +267,9 @@ def project(model: dict, bats: dict, fields: dict, pid: str, target: int, age: i
     pa = min(max(pa, 0.0), MAX_PA)
     field_rate = model_files.linear(model["fielding"], FIELDING_FEATURES,
                                     fielding_features(bats, fields, pid, target, age))
+    if planned_positions.at(pid, target):
+        field_rate = (planned_positions.glove(pid, target) * field_time(bats, fields, pid, target)[1]
+                      * RATE_PA / ratings.SEASON_PA)
     run_rate = model_files.linear(model["running"], RUNNING_FEATURES, running_features(bats, fields, pid, target))
     s = bats.get(target - 1)
     scale = (s.war_scale() if s else None) or model["scale"]
@@ -281,6 +296,8 @@ def extend(out: dict, pid: str, wrc: float, bats: dict, target: int, age: int) -
                     "warBand": [round(lo, 1), round(hi, 1)],
                     "warParts": {k: round(v, 1) for k, v in got["runs"].items()},
                     "runsPerWin": round(got["runsPerWin"], 1)})
+        if planned_positions.at(pid, target):
+            out["movingTo"] = planned_positions.at(pid, target)
     except Exception as exc:
         sys.stderr.write(f"[forecast_war] {pid} {target}: {type(exc).__name__}: {exc}\n")
 

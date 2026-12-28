@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
+import { clubLabel } from '../data/playerSearch.js';
 import PlayerHeadshot from './PlayerHeadshot.jsx';
 import TeamLogo from './TeamLogo.jsx';
 
@@ -111,7 +112,7 @@ export default function Bouncebacks({ data }) {
                       </button>
                       <span className="ptable__meta">
                         {r.team && <TeamLogo abbr={r.team} size={14} />}
-                        {[r.team ?? 'Free agent', hitting ? r.pos : null, r.age && `age ${r.age}`]
+                        {[clubLabel(r), hitting ? r.pos : null, r.age && `age ${r.age}`]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>

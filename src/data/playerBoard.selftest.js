@@ -47,6 +47,9 @@ function check(label, ok, detail = '') {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${label}${detail ? `   ${detail}` : ''}`);
 }
 
+check('it passes on whether the clubs are known',
+  prepareBoard({ clubsKnown: true }).clubsKnown === true && prepareBoard({}).clubsKnown === false);
+
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const names = (rows) => rows.map((p) => p.name);
 

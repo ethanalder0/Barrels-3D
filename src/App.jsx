@@ -8,6 +8,12 @@ import LeaderboardScreen from './screens/LeaderboardScreen.jsx';
 import PlayersScreen from './screens/PlayersScreen.jsx';
 import ProjectionsScreen from './screens/ProjectionsScreen.jsx';
 import RatingsAboutScreen from './screens/RatingsAboutScreen.jsx';
+import WhatIfScreen from './screens/WhatIfScreen.jsx';
+import WhatIfAboutScreen from './screens/WhatIfAboutScreen.jsx';
+import RunPreventionScreen from './screens/RunPreventionScreen.jsx';
+import RunScoringScreen from './screens/RunScoringScreen.jsx';
+import RunScoringAboutScreen from './screens/RunScoringAboutScreen.jsx';
+import RunPreventionAboutScreen from './screens/RunPreventionAboutScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import AppHeader from './components/AppHeader.jsx';
 import PlayerCard from './components/PlayerCard.jsx';
@@ -21,6 +27,12 @@ const SCREENS = {
   players: PlayersScreen,
   projections: ProjectionsScreen,
   ratings: RatingsAboutScreen,
+  whatif: WhatIfScreen,
+  whatifabout: WhatIfAboutScreen,
+  whatifruns: RunPreventionScreen,
+  whatifrunsabout: RunPreventionAboutScreen,
+  whatifscoring: RunScoringScreen,
+  whatifscoringabout: RunScoringAboutScreen,
   settings: SettingsScreen,
 };
 

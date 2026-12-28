@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
+import { clubLabel } from '../data/playerSearch.js';
 import { loadForecastBoard, loadPreseason, refreshForecastBoard } from '../data/liveClient.js';
 import Bouncebacks from '../components/Bouncebacks.jsx';
 import LiveStandings from '../components/LiveStandings.jsx';
@@ -411,7 +412,8 @@ function ProjectionBoard({
           </div>
 
           {rows.length > 0 ? (
-            <ProjectionTable rows={rows.slice(0, shown)} columns={columns} pool={pool} sort={sort} onSort={onSort} />
+            <ProjectionTable rows={rows.slice(0, shown)} columns={columns} pool={pool} sort={sort} onSort={onSort}
+              clubsKnown={Boolean(board.clubsKnown)} />
           ) : (
             <p className="atbats__empty">No {pool} match these filters.</p>
           )}
@@ -441,7 +443,7 @@ function ProjectionBoard({
   );
 }
 
-function ProjectionTable({ rows, columns, pool, sort, onSort }) {
+function ProjectionTable({ rows, columns, pool, sort, onSort, clubsKnown }) {
   const { actions } = useAppState();
 
   const Header = ({ col }) => {
@@ -503,7 +505,7 @@ function ProjectionTable({ rows, columns, pool, sort, onSort }) {
                   </button>
                   <span className="ptable__meta">
                     {r.team && <TeamLogo abbr={r.team} size={14} />}
-                    {[r.team, pool === 'pitchers' ? r.role : r.pos].filter(Boolean).join(' · ')}
+                    {[clubLabel(r, clubsKnown), pool === 'pitchers' ? r.role : r.pos].filter(Boolean).join(' · ')}
                   </span>
                   <span className="ptable__keyline">{keyline(r)}</span>
                 </span>

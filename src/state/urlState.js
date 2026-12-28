@@ -18,6 +18,15 @@
                                         live standings from Opening Day
      /projections/preseason?season=2027 a season's Opening Day projections
        ...&tab=teams&club=SEA           ... on the standings, one club open
+     /what-if?pitcher=695243            would this reliever make a good starter?
+     /what-if/how                       ... how those chances are worked out
+     /what-if/runs?team=MIL&starter=4   a club's best nine innings, its ace going 4
+       ...&field=0-687637-...&arms=...  ... or a lineup of your own, by player id
+     /what-if/runs/how                  ... how the runs are worked out
+     /what-if/scoring?team=NYY          a club's nine hitters, in their best order
+       ...&field=0-...&order=RF-DH-...  ... or nine of your own, by player id, and
+                                        the order you put them in, by position
+     /what-if/scoring/how               ... how those runs are worked out
      /settings
      ...&player=669257                  any of these with a player card open
 
@@ -31,6 +40,8 @@
 --------------------------------------------------------------------------- */
 
 import { INITIAL_VIEW, POSITIONS, PRESETS, activePreset, makeFilter, presetPatch } from '../data/playerBoard.js';
+import { INITIAL_RUNS, INNINGS, POSITIONS as SPOTS, starterInnings } from '../data/runPrevention.js';
+import { INITIAL_SCORING, SPOTS as NINE } from '../data/runScoring.js';
 
 export const KEPT = ['replay', 'speed', 'gamePk', 'asOf'];
 
@@ -41,6 +52,12 @@ const PATHS = {
   players: '/players',
   ratings: '/ratings',
   projections: '/projections',
+  whatif: '/what-if',
+  whatifabout: '/what-if/how',
+  whatifruns: '/what-if/runs',
+  whatifrunsabout: '/what-if/runs/how',
+  whatifscoring: '/what-if/scoring',
+  whatifscoringabout: '/what-if/scoring/how',
   settings: '/settings',
   leaderboard: '/leaders',
 };
@@ -116,6 +133,67 @@ function readPlayersView(params, teamsView) {
   return view;
 }
 
+/* A lineup is player ids joined by '-', with 0 for nobody: eight positions in
+   POSITIONS' order, and nine innings. Both or neither. */
+const ids = (text, n) => {
+  const list = (text ?? '').split('-');
+  return list.length === n && list.every((id) => ID.test(id)) ? list.map((id) => (Number(id) ? id : null)) : null;
+};
+const joined = (list) => list.map((id) => id ?? 0).join('-');
+
+const once = (list) => new Set(list.filter(Boolean)).size === list.filter(Boolean).length;
+const parkIn = (params) => (params.get('park') === 'own' || TEAM.test(params.get('park') ?? '') ? params.get('park') : null);
+const placed = (spots, list) => Object.fromEntries(spots.map((pos, i) => [pos, list[i]]).filter(([, id]) => id));
+
+function readRuns(params) {
+  const field = ids(params.get('field'), Object.keys(SPOTS).length);
+  const arms = ids(params.get('arms'), INNINGS);
+  const own = field && arms && once(field)
+    && arms.every((id, i) => !id || arms.indexOf(id) === i || arms[i - 1] === id); // nobody twice, nobody back
+  const innings = Number(params.get('starter'));
+  return {
+    ...INITIAL_RUNS,
+    team: TEAM.test(params.get('team') ?? '') ? params.get('team') : null,
+    // A lineup's own starter says how many he goes, unless the slider has moved since.
+    innings: innings >= 1 && innings <= INNINGS && Number.isInteger(innings) ? innings : (own && starterInnings(arms)) || INITIAL_RUNS.innings,
+    gloves: params.get('gloves') === 'regulars' ? 'regulars' : 'best',
+    park: parkIn(params),
+    ...(own ? { field: placed(Object.keys(SPOTS), field), arms } : null),
+  };
+}
+
+function writeRuns(runs, params) {
+  if (runs.team) params.set('team', runs.team);
+  if (runs.innings !== (runs.field ? starterInnings(runs.arms) : INITIAL_RUNS.innings)) params.set('starter', String(runs.innings));
+  if (runs.gloves !== INITIAL_RUNS.gloves) params.set('gloves', runs.gloves);
+  if (runs.park) params.set('park', runs.park);
+  if (runs.field) {
+    params.set('field', joined(Object.keys(SPOTS).map((pos) => runs.field[pos])));
+    params.set('arms', joined(runs.arms));
+  }
+}
+
+function readScoring(params) {
+  const field = ids(params.get('field'), NINE.length);
+  const order = params.get('order')?.split('-') ?? [];
+  return {
+    ...INITIAL_SCORING,
+    team: TEAM.test(params.get('team') ?? '') ? params.get('team') : null,
+    nine: params.get('nine') === 'regulars' ? 'regulars' : 'best',
+    park: parkIn(params),
+    field: field && once(field) ? placed(NINE, field) : null,
+    order: order.length === NINE.length && NINE.every((pos) => order.includes(pos)) ? order : null,
+  };
+}
+
+function writeScoring({ team, nine, park, field, order }, params) {
+  if (team) params.set('team', team);
+  if (nine !== INITIAL_SCORING.nine) params.set('nine', nine);
+  if (park) params.set('park', park);
+  if (field) params.set('field', joined(NINE.map((pos) => field[pos])));
+  if (order) params.set('order', order.join('-'));
+}
+
 /**
  * The state a URL describes: only the parts it names. `entered` is true for
  * any address but the bare home page, so a shared link skips the splash.
@@ -144,6 +222,9 @@ export function readUrl(pathname, search) {
         }
       : { ...INITIAL_PROJECTIONS };
   }
+  if (screen === 'whatif') out.whatIfPitcher = ID.test(params.get('pitcher') ?? '') ? params.get('pitcher') : null;
+  if (screen === 'whatifruns') out.runs = readRuns(params);
+  if (screen === 'whatifscoring') out.scoring = readScoring(params);
   if (screen === 'live' && ID.test(params.get('game') ?? '')) {
     out.selectedGameId = params.get('game');
     // A play is opened once its game has loaded; see pendingPlay in AppState.
@@ -227,6 +308,9 @@ export function writeUrl(state, kept = {}) {
     params.set('group', state.leaderboard.groupId);
     params.set('cat', state.leaderboard.categoryId);
   }
+  if (state.screen === 'whatif' && state.whatIfPitcher) params.set('pitcher', String(state.whatIfPitcher));
+  if (state.screen === 'whatifruns' && state.runs) writeRuns(state.runs, params);
+  if (state.screen === 'whatifscoring' && state.scoring) writeScoring(state.scoring, params);
   if (state.playerCardId) params.set('player', String(state.playerCardId));
   KEPT.forEach((key) => {
     if (kept[key] != null && !params.has(key)) params.set(key, kept[key]);

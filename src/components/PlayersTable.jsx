@@ -1,6 +1,6 @@
 import { useAppState } from '../state/AppState.jsx';
 import { isRegular, keyline, overallOf, scoreOf, thresholdOf } from '../data/playerBoard.js';
-import { positionLabel } from '../data/playerSearch.js';
+import { clubLabel, positionLabel } from '../data/playerSearch.js';
 import MiniWheel from './MiniWheel.jsx';
 import { SHORT_LABELS, groupStyle } from './RatingsWheel.jsx';
 import TeamLogo from './TeamLogo.jsx';
@@ -120,8 +120,8 @@ export default function PlayersTable({ board, keys, rows, view, scale, onSort })
                       {player.name}
                     </button>
                     <span className="ptable__meta">
-                      {player.team && <TeamLogo abbr={player.team} size={14} />}
-                      {[player.team, positionLabel(player.pos, player.role), `${player.bats ?? '—'}/${player.throws ?? '—'}`]
+                      {(player.team ?? player.org) && <TeamLogo abbr={player.team ?? player.org} size={14} />}
+                      {[clubLabel(player, Boolean(board.clubsKnown)), positionLabel(player.pos, player.role), `${player.bats ?? '—'}/${player.throws ?? '—'}`]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>

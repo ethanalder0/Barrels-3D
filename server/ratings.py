@@ -102,6 +102,7 @@ from bisect import bisect_left, bisect_right
 from pathlib import Path
 from statistics import NormalDist
 
+import planned_positions
 import statcast
 import stuff_model
 
@@ -1502,13 +1503,21 @@ def _time_played(sc) -> dict[str, float]:
 def fielding_runs(season_year: int):
     """person id -> his Defense + Legs in runs per full season, or None: the
     part of a hitter's value his wRC+ projection does not carry, for the team
-    projection. Raises if the season's Statcast is unavailable."""
+    projection. Raises if the season's Statcast is unavailable. A man whose club
+    is moving him next season is counted at the new position."""
     sc, _ = statcast.season(season_year)
     hitters, _ = _models_for(sc, statcast.history(season_year - 1), statcast.history(season_year - 2))
 
     def of(pid):
         value = (hitters.rate(str(pid)) or {}).get("value")
-        return None if not value else value["defense"] + value["legs"]
+        if not value:
+            return None
+        moving = planned_positions.at(pid, season_year + 1)
+        if not moving:
+            return value["defense"] + value["legs"]
+        share = hitters._position(str(pid))[1]
+        there = planned_positions.glove(pid, season_year + 1) + POSITION_RUNS[moving]
+        return there * share + POSITION_RUNS["DH"] * (1.0 - share) + value["legs"]
     return of
 
 

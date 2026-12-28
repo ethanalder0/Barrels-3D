@@ -6,6 +6,8 @@
 --------------------------------------------------------------------------- */
 
 import { INITIAL_VIEW, PRESETS, makeFilter, presetPatch } from '../data/playerBoard.js';
+import { INITIAL_RUNS } from '../data/runPrevention.js';
+import { INITIAL_SCORING } from '../data/runScoring.js';
 import { INITIAL_PROJECTIONS, pageOf, readUrl, writeUrl } from './urlState.js';
 
 let failures = 0;
@@ -31,6 +33,30 @@ check('home shows the splash', at('/').entered === false);
 check('any other page skips it', at('/players').entered && at('/ratings').entered);
 check('a card on the home page skips it too', at('/?player=123').entered && at('/?player=123').playerCardId === '123');
 check('How Overall works', writeUrl({ ...base, screen: 'ratings' }) === '/ratings' && at('/ratings').screen === 'ratings');
+const asked = roundTrip({ screen: 'whatif', whatIfPitcher: '695243' });
+check('What If, and who it asks about', asked.url === '/what-if?pitcher=695243' && asked.back.screen === 'whatif' && asked.back.whatIfPitcher === '695243', asked.url);
+check('nobody picked is the bare page', writeUrl({ ...base, screen: 'whatif' }) === '/what-if' && at('/what-if').whatIfPitcher === null);
+const runs = { ...INITIAL_RUNS, team: 'MIL', innings: 4, gloves: 'regulars', park: 'own' };
+const nine = roundTrip({ screen: 'whatifruns', runs });
+check('fewest runs, a club and its settings', nine.url === '/what-if/runs?team=MIL&starter=4&gloves=regulars&park=own' && sameView(nine.back.runs, runs), nine.url);
+check('as it opens is the bare page', writeUrl({ ...base, screen: 'whatifruns', runs: INITIAL_RUNS }) === '/what-if/runs' && sameView(at('/what-if/runs').runs, INITIAL_RUNS));
+const mine = { ...INITIAL_RUNS, innings: 2, field: { C: '672386', CF: '691718' }, arms: ['1', '1', '2', null, null, null, null, null, '3'] };
+const own = roundTrip({ screen: 'whatifruns', runs: mine });
+check('a lineup of your own', sameView(own.back.runs, mine), own.url);
+const moved = roundTrip({ screen: 'whatifruns', runs: { ...mine, innings: 6 } });
+check('and where the slider has been moved to', moved.back.runs.innings === 6 && sameView(moved.back.runs.arms, mine.arms));
+check('one that brings a pitcher back is ignored', at('/what-if/runs?field=0-0-0-0-0-0-0-0&arms=1-2-1-0-0-0-0-0-0').runs.field === null);
+check('and one with a man at two positions', at('/what-if/runs?field=5-5-0-0-0-0-0-0&arms=0-0-0-0-0-0-0-0-0').runs.field === null);
+const scoring = { ...INITIAL_SCORING, team: 'NYY', nine: 'regulars', park: 'BOS' };
+const bats = roundTrip({ screen: 'whatifscoring', scoring });
+check('most runs, a club and its settings', bats.url === '/what-if/scoring?team=NYY&nine=regulars&park=BOS' && sameView(bats.back.scoring, scoring), bats.url);
+const batting = { ...INITIAL_SCORING, field: { SS: '677951', DH: '660271' }, order: ['DH', 'SS', 'C', '1B', '2B', '3B', 'LF', 'CF', 'RF'] };
+check('nine of your own, in your order', sameView(roundTrip({ screen: 'whatifscoring', scoring: batting }).back.scoring, batting));
+check('an order missing somebody is ignored', at('/what-if/scoring?order=DH-DH-C-1B-2B-3B-LF-CF-RF').scoring.order === null);
+check('How the runs score', at('/what-if/scoring/how').screen === 'whatifscoringabout');
+check('How the runs work', at('/what-if/runs/how').screen === 'whatifrunsabout');
+check('a bad pitcher is ignored', at('/what-if?pitcher=miller').whatIfPitcher === null);
+check('How the starter odds work', writeUrl({ ...base, screen: 'whatifabout', whatIfPitcher: '695243' }) === '/what-if/how' && at('/what-if/how').screen === 'whatifabout');
 check('settings', at('/settings').screen === 'settings');
 check('an unknown path is home', at('/nope').screen === 'home');
 check('a trailing slash is the same page', at('/players/').screen === 'players');

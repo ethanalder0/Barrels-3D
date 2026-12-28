@@ -2,7 +2,8 @@
      npm run selftest:homefield  */
 
 import assert from 'node:assert/strict';
-import { FIELD, VIEW, dayName, daySpan, landedHeadline, landing } from './homeField.js';
+import { FIELD, VIEW, dayName, daySpan, fieldFor, landedHeadline, landing } from './homeField.js';
+import { parkFor } from '../replay/field/park.js';
 
 const hit = (totalDistance, x, y) => ({ launchSpeed: 105, launchAngle: 28, totalDistance, coordinates: { x, y } });
 const inView = ({ x, y }, room = 0) => x - room >= VIEW.x && x + room <= VIEW.x + VIEW.width
@@ -30,6 +31,13 @@ assert.equal(landing(hit(400, null, null)), null);
 assert.equal(landing({ totalDistance: 400 }), null);
 // Exit speed is not needed to know where it came down.
 assert.ok(landing({ ...hit(400, 120, 40), launchSpeed: null }));
+
+// Any park can be drawn, by its own walls: Fenway's 310 and 302, and Houston's 436.
+const Y_OF = (d) => Math.min(...[...d.matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g)].map(([, y]) => +y));
+const foul = (d) => { const [[, x, y]] = [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)]; return Math.hypot(x, y); };
+const fenway = fieldFor(parkFor('Fenway Park', 'BOS'));
+assert.ok(Math.abs(foul(fenway.chalk) - 310) < 1, 'to the pole in left');
+assert.ok(Math.abs(Y_OF(fieldFor(parkFor('Daikin Park', 'HOU')).outline) + 436) < 1, 'and to center');
 
 // The field: whole, in the picture, and 330 / 400 / 330 to the fence.
 const points = (d) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: +x, y: +y }));

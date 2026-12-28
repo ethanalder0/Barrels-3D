@@ -1,0 +1,197 @@
+{
+  "glove": {
+    "C": {
+      "lags": [
+        1,
+        0.5,
+        0.25
+      ],
+      "near": 0,
+      "shrink": 1500
+    },
+    "IF": {
+      "lags": [
+        1,
+        0.7,
+        0.5
+      ],
+      "near": 0.75,
+      "shrink": 2500
+    },
+    "OF": {
+      "lags": [
+        1,
+        0.7,
+        0.5
+      ],
+      "near": 0.75,
+      "shrink": 1500
+    },
+    "ease": {
+      "C": 0.0,
+      "1B": 4.0,
+      "2B": 0.8,
+      "3B": 1.0,
+      "SS": -5.8,
+      "LF": 3.9,
+      "CF": -6.8,
+      "RF": 2.9
+    }
+  },
+  "park": {
+    "seasons": 1.27
+  },
+  "tiring": {
+    "perInning": 0.139,
+    "middle": 3.22,
+    "relief": 0.77
+  },
+  "tests": {
+    "glove": {
+      "C": {
+        "n": 461,
+        "r2": 0.279,
+        "r2OwnPositionOnly": 0.279
+      },
+      "IF": {
+        "n": 1919,
+        "r2": 0.156,
+        "r2OwnPositionOnly": 0.133
+      },
+      "OF": {
+        "n": 1698,
+        "r2": 0.176,
+        "r2OwnPositionOnly": 0.145
+      }
+    },
+    "park": {
+      "n": 233,
+      "r": 0.59,
+      "keep": 0.7
+    },
+    "tiring": {
+      "seasons": [
+        2022,
+        2026
+      ],
+      "plateAppearances": 903206,
+      "battersPerInning": 4.25,
+      "perInningSE": 0.014,
+      "reliefSE": 0.18,
+      "bend": [
+        -0.006,
+        0.008
+      ],
+      "reliefSameSeason": [
+        1.05,
+        0.1
+      ],
+      "againstFirstFour": [
+        {
+          "as": "start",
+          "batters": [
+            5,
+            9
+          ],
+          "runs": 0.27,
+          "se": 0.08,
+          "n": 115711
+        },
+        {
+          "as": "start",
+          "batters": [
+            10,
+            13
+          ],
+          "runs": 0.35,
+          "se": 0.07,
+          "n": 91573
+        },
+        {
+          "as": "start",
+          "batters": [
+            14,
+            18
+          ],
+          "runs": 0.55,
+          "se": 0.08,
+          "n": 110322
+        },
+        {
+          "as": "start",
+          "batters": [
+            19,
+            22
+          ],
+          "runs": 0.52,
+          "se": 0.08,
+          "n": 71942
+        },
+        {
+          "as": "start",
+          "batters": [
+            23,
+            26
+          ],
+          "runs": 0.91,
+          "se": 0.11,
+          "n": 33793
+        },
+        {
+          "as": "start",
+          "batters": [
+            27,
+            40
+          ],
+          "runs": 0.54,
+          "se": 0.23,
+          "n": 5420
+        },
+        {
+          "as": "relief",
+          "batters": [
+            1,
+            4
+          ],
+          "runs": -0.62,
+          "se": 0.12,
+          "n": 278451
+        },
+        {
+          "as": "relief",
+          "batters": [
+            5,
+            8
+          ],
+          "runs": -0.86,
+          "se": 0.12,
+          "n": 76513
+        },
+        {
+          "as": "relief",
+          "batters": [
+            9,
+            12
+          ],
+          "runs": -0.58,
+          "se": 0.16,
+          "n": 16971
+        },
+        {
+          "as": "relief",
+          "batters": [
+            13,
+            40
+          ],
+          "runs": -0.58,
+          "se": 0.19,
+          "n": 9276
+        }
+      ]
+    }
+  },
+  "short": 2,
+  "long": 5,
+  "minInnings": 50,
+  "parkSeasons": 3
+}

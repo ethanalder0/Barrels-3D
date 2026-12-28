@@ -59,6 +59,31 @@ Watch from behind the plate or from the centre-field TV camera. A night game
 gets a dark sky and stadium lights. You can also force day or night for every
 game in Settings.
 
+### What if he were a starter?
+
+**What If** asks whether a reliever would make a good starter. Pick one, and a
+hundred baseballs show how a hundred tries would go: great, good, decent or
+short of it. The odds are learned from the 371 relievers clubs have really
+tried since 1997, most of whom failed, so most chances are low.
+
+### How few runs would they allow?
+
+The second **What If**. Put a player at every position and a pitcher in every
+inning, from any team, and it says how many runs they would allow. A pitcher who
+comes out cannot come back. Drag the slider to set how long the starter goes,
+from one inning to nine, and see whose bullpen holds up. Below is every team's
+best nine innings, ranked; pick one to put it on the field and change it.
+You see it all from behind home plate, with the team's own walls at their real
+heights and the lineup on a scoreboard above them. Each name in the list says what
+your total would be with him. The address holds your lineup, so you can share it.
+
+### How many runs would they score?
+
+The same builder from the other side: pick a hitter for every position and a
+designated hitter, and it says how many runs they would score. They bat in their
+best order until you drag somebody. It also shows how little the order matters:
+for most teams the best is worth less than a tenth of a run a game over the worst.
+
 ### Player cards
 
 Click any player's name to open their card. The front has his Overall and
@@ -369,10 +394,20 @@ npm run selftest:url
 
 ```bash
 npm run selftest:homefield
+npm run selftest:parkview
 ```
 
 ```bash
 npm run selftest:zone
+```
+
+```bash
+npm run selftest:starter
+```
+
+```bash
+npm run selftest:runs
+npm run selftest:scoring
 ```
 
 And the backend:
@@ -415,6 +450,18 @@ python scripts/build_forecast.py
 
 ```bash
 python scripts/build_forecast_pitching.py
+```
+
+```bash
+python scripts/build_starter_odds.py
+```
+
+```bash
+python scripts/build_run_prevention.py --cache DIR
+```
+
+```bash
+python scripts/build_run_scoring.py --cache DIR
 ```
 
 ```bash

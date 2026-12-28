@@ -168,7 +168,8 @@ def get_sabermetrics(group: str, sort_stat: str, season: int, limit: int = 10) -
     return (stats[0].get("splits") if stats else []) or []
 
 
-def get_season_stats_all(stats: str, season: int, group: str = "hitting") -> list[dict]:
+def get_season_stats_all(stats: str, season: int, group: str = "hitting",
+                         extra: dict | None = None) -> list[dict]:
     """Every player's line of one stat type for a season, not just the qualified.
 
     `playerPool=All` is what lifts the qualified-only cut that get_sabermetrics
@@ -176,10 +177,13 @@ def get_season_stats_all(stats: str, season: int, group: str = "hitting") -> lis
     for everyone who batted (about 750 hitters a season since 2022, 1,250 before
     the universal DH), and `stats=projected` returns the preseason projections
     MLB.com publishes (2022 on with wRC+). Checked against the live API.
+
+    `extra` adds or replaces request parameters: a split (`sitCodes`), a minor
+    league (`sportId`), a range of dates.
     """
     url = f"{BASE}/v1/stats"
     params = {"stats": stats, "group": group, "season": season, "sportId": 1,
-              "limit": 6000, "playerPool": "All"}
+              "limit": 6000, "playerPool": "All", **(extra or {})}
     resp = session().get(url, params=params, timeout=90)
     resp.raise_for_status()
     blocks = resp.json().get("stats") or []
@@ -278,6 +282,15 @@ def get_league_totals(season: int) -> dict:
             "ip": sum(innings(s["stat"].get("inningsPitched")) or 0 for s in pitching)}
 
 
+def get_home_road(season: int, group: str) -> list[dict]:
+    """Each club's hitting or pitching at home ("h") and on the road ("a"): 60
+    rows, and without a limit the feed stops at 50 and says nothing."""
+    resp = session().get(f"{BASE}/v1/teams/stats", timeout=TIMEOUT * 3, params={
+        "stats": "statSplits", "group": group, "season": season, "sitCodes": "h,a", "sportId": 1, "limit": 200})
+    resp.raise_for_status()
+    return resp.json()["stats"][0]["splits"]
+
+
 def get_birth_dates(person_ids: list) -> dict[str, str]:
     """personId -> birth date (YYYY-MM-DD), 150 people a request."""
     ids = [str(p) for p in person_ids]
@@ -356,6 +369,47 @@ def get_current_teams(person_ids: list) -> dict[str, int]:
             team_id = (person.get("currentTeam") or {}).get("id")
             if team_id:
                 out[str(person.get("id"))] = team_id
+    return out
+
+
+def get_farm_teams(season: int) -> dict[int, int]:
+    """Minor-league team id -> the MLB club it belongs to."""
+    resp = session().get(f"{BASE}/v1/teams", timeout=TIMEOUT, params={
+        "sportIds": "11,12,13,14,16", "season": season, "fields": "teams,id,parentOrgId"})
+    resp.raise_for_status()
+    return {t["id"]: t["parentOrgId"] for t in resp.json().get("teams") or [] if t.get("parentOrgId")}
+
+
+def get_contracts(person_ids: list, clubs, farm: dict[int, int]) -> dict[str, tuple[int, bool]]:
+    """{person id: (MLB club id, in its minors)} for everyone under contract to
+    one now, from the roster records still open. Anyone else is a free agent.
+
+    get_current_teams() is wrong about two kinds of player over a winter: one
+    playing winter ball is on his Dominican or Venezuelan club, and a free agent
+    is still on the club he left. `clubs`: MLB team ids; `farm`: get_farm_teams().
+
+    With open records on both, a man on the 40-man is with the club unless it
+    has sent him down (farm records can be left open for years), and one off it
+    is in the minors, usually on a deal with a spring invitation. One on a rehab
+    assignment is with the club.
+    """
+    out: dict[str, tuple[int, bool]] = {}
+    ids = [str(i) for i in person_ids]
+    for start in range(0, len(ids), PEOPLE_BATCH):
+        resp = session().get(f"{BASE}/v1/people", timeout=TIMEOUT * 3, params={
+            "personIds": ",".join(ids[start:start + PEOPLE_BATCH]), "hydrate": "rosterEntries",
+            "fields": "people,id,rosterEntries,team,id,startDate,endDate,isActiveFortyMan,status,description"})
+        resp.raise_for_status()
+        for person in resp.json().get("people") or []:
+            entries = [e for e in person.get("rosterEntries") or [] if not e.get("endDate")]
+            entries.sort(key=lambda e: e.get("startDate") or "", reverse=True)   # the latest, if he has two
+            on = [((e.get("team") or {}).get("id"), (e.get("status") or {}).get("description"),
+                   bool(e.get("isActiveFortyMan"))) for e in entries]
+            major, how, forty = next((e for e in on if e[0] in clubs), (None, None, False))
+            minor = next((farm[t] for t, s, _ in on if farm.get(t) in clubs and s != "Rehab Assignment"), None)
+            if major or minor:
+                down = how in ("Reassigned to Minors", "Non-Roster Invitee") or (bool(minor) and not forty)
+                out[str(person["id"])] = (major or minor, down)
     return out
 
 

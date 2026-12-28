@@ -32,6 +32,10 @@ const LIMIT = 8;
  *   variant="card"    the results push the card's content down rather than
  *                     floating: a card's back scrolls, and a dropdown would be
  *                     clipped by it.
+ *   variant="page"    a large box on a page of its own, with a dropdown.
+ *
+ * `players` searches those rows ({id, name, team, pos}) and nobody else; without
+ * it the whole league is fetched. `none` is what to say when nobody matches.
  *
  * It is a combobox: focus stays in the box, arrows move the highlight, Enter
  * opens, Shift+Enter jumps to his live game, Escape clears.
@@ -41,6 +45,8 @@ export default function PlayerSearch({
   label = 'Search players',
   placeholder = 'Search players',
   accept = null,
+  players = null,
+  none = null,
   scale: scaleProp = null,
   suggestions = false,
   onPick,
@@ -55,7 +61,9 @@ export default function PlayerSearch({
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false); // phone: the box is showing
   const [active, setActive] = useState(0);
-  const [index, setIndex] = useState(null);
+  const [league, setIndex] = useState(null);
+  const given = useMemo(() => players && prepareIndex(players), [players]);
+  const index = given ?? league;
   const [failed, setFailed] = useState(false);
   const [, bump] = useState(0);
   // The header has no card to take the scale from; it reads the saved choice
@@ -286,7 +294,7 @@ export default function PlayerSearch({
           {failed && <p className="psearch__note">Search needs the live backend. Try again in a moment.</p>}
           {!failed && !index && <p className="psearch__note">Loading players…</p>}
           {!failed && index && typed && rows.length === 0 && (
-            <p className="psearch__note">No player matches “{query.trim()}”.</p>
+            <p className="psearch__note">{none ?? `No player matches “${query.trim()}”.`}</p>
           )}
           <ul className="psearch__list" id={listId} role="listbox" aria-label={label}>
             {groups.map((group) => (

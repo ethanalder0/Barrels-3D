@@ -378,4 +378,251 @@ finally:
     forecast.season, fp.season, bb.mlb_api.injured_list = real_bat, real_arm, real_il
 print("bouncebacks: projected well above last season, enough playing time, and the reasons OK")
 
+# --- would this reliever make a good starter? (starter_odds.py) ----------------------
+
+import starter_odds as so
+
+
+def line(**kw):
+    return {**dict.fromkeys(so.FIELDS, 0.0), "ip": 0.0, "name": "X", **kw}
+
+
+pen = line(g=60, gs=0, ip=60.0, bf=250, k=75, bb=20, hr=6, go=70, ao=70)
+spot = line(g=30, gs=30, ip=180.0, bf=750, k=165, bb=60, hr=22, go=230, ao=230)
+league = {f"f{i}": line(g=30, gs=30, ip=180.0, bf=750, k=165, bb=60, hr=22, go=230, ao=230) for i in range(20)}
+
+
+def lines_of(year, rows, sp, rp):
+    return so.SeasonLines(year, {**league, **rows}, {**league, **sp}, rp)
+
+
+L = {2023: lines_of(2023, {}, {}, {}), 2024: lines_of(2024, {}, {}, {}),
+     2025: lines_of(2025, {"r": pen, "s": spot}, {"s": spot}, {"r": pen})}
+assert L[2025].is_reliever("r") and not L[2025].is_reliever("s") and not L[2025].is_reliever("nobody")
+assert not lines_of(2025, {"r": {**pen, "ip": 29.0}}, {}, {}).is_reliever("r"), "too few innings to say"
+assert lines_of(2020, {"r": {**pen, "ip": 12.0}}, {}, {}).is_reliever("r"), "2020 is stretched to a full season"
+names = dict(zip(so.RATE_FEATURES, so.rate_features(L, "r", 2026, 29)))
+lg = L[2025].league["k"]
+assert near(names["k"], 100 * 250 * (0.3 - lg + so.ROLE_GAP["k"]) / (250 + so.SHRINK["k"])), \
+    "relief strikeouts are marked down to what he would get starting"
+assert names["relief"] == 1.0 and names["older"] == 2 and near(names["thin"], so.THIN / (250 + so.THIN))
+assert dict(zip(so.RATE_FEATURES, so.rate_features(L, "s", 2026, 29)))["relief"] == 0.0
+assert so.rate_features(L, "nobody", 2026, 29) is None
+assert so.innings_features(L, "r", 2026, 32, 100.0) == [100.0, 60.0, 0.0, 0.0, 2]
+
+war = {"base": 0.11, "fipMinus": -0.004}
+sure = [[150.0, 0.0, 0.0]]
+# 150 innings at 100 FIP- is 1.83 WAR: decent, not good.
+assert so.simulate(sure, war, 150.0, 100.0) == [1.0, 0.0, 0.0]
+assert so.simulate([*sure, [150.0, -150.0, 0.0]], war, 150.0, 100.0) == [0.5, 0.0, 0.0], "a lost season counts"
+assert so.simulate([*sure, [300.0, -150.0, 0.0]], war, 150.0, 100.0) == [1.0, 0.0, 0.0], "only seasons projected near his"
+assert so.simulate([], war, 150.0, 100.0) == [0.0, 0.0, 0.0]
+flat = {"const": 0.0, "slope": 1.0, "surprise": 0.5}
+assert near(so.correct(flat, [0.3])[0], 0.3) and so.correct(flat, [0.3], 2.0)[0] > 0.3
+
+model = so.load_model()
+c, t = model["correction"], model["backtest"]
+assert c["const"] < -1 and c["surprise"] >= 0, "the tries that failed pull everyone down"
+assert model["rate"]["k"] < 0 < model["rate"]["bb"] and model["rate"]["hr"] > 0 > model["rate"]["gb"]
+assert min(r["fipMinus"] for r in model["tries"]) == model["bestTried"]
+L[2025].rows["god"] = L[2025].rp["god"] = {**pen, "k": 200, "bb": 2, "hr": 0}
+L[2025].rows["better"] = L[2025].rp["better"] = {**pen, "k": 230, "bb": 0, "hr": 0}
+god, better = (so.project(model, L, p, 2026, 27) for p in ("god", "better"))
+assert god["fipMinus"] == model["bestTried"] and god == better, "nobody is rated past what has been tried"
+mid = so.project(model, L, "r", 2026, 29)["chances"]
+assert god["chances"][0] > mid[0] and mid[0] > mid[1] > mid[2] > 0, "great is rarer than good, good than decent"
+near_him = so.similar(model, "nobody", 90.0, 140.0, 3)
+assert len(near_him) == 3 and all(abs(r["fipMinus"] - 90) < 8 for r in near_him)
+assert near_him[0]["id"] not in {r["id"] for r in so.similar(model, near_him[0]["id"], 90.0, 140.0, 3)}, "not himself"
+
+# The page's board: every reliever and nobody else, best chances first.
+real = so.seasons_before
+so.seasons_before = lambda target: L
+del L[2025].rows["better"], L[2025].rp["better"]
+try:
+    page = so.board(2025, lambda ids: {p: "1999-01-01" for p in ids})
+finally:
+    so.seasons_before = real
+assert [p["id"] for p in page["pitchers"]] == ["god", "r"] and page["season"] == 2026, "the starters are not on it"
+assert page["pitchers"][0]["age"] == 27 and len(page["pitchers"][0]["similar"]) == 5
+assert page["typical"]["decent"] == round(sum(p["chances"]["decent"] for p in page["pitchers"]) / 2, 5), "the middle of the two"
+
+# Whose reliever he is: the roster records still open, not the winter-ball club or the club he left.
+import mlb_api as api
+
+
+class Roster:
+    def __init__(self, people): self.people = people
+    def raise_for_status(self): pass
+    def json(self): return {"people": self.people}
+    def get(self, *a, **k): return self
+
+
+entry = lambda team, start, end=None, how="Active", forty=False: {
+    "team": {"id": team}, "isActiveFortyMan": forty, "startDate": start, "status": {"description": how}, **({"endDate": end} if end else {})}
+saved, api.session = api.session, lambda: Roster([
+    {"id": 1, "rosterEntries": [entry(900, "2026-12-01"), entry(158, "2025-04-01")]},          # winter ball
+    {"id": 2, "rosterEntries": [entry(144, "2024-01-01", "2026-10-29")]},                      # free agent
+    {"id": 3, "rosterEntries": [entry(500, "2026-11-01"), entry(144, "2024-01-01", "2026-10-01")]},   # minors
+    {"id": 4},
+    {"id": 5, "rosterEntries": [entry(500, "2026-12-01"), entry(158, "2026-12-01")]},          # a spring invitation
+    {"id": 6, "rosterEntries": [entry(158, "2026-12-01", how="Non-Roster Invitee")]},          # the same, not yet assigned
+    {"id": 7, "rosterEntries": [entry(500, "2026-07-01", how="Rehab Assignment"), entry(158, "2025-04-01")]},
+    {"id": 8, "rosterEntries": [entry(500, "2025-04-09"), entry(158, "2026-11-02", forty=True)]},  # an old farm record
+    {"id": 9, "rosterEntries": [entry(158, "2025-04-09", how="Reassigned to Minors", forty=True)]}])   # optioned
+try:
+    now = api.get_contracts([1, 2, 3, 4, 5, 6, 7, 8, 9], {158: {}, 144: {}}, {500: 158, 501: 999})
+finally:
+    api.session = saved
+assert now == {"1": (158, False), "3": (158, True), "5": (158, True), "6": (158, True), "7": (158, False),
+               "8": (158, False), "9": (158, True)}, now
+
+# The Projections page goes by that, and calls nobody a free agent when it cannot be had.
+import app
+
+people = [{"id": i, "fullName": f"P{i}", "currentTeam": {"id": 144}} for i in (1, 2, 3)]
+kept = app._roster_people, app._contracts, app._board_rows
+app._roster_people = lambda season: people
+try:
+    app._contracts = lambda ids, season: {"1": ("MIL", False), "3": ("MIL", True)}
+    rows, known = app._contract_rows(2026)
+    assert known and [(r["team"], r["minors"]) for r in rows] == [("MIL", False), (None, False), ("MIL", True)], rows
+    app._contracts, app._board_rows = lambda ids, season: None, lambda season: ["as before"]
+    assert app._contract_rows(2026) == (["as before"], False)
+
+
+    # The Players page: a minor leaguer counts for no team, but is still labeled as his club's.
+    app._contracts, app._board_rows = lambda ids, season: {"1": ("MIL", False), "3": ("MIL", True)}, kept[2]
+    seen, real_board, real_games = [], app.ratings_mod.player_board, app.mlb_api.get_team_games
+    app.ratings_mod.player_board = lambda rows, season: seen.extend(rows) or {"season": season, "players": [{"r": [1]}]}
+    app.mlb_api.get_team_games = lambda season: 162
+    try:
+        page = app._build_player_board(2026)
+    finally:
+        app.ratings_mod.player_board, app.mlb_api.get_team_games = real_board, real_games
+    assert page["clubsKnown"] and [(r["team"], r["org"]) for r in seen] == [("MIL", None), (None, None), (None, "MIL")], seen
+finally:
+    app._roster_people, app._contracts, app._board_rows = kept
+
+# What the tool must never do again: tell most relievers they can start.
+for name in ("leftOut", "pastOnly"):
+    assert t[name]["vsAverage"]["ci95"][1] < 0, f"{name}: beats quoting the average"
+for name, pool in t["everyReliever"].items():
+    if name == "uncorrected":
+        continue
+    assert pool["median"][0] < 0.25 and pool["median"][1] < 0.10, f"{name}: the usual reliever is a poor bet"
+    assert pool["atLeast"]["good"]["30%"] < 0.08, f"{name}: few have a real chance at good"
+print("reliever to starter: role gap, simulated season, correction, the cap, and most relievers a poor bet OK")
+
+# --- how few runs would they allow? (run_prevention.py) -----------------------------
+
+import run_prevention as rp
+
+near = lambda a, b: abs(a - b) < 1e-9
+# An average glove at a position is 0 there, whatever Savant's runs say it is.
+season = {"1": {"CF": (12.0, 4000)}, "2": {"CF": (0.0, 4000)}, "3": {"LF": (-4.0, 4000)}, "4": {"LF": (-4.0, 4000)}}
+means = rp.position_means(season)
+assert near(means["CF"], 6 / 4000) and near(means["LF"], -4 / 4000) and means["C"] == 0
+fit = {"lags": [1, .5, .25], "near": 0.5, "shrink": 0, "ease": {p: 0.0 for p in rp.POSITIONS}}
+assert near(rp.glove("1", "CF", [season], [means], fit), 6 / 4000) and near(rp.glove("3", "LF", [season], [means], fit), 0)
+# Playing it more is believed more, and moving to a harder spot costs what the fit says.
+shy = {**fit, "shrink": 4000}
+assert near(rp.glove("1", "CF", [season], [means], shy), 3 / 4000)
+moved = {**fit, "ease": {**fit["ease"], "CF": -0.002, "LF": 0.001}}
+assert near(rp.glove("3", "CF", [season], [means], moved), -0.003)
+flat = {g: shy for g in ("C", "IF", "OF")} | {"ease": fit["ease"]}
+offered = rp.gloves([{"9": {"SS": (1.0, rp.MIN_OUTS), "2B": (1.0, rp.MIN_OUTS - 1)}}], flat)
+assert set(offered["9"]) == {"SS"}, "only where he has really played"
+
+# Nobody plays twice, and a full field comes before a better one with a hole.
+picks = rp.nine({"a": {"SS": 20, "2B": 18}, "b": {"SS": 10}, "c": {"2B": -30}})
+assert picks == {"2B": "a", "SS": "b"}
+assert rp.nine({"a": {"SS": 20, "2B": 18}, "b": {"SS": -50}}) == {"2B": "a", "SS": "b"}
+import random
+rng = random.Random(3)
+crowd = {str(i): {p: rng.uniform(-15, 15) for p in rng.sample(rp.POSITIONS, 3)} for i in range(60)}
+worth = lambda options, nine: round(sum(options[pid][p] for p, pid in nine.items()), 6)
+assert worth(crowd, rp.nine(crowd)) == worth(crowd, rp.nine(rp.shortlist(crowd))), "a shortlist loses nothing"
+
+club = rp.club_picks([{"id": "x", "at": {"C": 5}}, {"id": "y", "at": {"C": -2}}],
+                     [{"id": "s", "name": "S", "fipMinus": 80, "starter": True}, {"id": "t", "name": "T", "fipMinus": 70, "starter": True}]
+                     + [{"id": f"r{i}", "name": "R", "fipMinus": 100 - i, "starter": False} for i in range(10)], {"y": {"C": (0, 900)}}, {})
+assert club["best"] == {"C": "x"} and club["regulars"] == {"C": "y"} and club["ace"] == "t"
+assert club["pen"] == [f"r{i}" for i in range(9, 1, -1)] and len(club["pen"]) == rp.PEN
+
+# A club's park counts only its seasons there.
+gaps = {2026: {"ATH": (2, 0.2), "SEA": (5, -0.2)}, 2025: {"ATH": (1, -0.4), "SEA": (5, -0.1)}, 2024: {"SEA": (5, -0.3)}}
+saved, rp.park_gaps = rp.park_gaps, lambda season: gaps[season]
+get_teams, rp.mlb_api.get_teams = rp.mlb_api.get_teams, lambda season: {
+    1: {"abbreviation": "ATH", "venue": {"name": "Sutter Health Park"}}, 2: {"abbreviation": "SEA", "venue": {"name": "T-Mobile Park"}}}
+try:
+    assert rp.parks(2026, {"seasons": 1}) == {"ATH": {"park": 1.1, "venue": "Sutter Health Park"},
+                                              "SEA": {"park": 0.85, "venue": "T-Mobile Park"}}
+finally:
+    rp.park_gaps, rp.mlb_api.get_teams = saved, get_teams
+
+fitted = rp.load_model()
+tired = fitted["tiring"]
+assert 0 < tired["perInning"] < 0.4 and 0.3 < tired["relief"] < 1.3 and 2.5 < tired["middle"] < 4
+assert all(-16 < v < 16 for v in fitted["glove"]["ease"].values()) and fitted["glove"]["ease"]["SS"] < fitted["glove"]["ease"]["1B"]
+for group, got in fitted["tests"]["glove"].items():
+    assert got["r2"] > 0.1 and got["r2"] >= got["r2OwnPositionOnly"], f"{group}: it says something about next season"
+print("run prevention: gloves against their own position, nobody twice, parks, the fit OK")
+
+# --- how many runs would they score? -------------------------------------------------------
+import run_scoring as rs
+
+flat = {"lags": [1, 0.5], "shrink": dict.fromkeys(rs.EVENTS, 100)}
+league = [0.45, 0.22, 0.10, 0.14, 0.045, 0.005, 0.04]
+line = [270, 60, 80, 90, 40, 5, 55]                       # 600 plate appearances
+same_league = [({"1": line}, league), ({}, league)]
+his = rs.mix("1", same_league, flat)
+assert abs(sum(his) - 1) < 1e-9 and abs(his[6] - (55 + 100 * 0.04) / 700) < 1e-9, "pulled in by a hundred"
+assert rs.mix("2", same_league, flat) == league, "nobody knows him, so he is average"
+worth_of = [-0.25, -0.27, 0.33, 0.45, 0.73, 0.98, 1.4]
+for goal in (-0.05, 0.0, 0.08):
+    made = rs.scaled(his, league, worth_of, goal)
+    assert abs(rs.worth(made, league, worth_of) - goal) < 1e-9 and abs(sum(made) - 1) < 1e-9
+    assert abs(made[6] / made[2] - his[6] / his[2]) < 1e-9, "better or worse, but the same kind of hitter"
+
+man = lambda pid, wrc, pa, *at: {"id": pid, "wrcPlus": wrc, "pa": pa, "at": [*at, "DH"]}
+nine = rs.club_picks([man("a", 140, 600, "1B"), man("b", 130, 500, "1B"), man("c", 90, 400, "SS"), man("d", 80, 650, "SS")],
+                     {"b": {"1B": (0, 3000)}, "a": {"1B": (0, 100)}, "c": {"SS": (0, 2000)}}, {})
+assert set(nine["best"].values()) == {"a", "b", "c"} and nine["best"]["SS"] == "c", "both first basemen's bats, one at DH"
+assert nine["regulars"] == {"1B": "b", "SS": "c", "DH": "d"}, "who played, and then who bats most"
+
+# --- a man changing position ---
+import planned_positions as pp
+
+squad = [man("a", 140, 600, "RF", "SS"), man("b", 90, 600, "SS"), man("c", 100, 500, "RF")]
+was = {"a": {"RF": (0, 4000)}, "b": {"SS": (0, 4200)}, "c": {"RF": (0, 300)}}
+assert rs.club_picks(squad, was, {})["regulars"] == {"RF": "a", "SS": "b", "DH": "c"}
+move = rs.club_picks(squad, was, {"a": "SS"})
+assert move["regulars"] == {"SS": "a", "RF": "c", "DH": "b"} and move["best"]["SS"] == "a", "the job is his"
+even = {"IF": {"lags": [1], "near": 0.75, "shrink": 2500}, "OF": {"lags": [1], "near": 0.75, "shrink": 1500},
+        "C": {"lags": [1], "near": 0, "shrink": 1500}, "ease": dict.fromkeys(rp.POSITIONS, 0.0)}
+assert "SS" not in rp.gloves([{"a": {"RF": (9.0, 4000)}}], even)["a"]
+assert rp.gloves([{"a": {"RF": (9.0, 4000)}}], even, {"a": "SS"})["a"]["SS"] == 0, "his work in right says nothing about short"
+
+real, pp.PLANNED, glove_was, pp.glove = pp.PLANNED, {2027: {"half": "SS"}}, pp.glove, lambda pid, season: 10.0
+bats = {2026: forecast.SeasonBat(2026, {"half": {"pa": 600}}, {})}
+fields = {2026: fw.SeasonField(2026, {"half": {"outsByPos": {"CF": ratings.OUTS_PER_PA * 300}}})}
+assert near(fw.position_runs(bats, fields, "half", 2027), (ratings.POSITION_RUNS["SS"] + ratings.POSITION_RUNS["DH"]) / 2)
+moved_to = fw.project(war_model, bats, fields, "half", 2027, 27, 120.0, False)
+assert near(moved_to["runs"]["fielding"], 10.0 / 2 * moved_to["pa"] / ratings.SEASON_PA), "his glove there, for the half he fields"
+assert pp.at("half", 2028) is None, "a plan is for one season"
+pp.PLANNED, pp.glove = real, glove_was
+assert all(p in rp.POSITIONS for plans in pp.PLANNED.values() for p in plans.values())
+
+fitted = rs.load_model()
+assert -0.35 < fitted["value"]["strikeout"] < fitted["value"]["out"] < 0 < fitted["value"]["walk"] < fitted["value"]["single"]
+assert 1.3 < fitted["value"]["homeRun"] < 1.5
+assert set(fitted["moves"]) == set(rs.EVENTS) and all(len(rows) == 24 for rows in fitted["moves"].values())
+for event, rows in fitted["moves"].items():
+    for start, (runs, *odds) in enumerate(rows):
+        assert 0 <= runs <= 4 and abs(sum(odds[1::2]) - 1) < 0.02, f"{event} from {start}"
+assert fitted["moves"]["homeRun"][0][:2] == [1.0, 0] and fitted["moves"]["homeRun"][7][0] == 4, "alone, and with them loaded"
+assert fitted["tests"]["arithmetic"]["r"] > 0.9 and fitted["tests"]["projected"]["r"] > 0.45
+print("run scoring: a hitter's mix, his wRC+, a club's nine, the bases, the fit OK")
+
 print("\nAll assertions passed.")

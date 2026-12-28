@@ -39,6 +39,7 @@ import forecast
 import forecast_pitching
 import mlb_api
 import model_files
+import planned_positions
 import playing_time
 
 FULL_PA = 688
@@ -147,7 +148,8 @@ def build(base: int, teams: dict, fielding_of, on: str | None = None) -> dict | 
         age = forecast.age_on(info["birth"], target) if info.get("birth") else None
         if age is None:
             continue
-        row = {"id": pid, "name": info.get("name"), "pos": info.get("pos"), "age": age}
+        row = {"id": pid, "name": info.get("name"), "pos": planned_positions.at(pid, target) or info.get("pos"),
+               "age": age}
         if info.get("pos") != "P":
             f = forecast.forecast(pid, info["birth"], base)
             x = playing_time.hitter_features(bats, pid, target, age, pid in hurt)

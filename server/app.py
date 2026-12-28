@@ -22,6 +22,12 @@ backend stays `python server/app.py` with no extra install.
                                         a season's projections as they stood on
                                         its Opening Day, with what has happened since
         ...&asOf=YYYY-MM-DD             either, as of a day (development only)
+    GET /api/what-if/starters           every reliever's chances of a decent, good and
+                                        great season as a starter
+    GET /api/what-if/runs               every fielder's runs saved by position, every
+                                        pitcher's FIP-, each club's best nine innings
+    GET /api/what-if/scoring            every hitter's mix of results, what each leads
+                                        to with men on, each club's best nine
     GET /api/player/<personId>          one player card: bio, season line,
                                         percentile ability ratings, season
                                         Statcast, and a pitcher's arsenal
@@ -73,10 +79,14 @@ import leaders as leaders_mod
 import live_standings
 import mlb_api
 import pitcher_strikeouts
+import planned_positions
 import player_hits
 import preseason
 import projection
+import run_prevention as run_prevention_mod
+import run_scoring as run_scoring_mod
 import season_phase
+import starter_odds as starter_odds_mod
 import stat_sheet
 import statcast
 import team_projection
@@ -515,7 +525,8 @@ class PlayerBoard:
 
 
 def _board_rows(season: int) -> list[dict]:
-    """Everyone on a roster, on the club his card shows."""
+    """Everyone on a roster, on the club in his own record: the stand-in for
+    _contract_rows."""
     people = _roster_people(season)
     try:
         clubs = mlb_api.get_current_teams([p.get("id") for p in people if p.get("id")])
@@ -526,6 +537,32 @@ def _board_rows(season: int) -> list[dict]:
     return projection.board_rows(people, _teams(season), clubs)
 
 
+def _contracts(ids: list, season: int) -> dict | None:
+    """{person id: (club abbreviation, in its minors)} for everyone under
+    contract now; anyone missing is a free agent. None if it cannot be had."""
+    try:
+        teams = _teams(season)
+        now = mlb_api.get_contracts(ids, teams, mlb_api.get_farm_teams(season))
+        return {pid: (teams[club].get("abbreviation"), minors) for pid, (club, minors) in now.items()}
+    except Exception as exc:
+        sys.stderr.write(f"[clubs] contracts failed: {type(exc).__name__}: {exc}\n")
+        return None
+
+
+def _contract_rows(season: int) -> tuple[list[dict], bool]:
+    """Everyone on a roster, on the club he is under contract to, and whether
+    that is known. A man on a winter-ball club belongs to his MLB one, and a
+    free agent to none. Without the contracts, each man's own record has to do."""
+    people = _roster_people(season)
+    contracts = _contracts([p["id"] for p in people if p.get("id")], season)
+    if contracts is None:
+        return _board_rows(season), False
+    rows = projection.board_rows(people, {}, {})
+    for row in rows:
+        row["team"], row["minors"] = contracts.get(row["id"], (None, False))
+    return rows, True
+
+
 def _build_forecast_board(target: int) -> dict:
     """The coming season's projection for everyone on a roster today, made from
     the season before it. This is the page all winter, until Opening Day
@@ -533,7 +570,9 @@ def _build_forecast_board(target: int) -> dict:
     base = target - 1
     rosters = min(target, datetime.now().year)   # in December the new season has no rosters yet
     births = {str(p["id"]): p.get("birthDate") for p in _roster_people(rosters) if p.get("id")}
-    board = forecast_board_mod.build(_board_rows(rosters), births, base)
+    rows, clubs_known = _contract_rows(rosters)
+    board = forecast_board_mod.build(rows, births, base)
+    board["clubsKnown"] = clubs_known   # so nobody is called a free agent on a guess
     # Who the projection expects to bounce back (bouncebacks.py); never raises.
     board["bouncebacks"] = bouncebacks_mod.build(board, base)
     # Next season's standings, from every club's 40-man roster today. A
@@ -675,7 +714,13 @@ class LiveBoard:
 
 
 def _build_player_board(season: int) -> dict:
-    rows = _board_rows(season)
+    rows, clubs_known = _contract_rows(season)
+    for row in rows:
+        # In the minors he is on no roster and in no team's numbers; the list
+        # still says whose he is.
+        row["org"] = None
+        if row.pop("minors", False):
+            row["org"], row["team"] = row["team"], None
     board = ratings_mod.player_board(rows, season)
     # Over the winter the new season has rosters but nothing to rate them on.
     if not any(row["r"] for row in board["players"]) and season > FIRST_SEASON:
@@ -687,6 +732,7 @@ def _build_player_board(season: int) -> dict:
     except Exception as exc:
         sys.stderr.write(f"[players] team games failed ({type(exc).__name__})\n")
         board["games"] = None
+    board["clubsKnown"] = clubs_known
     return board
 
 
@@ -710,6 +756,53 @@ def _build_stat_sheet(season: int) -> dict:
     return stat_sheet.build(season, sc, lines, sabers)
 
 
+def _build_starter_odds(target: int) -> dict:
+    """The What If page: every reliever's chances as a starter in `target`, and
+    the club each is under contract to. No club means a free agent, so when the
+    clubs cannot be had the page is told not to call anyone one."""
+    board = starter_odds_mod.board(target - 1, mlb_api.get_birth_dates)
+    rosters = min(target, datetime.now().year)   # as for the projections
+    contracts = _contracts([p["id"] for p in board["pitchers"]], rosters)
+    for row in board["pitchers"]:
+        row["team"], row["minors"] = (contracts or {}).get(row["id"], (None, False))
+    board["clubsKnown"] = contracts is not None
+    return board
+
+
+def _build_run_prevention(target: int) -> dict:
+    """The What If menu's second question: how few runs would nine gloves and
+    nine innings of pitchers allow? Everyone projected for `target`."""
+    base, rosters = target - 1, min(target, datetime.now().year)
+    people = [p for p in _roster_people(rosters) if p.get("id")]
+    names = {str(p["id"]): p.get("fullName") for p in people}
+    births = {str(p["id"]): p.get("birthDate") for p in people}
+    rows = [r for r in projection.board_rows(people, {}, {}) if r.get("pos") in ("P", "TWP")]
+    pitchers = forecast_board_mod.build(rows, births, base)["pitchers"]
+    clubs, known = _clubs_now(list(names), rosters)
+    plans = planned_positions.PLANNED.get(target, {})
+    return {**run_prevention_mod.board(base, names, pitchers, clubs, plans), "clubsKnown": known}
+
+
+def _build_run_scoring(target: int) -> dict:
+    """And its third: how many runs would nine hitters score, in this order?"""
+    base, rosters = target - 1, min(target, datetime.now().year)
+    people = [p for p in _roster_people(rosters) if p.get("id")]
+    births = {str(p["id"]): p.get("birthDate") for p in people}
+    batters = [r for r in projection.board_rows(people, {}, {}) if r.get("pos") != "P"]
+    clubs, known = _clubs_now([r["id"] for r in batters], rosters)
+    plans = planned_positions.PLANNED.get(target, {})
+    return {**run_scoring_mod.board(base, batters, births, clubs, plans), "clubsKnown": known}
+
+
+def _clubs_now(ids: list[str], season: int) -> tuple[dict, bool]:
+    """person id -> (club, in its minors), and whether that is from contracts,
+    so that no club means a free agent, or only from the season's rosters."""
+    clubs = _contracts(ids, season)
+    if clubs is not None:
+        return clubs, True
+    return {r["id"]: (r.get("team"), False) for r in _board_rows(season)}, False
+
+
 def _warm(season: int) -> None:
     """Have everything ready before the first visitor asks: card ratings, then
     the page, then the seasons behind the projections."""
@@ -729,6 +822,9 @@ def _warm(season: int) -> None:
         LIVE.get((ph["season"], today.isoformat()))
     else:
         FORECASTS.get(ph["season"])
+    STARTER_ODDS.get(ph["season"])
+    RUN_PREVENTION.get(ph["season"])
+    RUN_SCORING.get(ph["season"])
 
 
 def _player(person_id: int, season: int) -> dict | None:
@@ -765,6 +861,10 @@ def _player(person_id: int, season: int) -> dict | None:
 BOARD = PlayerBoard(_build_player_board, "players")
 FORECASTS = PlayerBoard(_build_forecast_board, "projections")
 PRESEASON = PlayerBoard(_build_preseason_page, "preseason")
+STARTER_ODDS = PlayerBoard(_build_starter_odds, "starter-odds")
+RUN_PREVENTION = PlayerBoard(_build_run_prevention, "run-prevention")
+RUN_SCORING = PlayerBoard(_build_run_scoring, "run-scoring")
+WHAT_IF = {"/api/what-if/starters": STARTER_ODDS, "/api/what-if/runs": RUN_PREVENTION, "/api/what-if/scoring": RUN_SCORING}
 STATS = PlayerBoard(_build_stat_sheet, "stats")
 LIVE = LiveBoard(_build_live, "live")
 
@@ -943,6 +1043,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self._encoded_json(*ready)
                 if board.failed(key):
                     return self._json({"error": "projections are unavailable right now"}, status=503,
+                                      headers={"Retry-After": "60"})
+                return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            if path in WHAT_IF:
+                key = season_phase.phase(_as_of(query))["season"]
+                board = WHAT_IF[path]
+                ready = board.get(key)
+                if ready:
+                    return self._encoded_json(*ready)
+                if board.failed(key):
+                    return self._json({"error": "this is unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
 

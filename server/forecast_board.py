@@ -7,17 +7,20 @@ gathered for everyone on a roster. Nothing is projected here that a card would
 not show: a hitter with no MLB plate appearances in three seasons (or a
 pitcher with no pitch) is left off, not ranked at a made-up average.
 
-Two-way players (position TWP) are on both lists.
+Two-way players (position TWP) are on both lists. A hitter whose club is moving
+him is listed at his new position (planned_positions.py).
 """
 
 from __future__ import annotations
 
 import forecast
 import forecast_pitching
+import planned_positions
 
 
 def _who(row: dict) -> dict:
-    return {"id": row["id"], "name": row["name"], "team": row.get("team"), "pos": row.get("pos")}
+    return {"id": row["id"], "name": row["name"], "team": row.get("team"), "pos": row.get("pos"),
+            "minors": row.get("minors", False)}
 
 
 def build(rows: list[dict], births: dict, season_year: int) -> dict:
@@ -34,7 +37,8 @@ def build(rows: list[dict], births: dict, season_year: int) -> dict:
         if pos != "P":
             f = forecast.forecast(row["id"], birth, season_year)
             if f and f.get("wrcPlus") is not None:
-                hitters.append({**_who(row), "age": f["age"], "wrcPlus": f["wrcPlus"], "band": f["band"],
+                hitters.append({**_who(row), "pos": planned_positions.at(row["id"], season_year + 1) or pos,
+                                "age": f["age"], "wrcPlus": f["wrcPlus"], "band": f["band"],
                                 "careerPA": f["careerPA"], "pa": f.get("pa"), "war": f.get("war"),
                                 "warBand": f.get("warBand"), "actual": f.get("actual")})
         if pos in ("P", "TWP"):

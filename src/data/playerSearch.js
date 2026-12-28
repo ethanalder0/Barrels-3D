@@ -135,6 +135,14 @@ const POSITION_NAMES = {
   DH: 'designated hitter', PH: 'pinch hitter', PR: 'pinch runner', UT: 'utility player',
 };
 
+/** His club in a list: "SD", "SD minors", or "Free agent" when `known` says a
+    missing club means that. The Players page has a minor leaguer's club as
+    `org`, since he is on no team's roster there. */
+export const clubLabel = ({ team, org, minors }, known = true) => {
+  if (team ?? org) return minors || !team ? `${team ?? org} minors` : team;
+  return known ? 'Free agent' : null;
+};
+
 /** "Cubs center fielder, #4": the line under a player's name on his card. */
 export function playerLine({ team, pos, number }) {
   const words = [team, POSITION_NAMES[pos] ?? pos].filter(Boolean).join(' ');

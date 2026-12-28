@@ -580,6 +580,34 @@ def _load_frv(sc: SeasonStatcast) -> None:
         }
 
 
+_by_position: dict[int, tuple[float, dict]] = {}
+
+
+def fielding_by_position(season_year: int) -> dict[str, dict[str, tuple[float, float]]]:
+    """person id -> position -> (fielding runs, outs played) there. The board
+    above has a man's runs over every position he played; asked for one position
+    at a time it splits them. Eight requests, cached. Raises if Savant is down."""
+    hit = _by_position.get(season_year)
+    ttl = SEASON_TTL if season_year >= time.gmtime().tm_year else HISTORY_TTL
+    if hit and time.monotonic() - hit[0] < ttl:
+        return hit[1]
+
+    def one(item):
+        number, pos = item
+        return pos, number, _rows("fielding-run-value", {
+            "gameType": "Regular", "seasonStart": season_year, "seasonEnd": season_year,
+            "type": "fielder", "position": number, "minInnings": 0, "minResults": 1})
+    out: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for pos, number, rows in pool.map(one, _POSITION_NUMBERS.items()):
+            for row in rows:
+                pid, outs = _pid(row, "id"), _num(row, f"outs_{number}")
+                if pid and outs:
+                    out.setdefault(pid, {})[pos] = (_num(row, "total_runs") or 0.0, outs)
+    _by_position[season_year] = (time.monotonic(), out)
+    return out
+
+
 def _load_movement(sc: SeasonStatcast) -> None:
     """Each pitch's break against the league average for its type.
 

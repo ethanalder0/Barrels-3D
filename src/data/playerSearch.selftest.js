@@ -13,6 +13,7 @@ import {
   liveStatus,
   matchPlayers,
   prepareIndex,
+  clubLabel,
   playerLine,
   positionLabel,
   overallTier,
@@ -122,6 +123,10 @@ check('the line under a name', playerLine({ team: 'Cubs', pos: 'CF', number: '4'
 check('... without a number, or a club', playerLine({ team: 'Reds', pos: 'SP' }) === 'Reds starting pitcher'
   && playerLine({ team: '', pos: 'C', number: '9' }) === 'Catcher, #9');
 check('... for a position with no name here', playerLine({ team: 'Mets', pos: 'XX' }) === 'Mets XX' && playerLine({}) === '');
+
+check('his club in a list', clubLabel({ team: 'SD' }) === 'SD' && clubLabel({ team: 'SD', minors: true }) === 'SD minors'
+  && clubLabel({ team: null, org: 'SD' }) === 'SD minors');
+check('... or that he has none, only when that is known', clubLabel({ team: null }) === 'Free agent' && clubLabel({ team: null }, false) === null);
 
 // Is the photo his? Fingerprints: his, an id that is nobody's, and two stars'.
 check('a photo of his own', !isStandIn('his', 'silhouette', ['ohtani', 'judge']));

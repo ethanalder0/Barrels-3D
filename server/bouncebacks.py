@@ -102,6 +102,7 @@ def hitter(row: dict, bats: dict, year: int, hurt: set) -> dict | None:
         why.append("unlucky")
     war = (last.parts.get(pid) or {}).get("war")
     return {"id": row["id"], "name": row["name"], "team": row.get("team"), "pos": row.get("pos"),
+            "minors": row.get("minors", False),
             "age": row.get("age"), "projected": proj, "war": row.get("war"),
             "last": {"season": year, "value": round(wrc), "pa": round(pa),
                      "war": None if war is None else round(war, 1),
@@ -137,6 +138,7 @@ def pitcher(row: dict, arms: dict, year: int, hurt: set) -> dict | None:
     if stuff is not None and stuff <= GOOD_STUFF:
         why.append("stuff")
     return {"id": row["id"], "name": row["name"], "team": row.get("team"), "pos": row.get("pos"),
+            "minors": row.get("minors", False),
             "age": row.get("age"), "role": role, "projected": proj, "war": row.get("war"),
             "last": {"season": year, "value": round(fip), "ip": round(ip),
                      "war": None if line.get("war") is None else round(line["war"], 1)},

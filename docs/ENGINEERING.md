@@ -129,6 +129,7 @@ data/
   playerSearch.js          player search matching, no React, no network
   seasonPlays.js           what the card's two season charts and their replays share
   strikeZone.js            where the strikeout chart puts a pitch (npm run selftest:zone)
+  parkView.js              a park seen from behind the plate, for the lineup builders
   ratingScale.js           percentiles or 20-80 grades, per browser
   ratingsReport.js(.json)  the How Overall works numbers (build_ratings_report.py)
 screens/
@@ -2229,6 +2230,189 @@ Choices that could change: an innings model that knows roles from depth
 charts (where MLB.com's lead comes from; it would also know a new closer);
 rookies.
 
+### Would he make a good starter?
+
+`server/starter_odds.py`, fitted and tested by `scripts/build_starter_odds.py`.
+It is the **What If** page (`/what-if`, `WhatIfScreen.jsx`), explained at
+`/what-if/how`. Or ask it from a terminal:
+
+```bash
+python server/starter_odds.py "Clay Holmes" 2024
+```
+
+It gives a reliever's chances of a decent (1.5+ WAR), good (2.5+) and great
+(4+) season **if his club tried him as a starter** the next year. About 90, 50
+and 15 starters a year have reached those lines since 2021.
+
+`GET /api/what-if/starters` has every reliever's chances, his similar tries and
+the typical reliever's, built off the request thread like the projections. His
+club comes from the roster records still open (`mlb_api.get_contracts`), not
+`currentTeam`, which over a winter puts men playing winter ball on Dominican and
+Venezuelan clubs and leaves free agents on the club they left. The figures in
+the two pages' text come from `src/data/starterOddsReport.json`, which the build
+script writes with the model, so a refit updates the words too.
+
+**Who it learns from decides the answer.** Since 1997, 91 relievers with usable
+numbers opened a season in a rotation, and 43% were decent. A model of them is
+accurate about them, and useless: it calls the average reliever 46% to be
+decent, because the ones who were stretched out and never won a job are
+missing. So the final step is learned from every **try**: a reliever (30+
+innings, almost no starts) who made 5+ real starts the next season in the
+majors or minors. There are 371, and 17.5% were decent, 8.1% good, 2.7% great.
+
+1. **FIP- as a starter**, from three seasons of strikeouts, walks, homers and
+   ground balls. Relief numbers are marked down first by what the same men lost
+   starting in the same season (2.2 points of strikeouts, over 1,481 pairs).
+   Held out, r 0.36 for relievers.
+2. **Innings** in a rotation, from that FIP-, past innings and age.
+3. **A simulated season:** each of 4,190 past rotation members projected for
+   about his innings replays his own misses in FIP- and innings together.
+4. **The correction** from the 371 tries, plus a term for how surprising each
+   try was (a club that picks an unlikely man knows something). The term is
+   fitted and then left out of the answer. It is loosely measured (0.26 on the
+   log-odds, standard error 0.25) and mostly there to err low.
+
+Nobody is rated past the best projection anyone really tried has had.
+
+Tests, on seasons the fit has not seen (log loss, lower is better):
+
+| | Model | Average of the tries | Past FIP- alone |
+|---|---|---|---|
+| Each season left out, 371 tries: decent / good / great | .384 / .228 / .098 | .467 / .283 / .127 | .410 / .251 / .116 |
+| Fitted on earlier seasons only, 2006 on, 245 tries | .363 / .205 / .065 | .445 / .245 / .093 | .385 / .212 / .085 |
+
+It beats the average clearly in both. Its edge over past FIP- alone is clear in
+the first and just short of it in the second (95% range -0.103 to +0.004). The
+quarter it likes best: said 41% decent, 40% were. On earlier seasons only it was
+too cautious there: said 29%, 40% were.
+
+**Every reliever since 1997, tried or not:** the median is 16% decent, 5% good,
+under 1% great, and 4% of them have a 30% chance at good. `forecasttest.py`
+fails if a refit ever loosens that.
+
+Tried and left out: number of pitches, platoon splits, Stuff, recent and career
+starts (minors included) and batters faced a game added nothing. Leverage did
+help, and is out on purpose: with it twice as many relievers got a 30% chance
+at good, nearly all closers nobody has tried. Fitting the tries directly, with
+no simulation, scored the same and was looser with the top names.
+
+What it cannot know: whether a reliever nobody would try could do it, or who was
+tried only in spring training. Only 26 tries had no start in the three years
+before, and "great" rests on 10 seasons, so read it as rough.
+
+### How few runs would they allow?
+
+The second question under **What If** (`/what-if/runs`, `RunPreventionScreen.jsx`,
+explained at `/what-if/runs/how`): a glove at every position, an arm in every
+inning, and what it adds up to, over a leaderboard of each club's best nine.
+`server/run_prevention.py` gathers the players and `scripts/build_run_prevention.py`
+fits the rest. `GET /api/what-if/runs` sends it all once and
+`src/data/runPrevention.js` does the adding up, so a pick or the slider answers
+at once.
+
+```
+runs in an inning = (pitcher's runs per nine / 9 - gloves' runs per game / 9) x park
+```
+
+**Pitchers** start from projected FIP-, not ERA, which already has the defense in
+it. **Tiring** is measured on 903,000 plate appearances, 2022-26, valued in runs,
+with every pitcher-season and hitter-season its own average: +0.139 runs per nine
+for each inning a starter stays in (standard error 0.014, no sign of a bend). The
+splits MLB publishes by pitch count hide this, because a tired pitcher is taken
+out; what is left of that problem makes the figure, if anything, low.
+
+**Relief** is worth 0.77 (0.18), from men who started one season and relieved in
+another. Within one season it reads 1.05 (0.10), but a man is often sent to the
+bullpen after bad luck, and his luck evening out would count. A reliever's FIP-
+has it in already. `rate()` puts everyone on a starter's footing and gives it back
+to short outings: in full to `SHORT` innings, none by `LONG`. Those two are
+judged. The record shows no fade for relievers left in, who are the ones having
+a good day.
+
+**Gloves** are Savant's fielding run value one position at a time
+(`statcast.fielding_by_position`). It is not zero at each: in 2026 center
+fielders totalled +174 and left fielders -102, so each man is set against his own
+position first. Three seasons are pooled, the positions around his count at 0.75
+after a fitted allowance for how hard each is (shortstop -5.8 runs a season, first
+base +4.0; center -6.8, left +3.9), and the lot is shrunk. Against the next
+season, 2021 on: r2 0.28 for catchers, 0.18 for outfielders, 0.16 for infielders.
+Going by the one position alone gives 0.15 and 0.13 for the last two.
+
+**Parks:** runs there over runs on the road, three seasons, 70% kept (r 0.59 with
+the next season, over 233). The feed's home and road splits need a `limit`: without
+one it sends 50 of the 60 rows and says nothing, which for a while lost a few clubs
+a season and made parks look less steady than they are (55%, r 0.42).
+
+**The page** is a ballpark seen from behind the plate, with the lineup and its total
+on a scoreboard over the wall (`Ballpark`, `Board` and `Picker` in
+`components/Builder.jsx`). `data/parkView.js` draws it: the walls the replay engine
+builds (`parkFor()`), at their own distances and heights, through a perspective with
+the lens shifted, not tilted, so walls stand straight. `cameraFor()` is given where
+the plate, the wall and the poles should land, which is how one camera fits a
+monitor and a phone; `npm run selftest:parkview` puts all thirty parks through both.
+An outfielder comes in from a near wall. Foul ground runs off both
+sides of the page, with no fence along it. The walls are only drawn: the runs come
+from the park's factor, and with the park on Neutral the team's own field is still
+drawn, with a line saying its effect is left out. The Athletics' park in Sacramento
+is not in `parks.js`, so it gets the ordinary field and says so.
+
+Under 1080 pixels the board moves off the sky and stands on the wall below it, and
+under 760 its nine columns become a list (`WIDE` and `NARROW`, which `app.css`
+repeats). The dark theme has its own greens for it (`--c-board` and the rest).
+
+**"Your total"** beside each name in the list is what picking him really gives. For
+hitters that means finding the best order again, 13 ms a man, so the list fills in
+from the top (`useTotals`). Guessing with the order as it stands was a hundredth out
+for a third of them.
+
+**The thirty teams** in Fewest runs show who pitches, in order, each man across the
+innings he goes (`Arms`); under 1080 pixels the names follow the team instead, with
+their innings. Most runs has a plain list with each team's best hitter.
+
+**The slider** is one setting for the lineup and the thirty teams. Coming out
+sooner brings in the club's best unused relievers, the best of them last.
+`arms` in the page's state is never rewritten by it, so dragging back restores
+what was there. It changes the order: a one-inning start is mostly a ranking of
+bullpens, and a long one of aces.
+
+Left out: matching the infield to a ground-ball pitcher, rest and platoons. The
+total has nothing to be tested against, since nobody has played these nine
+innings; only its parts have.
+
+### How many runs would they score?
+
+The third question (`/what-if/scoring`, `RunScoringScreen.jsx`, explained at
+`/what-if/scoring/how`): nine hitters in order. It shares its pieces with the page
+above (`components/Builder.jsx`). `server/run_scoring.py` gathers the hitters,
+`scripts/build_run_scoring.py` fits the rest, `GET /api/what-if/scoring` sends it
+once, and `src/data/runScoring.js` plays the innings.
+
+**The innings** are odds, not dice. An inning is one of 24 situations (outs and
+bases); each plate appearance moves the odds along by the hitter's mix of seven
+results and by where each result led from there in 904,000 plate appearances,
+2022-26 (`moves`). What happens between two plate appearances goes with the first,
+so steals, wild pitches and errors are in at the league's rates. Given each team
+season's real results by spot in the order, it lands on the runs really scored with
+r 0.95 and a miss of 0.14 a game (150 team seasons). Nine average men come out 2%
+under the league, so everything is scaled to its runs per nine.
+
+**A hitter's mix** is three seasons of his own, each result shrunk by how well it
+repeats (r2 with the next season: strikeouts 0.65, walks 0.52, homers 0.40, doubles
+0.06), then everything but his outs is scaled until the mix is worth his projected
+wRC+. Projected baserunning is added on top, by plate appearance.
+
+**The order** is found by trading spots until no trade helps, from the best bat
+down. Best to worst is under a tenth of a run a game for most clubs, and best to
+random about 0.04.
+
+**Looking ahead**, the hitters who started each season, as projected the winter
+before, against what their club scored: r 0.58, a miss of 0.39 runs a game, against
+an average team that season. Without the legs, r 0.55. They scored 0.13 less than
+said, so the totals run a little high. The projections' few weights were fitted on
+these seasons too, so it is not wholly out of sample.
+
+Left out: gloves (that is the page above), platoons, the pitcher, rest.
+
 ### The hitter WAR projection
 
 `server/forecast_war.py` adds **PA** and **WAR** to a hitter's Projection
@@ -2260,7 +2444,12 @@ fits it into `server/models/forecast_war.json` and writes the backtest to
   and his latest sprint speed against the league (+1.2 runs per 600 PA a
   foot per second). Age adds nothing once sprint speed is in.
 * **Positional**: the card's positional adjustment for where he played last,
-  over his projected PA.
+  over his projected PA. A player whose club has said it is moving him is listed
+  by hand, by season, in `server/planned_positions.py`: Tatis at shortstop and Bogaerts at second for
+  2027. He gets the new position's adjustment, label and place in the What If
+  lineups and the standings. His glove there comes from `run_prevention.glove`
+  (his infield work, pulled toward average), not from his old position, or the
+  move would be paid for twice.
 * **League and replacement** runs per PA, the runs a PA is worth and runs per
   win (about 9.8) are read off last season's WAR (`SeasonBat.war_scale`).
 
@@ -2340,6 +2529,18 @@ in the background like the Players page's ratings (`PlayerBoard`, now given
 its builder). Over the winter it projects from the last season played. Only
 players a card would project are listed: no MLB plate appearances (or pitches)
 in three seasons, no row. Two-way players are on both lists.
+
+All winter a player is on the club he is **under contract to**
+(`app._contract_rows`, from `mlb_api.get_contracts`): "SD minors" if he is in
+its system, "Free agent" if nobody has him. The Players page
+goes by the same, and there a minor leaguer is on no roster and in no team's
+numbers: his club is `org`, not `team`. `currentTeam`, which both pages used
+to go by, had about 100 players on no club on 2026-12-26 because they were
+playing winter ball, Fernando Tatis Jr. among them, and free agents still on
+the clubs they left. Checked that day against all thirty 40-man rosters: the
+only men on a club here and not on its 40-man were 22 designated for
+assignment. If the contracts cannot be read, `clubsKnown` is false,
+`currentTeam` stands in and nobody is called a free agent.
 
 **Standings** (third tab): next season's record for every club, built by
 `server/team_projection.py` into the same payload (`standings`), so it is

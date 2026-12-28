@@ -2,6 +2,7 @@ import { useAppState } from '../state/AppState.jsx';
 import { useLiveData } from '../state/LiveDataProvider.jsx';
 import { connectionLabel } from '../state/connectionLabel.js';
 import GameMenu from './GameMenu.jsx';
+import NavMenu from './NavMenu.jsx';
 import PlayerSearch from './PlayerSearch.jsx';
 import StatsMenu from './StatsMenu.jsx';
 
@@ -9,14 +10,23 @@ const NAV = [
   { id: 'home', label: 'Home' },
   { id: 'live', label: 'Live' },
   { id: 'games', label: 'Games' },
-  { id: 'stats', label: 'Stats', menu: true }, // Player stats, Team stats, Projections
+  { id: 'stats', label: 'Stats' }, // Player stats, Team stats, Projections
+  { id: 'whatif', label: 'What If' },
   { id: 'settings', label: 'Settings' },
 ];
 
 // Screens reached from another screen rather than from the nav. They keep
 // their parent's tab lit, so the header still says where you are instead of
 // going blank on a page that has no tab of its own.
-const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats' };
+const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats', whatifabout: 'whatif', whatifruns: 'whatif', whatifrunsabout: 'whatif', whatifscoring: 'whatif', whatifscoringabout: 'whatif' };
+
+// The questions under What If. Each has a page of its own on how it works.
+const WHAT_IF = [
+  { id: 'whatif', label: 'Reliever to starter', note: 'Would he make a good starter?' },
+  { id: 'whatifruns', label: 'Fewest runs', note: 'Pick a glove for every position and an arm for every inning' },
+  { id: 'whatifscoring', label: 'Most runs', note: 'Pick nine hitters and put them in order' },
+];
+const WHAT_IF_PAGE = { whatifabout: 'whatif', whatifrunsabout: 'whatifruns', whatifscoringabout: 'whatifscoring' };
 
 /* Feed tone → chip variant. Live is the green fill; anything still waiting on
    the feed gets the amber dot; settled states (final, pre-game) are a plain
@@ -42,8 +52,17 @@ export default function AppHeader() {
         </button>
 
         <nav className="appbar__nav" aria-label="Primary">
-          {NAV.map((item) => item.menu ? (
+          {NAV.map((item) => item.id === 'stats' ? (
             <StatsMenu key={item.id} current={currentNav === item.id} />
+          ) : item.id === 'whatif' ? (
+            <NavMenu
+              key={item.id}
+              label={item.label}
+              items={WHAT_IF}
+              page={WHAT_IF_PAGE[state.screen] ?? state.screen}
+              current={currentNav === item.id}
+              onPick={actions.navigate}
+            />
           ) : (
             <button
               key={item.id}

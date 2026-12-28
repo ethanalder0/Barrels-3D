@@ -21,11 +21,9 @@ import {
    about 450. A little more at the top, for the name over the ball. */
 export const VIEW = { x: -325, y: -490, width: 650, height: 512 };
 
-const park = createPark(GENERIC);
 const steps = (from, to, n) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
 const path = (points, close) =>
   `${points.map(({ x, z }, i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${z.toFixed(1)}`).join('')}${close ? 'Z' : ''}`;
-const fence = (inset = 0) => steps(-45, 45, 60).map((t) => polar(t, park.fenceDistance(t) - inset));
 
 // The back edge of the infield dirt, from one foul line round to the other.
 const dirtEdge = steps(0, Math.PI, 90)
@@ -35,18 +33,26 @@ const dirtEdge = steps(0, Math.PI, 90)
 const side = CORNER.first.x - GRASS_INSET; // the infield grass, inside the base paths
 const BAG = 2.4; // half a base's diagonal; twice life size, or it would not show
 
-export const FIELD = {
-  // Fair ground, rounded off behind the plate.
-  outline: path([{ x: 0, z: HOME_CIRCLE_RADIUS }, { x: -HOME_CIRCLE_RADIUS, z: 0 }, ...fence(), { x: HOME_CIRCLE_RADIUS, z: 0 }], true),
-  track: path(fence(WARNING_TRACK / 2)), // stroked WARNING_TRACK wide
-  trackWidth: WARNING_TRACK,
-  dirt: path([{ x: 0, z: 0 }, ...dirtEdge], true),
-  infield: path([
-    { x: 0, z: -GRASS_INSET }, { x: side, z: CORNER.first.z }, { x: 0, z: GRASS_INSET - HOME_TO_SECOND }, { x: -side, z: CORNER.third.z },
-  ], true),
-  bases: [CORNER.first, CORNER.second, CORNER.third]
-    .map(({ x, z }) => path([{ x, z: z - BAG }, { x: x + BAG, z }, { x, z: z + BAG }, { x: x - BAG, z }], true)).join(''),
-};
+/** The paths that draw a park (replay/field/park.js) from overhead, with its own walls. */
+export function fieldFor(park) {
+  // A step a degree or less, so a wall's real corners are kept.
+  const fence = (inset = 0) => steps(-45, 45, 180).map((t) => polar(t, park.fenceDistance(t) - inset));
+  return {
+    // Fair ground, rounded off behind the plate.
+    outline: path([{ x: 0, z: HOME_CIRCLE_RADIUS }, { x: -HOME_CIRCLE_RADIUS, z: 0 }, ...fence(), { x: HOME_CIRCLE_RADIUS, z: 0 }], true),
+    track: path(fence(WARNING_TRACK / 2)), // stroked WARNING_TRACK wide
+    trackWidth: WARNING_TRACK,
+    chalk: path([fence()[0], { x: 0, z: 0 }, fence().at(-1)]),
+    dirt: path([{ x: 0, z: 0 }, ...dirtEdge], true),
+    infield: path([
+      { x: 0, z: -GRASS_INSET }, { x: side, z: CORNER.first.z }, { x: 0, z: GRASS_INSET - HOME_TO_SECOND }, { x: -side, z: CORNER.third.z },
+    ], true),
+    bases: [CORNER.first, CORNER.second, CORNER.third]
+      .map(({ x, z }) => path([{ x, z: z - BAG }, { x: x + BAG, z }, { x, z: z + BAG }, { x: x - BAG, z }], true)).join(''),
+  };
+}
+
+export const FIELD = fieldFor(createPark(GENERIC));
 
 /**
  * Where a home run came down, as { x, y }, from its feed numbers (`hit`, as

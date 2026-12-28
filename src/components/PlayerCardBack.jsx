@@ -532,7 +532,9 @@ function HitterWarForecastSection({ forecast }) {
           <p className="valuestrip__parts" aria-label="Projected WAR in runs">
             {WAR_PART_LABELS.map(([key, name]) => (
               <span key={key} className="valuestrip__runpart">
-                {name} <b>{signed(Math.round(parts[key]))}</b>
+                {name}
+                {key === 'positional' && forecast.movingTo ? ` (${forecast.movingTo})` : ''}{' '}
+                <b>{signed(Math.round(parts[key]))}</b>
               </span>
             ))}
             <span className="valuestrip__runpart">

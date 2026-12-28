@@ -17,7 +17,11 @@
     "selftest:report": "node src/data/ratingsReport.selftest.js",
     "selftest:url": "node src/state/urlState.selftest.js",
     "selftest:homefield": "node src/data/homeField.selftest.js",
-    "selftest:zone": "node src/data/strikeZone.selftest.js"
+    "selftest:parkview": "node src/data/parkView.selftest.js",
+    "selftest:zone": "node src/data/strikeZone.selftest.js",
+    "selftest:starter": "node src/data/starterOdds.selftest.js",
+    "selftest:runs": "node src/data/runPrevention.selftest.js",
+    "selftest:scoring": "node src/data/runScoring.selftest.js"
   },
   "dependencies": {
     "@fontsource-variable/besley": "^5.3.1",

@@ -5,6 +5,8 @@ import { atBats, defaultGameId } from '../data/stubs.js';
 import { localISODay, readReplayOptions } from '../data/liveClient.js';
 import { readFavorites, toggleFavorite, writeFavorites } from '../data/favorites.js';
 import { INITIAL_VIEW } from '../data/playerBoard.js';
+import { INITIAL_RUNS } from '../data/runPrevention.js';
+import { INITIAL_SCORING } from '../data/runScoring.js';
 
 /* ---------------------------------------------------------------------------
    One store for everything that crosses a screen boundary: which screen is up,
@@ -66,6 +68,11 @@ const initialState = {
   // What the Projections page shows: the page as it is now, or a season's
   // Opening Day projections ({ preseason, season, tab, club }). See urlState.js.
   projectionsView: fromAddress.projectionsView ?? INITIAL_PROJECTIONS,
+  // Who the What If page is asking about, by id; null is the best chance there is.
+  whatIfPitcher: fromAddress.whatIfPitcher ?? null,
+  // The run prevention page's team and settings. See data/runPrevention.js.
+  runs: fromAddress.runs ?? INITIAL_RUNS,
+  scoring: fromAddress.scoring ?? INITIAL_SCORING,
   /* Favourite clubs, as feed abbreviations, most recently picked last. Seeded
      from localStorage so the app opens already following them — the only state
      here that outlives the tab. See data/favorites.js. */
@@ -196,6 +203,8 @@ function reducer(state, action) {
         entered: state.entered || action.patch.entered,
         playersView: action.patch.playersView ?? state.playersView,
         projectionsView: action.patch.projectionsView ?? state.projectionsView,
+        runs: action.patch.runs ?? state.runs,
+        scoring: action.patch.scoring ?? state.scoring,
         leaderboard: action.patch.leaderboard ?? state.leaderboard,
         ...onDay(state, SHOWS_A_DAY.has(action.patch.screen)
           ? action.patch.scoreboardDate ?? null // an address with no date means today
@@ -211,6 +220,12 @@ function reducer(state, action) {
       return { ...state, playersView: { ...state.playersView, ...action.patch } };
     case 'setProjectionsView':
       return { ...state, screen: 'projections', projectionsView: { ...INITIAL_PROJECTIONS, ...action.view } };
+    case 'setWhatIfPitcher':
+      return { ...state, whatIfPitcher: action.playerId };
+    case 'setRuns':
+      return { ...state, runs: { ...state.runs, ...action.patch } };
+    case 'setScoring':
+      return { ...state, scoring: { ...state.scoring, ...action.patch } };
     case 'openPlayer':
       return { ...state, playerCardId: action.playerId };
     case 'closePlayer':
@@ -252,7 +267,7 @@ export function AppStateProvider({ children }) {
     if (url === here) return;
     if (pageOf(url) !== pageOf(here)) window.history.pushState(null, '', url);
     else window.history.replaceState(null, '', url);
-  }, [state.entered, state.screen, state.playersView, state.projectionsView, state.playerCardId, state.leaderboard,
+  }, [state.entered, state.screen, state.playersView, state.projectionsView, state.whatIfPitcher, state.runs, state.scoring, state.playerCardId, state.leaderboard,
     state.selectedGameId, state.scoreboardDate, state.selectedAtBatId, state.followLatest, state.highlights,
     state.pendingPlay, kept]);
 
@@ -289,6 +304,9 @@ export function AppStateProvider({ children }) {
       setHomeField: (patch) => dispatch({ type: 'setHomeField', patch }),
       setPlayersView: (patch) => dispatch({ type: 'setPlayersView', patch }),
       setProjectionsView: (view) => dispatch({ type: 'setProjectionsView', view }),
+      setWhatIfPitcher: (playerId) => dispatch({ type: 'setWhatIfPitcher', playerId }),
+      setRuns: (patch) => dispatch({ type: 'setRuns', patch }),
+      setScoring: (patch) => dispatch({ type: 'setScoring', patch }),
       openPlayer: (playerId) => dispatch({ type: 'openPlayer', playerId }),
       closePlayer: () => dispatch({ type: 'closePlayer' }),
       setSetting: (key, value) => dispatch({ type: 'setSetting', key, value }),

@@ -1,0 +1,145 @@
+{
+  "since": 1997,
+  "through": 2026,
+  "tries": {
+    "n": 371,
+    "decent": 65,
+    "good": 30,
+    "great": 10
+  },
+  "openedInRotation": {
+    "n": 91,
+    "decent": 39,
+    "good": 22,
+    "great": 8
+  },
+  "noRecentStarts": 26,
+  "startersAYear": {
+    "decent": 92,
+    "good": 48,
+    "great": 16
+  },
+  "relieverSeasons": 5776,
+  "rotation": 4190,
+  "everyReliever": {
+    "median": [
+      0.158,
+      0.049,
+      0.006
+    ],
+    "good30": 0.043
+  },
+  "kLost": 2.2,
+  "tryStarts": 5,
+  "minInnings": 30,
+  "best": {
+    "name": "Byung-Hyun Kim",
+    "season": 2003,
+    "fipMinus": 76
+  },
+  "quarters": {
+    "decent": [
+      {
+        "said": 0.062,
+        "happened": 0.033,
+        "n": 92
+      },
+      {
+        "said": 0.112,
+        "happened": 0.086,
+        "n": 93
+      },
+      {
+        "said": 0.192,
+        "happened": 0.183,
+        "n": 93
+      },
+      {
+        "said": 0.407,
+        "happened": 0.398,
+        "n": 93
+      }
+    ],
+    "good": [
+      {
+        "said": 0.014,
+        "happened": 0.022,
+        "n": 92
+      },
+      {
+        "said": 0.029,
+        "happened": 0.011,
+        "n": 93
+      },
+      {
+        "said": 0.06,
+        "happened": 0.043,
+        "n": 93
+      },
+      {
+        "said": 0.197,
+        "happened": 0.247,
+        "n": 93
+      }
+    ],
+    "great": [
+      {
+        "said": 0.001,
+        "happened": 0.011,
+        "n": 92
+      },
+      {
+        "said": 0.003,
+        "happened": 0.0,
+        "n": 93
+      },
+      {
+        "said": 0.007,
+        "happened": 0.011,
+        "n": 93
+      },
+      {
+        "said": 0.047,
+        "happened": 0.086,
+        "n": 93
+      }
+    ]
+  },
+  "vsAverage": {
+    "gap": -0.166,
+    "ci95": [
+      -0.245,
+      -0.091
+    ]
+  },
+  "vsPastFip": {
+    "gap": -0.067,
+    "ci95": [
+      -0.124,
+      -0.014
+    ]
+  },
+  "pastOnly": {
+    "since": 2006,
+    "n": 245,
+    "top": {
+      "said": 0.29,
+      "happened": 0.403,
+      "n": 62
+    },
+    "vsAverage": {
+      "gap": -0.151,
+      "ci95": [
+        -0.224,
+        -0.082
+      ]
+    },
+    "vsPastFip": {
+      "gap": -0.05,
+      "ci95": [
+        -0.103,
+        0.004
+      ]
+    }
+  }
+}

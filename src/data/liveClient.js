@@ -11,6 +11,9 @@
    surface the connection state so the UI can say so.
 --------------------------------------------------------------------------- */
 
+import { prepareRuns } from './runPrevention.js';
+import { prepareScoring } from './runScoring.js';
+
 const API = '/api';
 
 /* ---------------------------------------------------------------------------
@@ -237,6 +240,49 @@ export function loadPreseason(season) {
     );
   }
   return preseasonBoards.get(key);
+}
+
+/**
+ * The What If page: `{ season, typical, clubsKnown, pitchers }`, every reliever's
+ * chances as a starter that season, best first. Each is `{ id, name, team,
+ * minors, age, fipMinus, ip, chances: {decent, good, great}, similar }`.
+ */
+let starterOdds = null;
+
+export function loadStarterOdds() {
+  if (!starterOdds) {
+    starterOdds = pollBoard(withAsOf('/what-if/starters'), 'chances').catch((err) => {
+      starterOdds = null;
+      throw err;
+    });
+  }
+  return starterOdds;
+}
+
+/** The run prevention page's players and clubs. See data/runPrevention.js. */
+let runPrevention = null;
+
+export function loadRunPrevention() {
+  if (!runPrevention) {
+    runPrevention = pollBoard(withAsOf('/what-if/runs'), 'players').then(prepareRuns).catch((err) => {
+      runPrevention = null;
+      throw err;
+    });
+  }
+  return runPrevention;
+}
+
+/** The run scoring page's hitters and clubs. See data/runScoring.js. */
+let runScoring = null;
+
+export function loadRunScoring() {
+  if (!runScoring) {
+    runScoring = pollBoard(withAsOf('/what-if/scoring'), 'players').then(prepareScoring).catch((err) => {
+      runScoring = null;
+      throw err;
+    });
+  }
+  return runScoring;
 }
 
 /** One player card for someone outside the current game (e.g. a league leader). */
