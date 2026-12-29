@@ -7,6 +7,7 @@ import { readFavorites, toggleFavorite, writeFavorites } from '../data/favorites
 import { INITIAL_VIEW } from '../data/playerBoard.js';
 import { INITIAL_RUNS } from '../data/runPrevention.js';
 import { INITIAL_SCORING } from '../data/runScoring.js';
+import { countPage } from '../data/visits.js';
 
 /* ---------------------------------------------------------------------------
    One store for everything that crosses a screen boundary: which screen is up,
@@ -274,6 +275,9 @@ export function AppStateProvider({ children }) {
   }, [state.entered, state.screen, state.playersView, state.projectionsView, state.whatIfPitcher, state.runs, state.scoring, state.pitching, state.playerCardId, state.leaderboard,
     state.selectedGameId, state.scoreboardDate, state.selectedAtBatId, state.followLatest, state.highlights,
     state.pendingPlay, kept]);
+
+  const [path] = writeUrl(state).split('?');
+  useEffect(() => countPage(path), [path]);
 
   // Once in, by the splash or a shared link, this browser has had its welcome.
   useEffect(() => {

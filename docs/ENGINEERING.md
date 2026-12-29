@@ -123,6 +123,7 @@ data/
   teams.js  parks.js       generated (scripts/build_team_assets.py, build_parks.py)
   teamStyle.js             club colours as CSS custom properties
   favorites.js             followed clubs, kept in localStorage
+  visits.js                visitor counts, one per page, sent to GoatCounter
   gameStatus.js            small readings of a game's state for the scoreboards
   gameLeaders.js           this game's hardest hit, fastest swing, hardest thrown
   playerBoard.js           the Players page's filtering and ranking, no React
