@@ -24,6 +24,9 @@ come out poor.
 Output: server/models/starter_odds.json (the fit, the past tries, the tests).
 
     python scripts/build_starter_odds.py [--through 2026]
+    python scripts/build_starter_odds.py --example 670970
+
+The second changes only the pitcher worked by hand on the page, with the model as it stands.
 """
 
 from __future__ import annotations
@@ -59,6 +62,7 @@ MINORS = (11, 12, 13, 14)      # AAA, AA, A+, A
 AVERAGE_FROM = 2021            # "about 90 starters a year" is the average since then
 FIP_LEAGUE = 4.2               # turns a gap in FIP into points of FIP-
 SURPRISE_INPUTS = ("starts3", "starts5", "ip1", "age", "bfPerGame", "gmli", "k")
+EXAMPLE = "670970"             # Adrian Morejon, worked by hand on the page
 NORMAL = NormalDist()
 TIERS = [name for name, _ in so.LINES]
 
@@ -341,13 +345,113 @@ def starters_over(seasons, line, through):
                      for pid, part in seasons[y].sp.items() if part["bf"] >= MIN_START_BF and pid in seasons[y].rows) / len(years))
 
 
+# --- one pitcher by hand, for the page --------------------------------------------------------------
+
+def worked_example(model, seasons, pid, birth, through):
+    """Every number behind his chances, unrounded, in the order the page adds
+    them up. None if he was not a reliever, or is rated at the cap, where the
+    sum would not be his."""
+    target, last = through + 1, seasons[through]
+    if not last.is_reliever(pid):
+        return None
+    age = so.age_on(birth, target)
+    x = so.rate_features(seasons, pid, target, age)
+    got = so.project(model, seasons, pid, target, age)
+    if got["fipMinus"] <= model["bestTried"]:
+        return None
+
+    # His last three seasons, starting and relieving together, and the league's.
+    years, batters = [], 0.0
+    him, league, cost = (dict.fromkeys(so.SHRINK, 0.0) for _ in range(3))
+    for k, weight in zip(so.LAGS, so.LAG_WEIGHTS):
+        s = seasons[target - k]
+        parts = [(row, gap) for row, gap in ((s.sp.get(pid), 0.0), (s.rp.get(pid), 1.0)) if row and row["bf"] and row["ip"]]
+        bf = sum(row["bf"] for row, _ in parts)
+        for row, gap in parts:
+            for key, rate in so.rates(row).items():
+                him[key] += weight * row["bf"] * rate
+                league[key] += weight * row["bf"] * s.league[key]
+                cost[key] += weight * row["bf"] * gap * so.ROLE_GAP[key]
+        batters += weight * bf
+        years.append({"season": s.season, "weight": weight, "bf": bf, "ip": s.innings(pid),
+                      "rates": {key: 100 * sum(row["bf"] * so.rates(row)[key] for row, _ in parts) / bf for key in so.SHRINK} if bf else None})
+    rate = model["rate"]
+    stats = []
+    for key, value in zip(so.SHRINK, x):
+        stats.append({"id": key, "him": 100 * him[key] / batters, "league": 100 * league[key] / batters,
+                      "cost": 100 * cost[key] / batters, "kept": batters / (batters + so.SHRINK[key]),
+                      "worth": rate[key], "adds": rate[key] * value})
+    young, older, decline, relief, thin = (rate[n] * v for n, v in zip(so.RATE_FEATURES[4:], x[4:]))
+    inn = model["innings"]
+    adds = [inn[n] * v for n, v in zip(so.INNINGS_FEATURES, so.innings_features(seasons, pid, target, age, got["fipMinus"]))]
+    fip, ip, war, fix = got["fipMinus"], got["ip"], model["war"], model["correction"]
+
+    # Three of the real seasons replayed on him, from among those projected most
+    # like his: one of the worst, a middling one and one of the best.
+    replays = []
+    for projected, ip_miss, fip_miss in model["draws"]:
+        if abs(projected - ip) <= so.SIM_WIDTH / 2:
+            innings = min(max(ip + ip_miss, 0.0), so.MAX_INNINGS)
+            replays.append({"ipMiss": innings - ip, "fipMiss": fip_miss, "ip": innings, "fipMinus": fip + fip_miss,
+                            "war": innings / 9 * (war["base"] + war["fipMinus"] * (fip + fip_miss - 100))})
+    replays.sort(key=lambda r: r["war"])
+    first = so.simulate(model["draws"], war, ip, fip)
+    out = {"id": pid, "name": last.rows[pid]["name"], "season": target, "age": age, "years": years, "batters": batters,
+           "stats": stats, "start": rate["const"], "ageAdds": young + older + decline, "reliefAdds": relief, "reliefShare": x[-2],
+           "thinAdds": thin, "thinWorth": rate["thin"], "thinBatters": so.THIN,
+           "fipMinus": fip,
+           "innings": {"start": inn["const"], "worth": inn["fipMinus"], "fipAdds": adds[0],
+                       "past": [{"season": y["season"], "ip": y["ip"], "worth": inn[n], "adds": a}
+                                for y, n, a in zip(years, ("ip1", "ip2", "ip3"), adds[1:4])],
+                       "ageAdds": adds[4], "total": ip},
+           "war": {"base": war["base"], "fipMinus": war["fipMinus"],
+                   "expected": ip / 9 * (war["base"] + war["fipMinus"] * (fip - 100))},
+           "replays": [replays[int(len(replays) * q)] for q in (0.1, 0.5, 0.9)],
+           "correction": {"const": fix["const"], "slope": fix["slope"]},
+           "chances": {name: {"first": p, "final": q} for name, p, q in zip(TIERS, first, got["chances"])}}
+    assert abs(out["start"] + sum(s["adds"] for s in stats) + out["ageAdds"] + relief + thin - fip) < 1e-6
+    assert all(abs((s["him"] - s["league"] + s["cost"]) * s["kept"] * s["worth"] - s["adds"]) < 1e-6 for s in stats)
+    return out
+
+
+def example_for(model, seasons, births, through, pid=EXAMPLE):
+    """`pid`'s, or if he cannot be one, the best-rated reliever who can."""
+    got = worked_example(model, seasons, pid, births[pid], through) if births.get(pid) else None
+    if got:
+        return got
+    print(f"{pid} cannot be the worked example (not a reliever in {through}, or rated at the cap)", flush=True)
+    last = seasons[through]
+    others = [worked_example(model, seasons, p, births[p], through) for p in last.rows if last.is_reliever(p) and births.get(p)]
+    return max((e for e in others if e), key=lambda e: e["chances"]["decent"]["final"])
+
+
+def write_report(report) -> None:
+    REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def change_example(pid: str) -> None:
+    model, report = json.loads(so.MODEL_PATH.read_text(encoding="utf-8")), json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    seasons = so.seasons_before(model["through"] + 1)
+    got = worked_example(model, seasons, pid, mlb_api.get_birth_dates([pid])[pid], model["through"])
+    if got is None:
+        sys.exit(f"{pid} was not a reliever in {model['through']}, or is rated at the cap: pick someone else")
+    report["example"] = got
+    write_report(report)
+    print(f"the worked example is now {got['name']}:", {name: round(c["final"], 3) for name, c in got["chances"].items()})
+
+
 SEASONS: dict = {}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--through", type=int, default=datetime.now().year)
-    through = parser.parse_args().through
+    parser.add_argument("--example", metavar="PLAYER_ID", help="only change the pitcher worked by hand on the page")
+    args = parser.parse_args()
+    if args.example:
+        change_example(args.example)
+        return
+    through = args.through
 
     print(f"loading {FIRST_SEASON}-{through} ...", flush=True)
     seasons, opened, minors = fetch(through)
@@ -423,8 +527,9 @@ def main() -> None:
               "quarters": left_out["quarters"],
               "vsAverage": left_out["vsAverage"], "vsPastFip": left_out["vsPastFip"],
               "pastOnly": {"since": FIRST_PAST, "n": past_only["n"], "top": past_only["quarters"]["decent"][-1],
-                           "vsAverage": past_only["vsAverage"], "vsPastFip": past_only["vsPastFip"]}}
-    REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+                           "vsAverage": past_only["vsAverage"], "vsPastFip": past_only["vsPastFip"]},
+              "example": example_for(model, seasons, births, through)}
+    write_report(report)
     print("report:", json.dumps({k: report[k] for k in ("tries", "openedInRotation", "noRecentStarts", "startersAYear", "best")}))
 
     print("every reliever:", json.dumps(everyone))

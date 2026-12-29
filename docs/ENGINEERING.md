@@ -2303,6 +2303,13 @@ too cautious there: said 29%, 40% were.
 under 1% great, and 4% of them have a 30% chance at good. `forecasttest.py`
 fails if a refit ever loosens that.
 
+**One pitcher by hand.** The explaining page works Adrian Morejon's chances out line by
+line (`WorkedExample.jsx`). The build script writes every number to the report, so
+a refit redoes the sum, and `npm run selftest:starter` checks that it adds up. If he
+was not a reliever, or is rated at the cap, the best-rated reliever who can be
+worked out takes his place. To pick someone else without refitting:
+`python scripts/build_starter_odds.py --example <player id>`.
+
 Tried and left out: number of pitches, platoon splits, Stuff, recent and career
 starts (minors included) and batters faced a game added nothing. Leverage did
 help, and is out on purpose: with it twice as many relievers got a 30% chance

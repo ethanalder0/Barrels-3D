@@ -44,6 +44,23 @@ check('it beats the average, as the page says', report.vsAverage.ci95[1] < 0 && 
 check('and is cautious at the top in the harder test', report.pastOnly.top.said < report.pastOnly.top.happened);
 check('fewer starters reach each line', TIERS[0].top < TIERS[1].top && TIERS[1].top < TIERS[2].top, TIERS.map((t) => t.top).join('/'));
 
+console.log('the chances worked by hand');
+const ex = report.example;
+const near = (a, b, by = 1e-6) => Math.abs(a - b) < by;
+const total = (list) => list.reduce((sum, v) => sum + v, 0);
+check('the FIP- adds up', near(ex.start + total(ex.stats.map((s) => s.adds)) + ex.ageAdds + ex.reliefAdds + ex.thinAdds, ex.fipMinus), `${ex.name} ${ex.fipMinus.toFixed(2)}`);
+check('each stat is what its line says', ex.stats.every((s) => near((s.him - s.league + s.cost) * s.kept * s.worth, s.adds)));
+check('so is the line for few batters', near((ex.thinWorth * ex.thinBatters) / (ex.batters + ex.thinBatters), ex.thinAdds));
+check('the innings add up', near(ex.innings.start + ex.innings.fipAdds + total(ex.innings.past.map((p) => p.adds)) + ex.innings.ageAdds, ex.innings.total));
+const warOf = (ip, fip) => (ip / 9) * (ex.war.base + ex.war.fipMinus * (fip - 100));
+check('the WAR is the formula\'s', near(warOf(ex.innings.total, ex.fipMinus), ex.war.expected) && ex.replays.every((r) => near(warOf(r.ip, r.fipMinus), r.war)));
+check('the correction gives his chances', TIERS.every((t) => {
+  const { first, final } = ex.chances[t.id];
+  return near(1 / (1 + Math.exp(-(ex.correction.const + ex.correction.slope * Math.log(first / (1 - first))))), final);
+}));
+check('it uses the model the server runs', ex.start === model.rate.const && ex.innings.start === model.innings.const
+  && ex.correction.slope === model.correction.slope && ex.season === model.through + 1 && ex.fipMinus > model.bestTried);
+
 console.log('the chart of real tries');
 const inRow = (id) => model.tries.filter((t) => tierOf(t.war) === id).length;
 check('puts each season in its row', tierOf(4) === 'great' && tierOf(3.982) === 'good' && tierOf(1.5) === 'decent' && tierOf(1.497) === 'short' && tierOf(-2) === 'short');

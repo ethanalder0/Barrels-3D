@@ -8417,6 +8417,37 @@ button.psentence__term:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* A sum worked by hand: what is added, how it was got, and the amount. */
+.about__sum {
+  max-width: 620px;
+  margin-top: 16px;
+}
+
+.about__working {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-num);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.about__whole {
+  white-space: nowrap;
+}
+
+/* Six columns that fit a phone without scrolling sideways. */
+.about__table--fit {
+  max-width: 620px;
+  margin-top: 16px;
+}
+
+.about__sum tfoot td {
+  border-top: 2px solid var(--c-ink);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
 .about__table--grid {
   min-width: 480px;
 }
@@ -8595,6 +8626,24 @@ button.psentence__term:hover {
 
   .about__h2 {
     font-size: 28px;
+  }
+
+  .about__table--fit {
+    font-size: 13px;
+  }
+
+  .about__table--fit :is(th, td) {
+    padding-right: 0;
+    padding-left: 6px;
+    font-size: inherit;
+  }
+
+  .about__table--fit :is(th, td):first-child {
+    padding-left: 0;
+  }
+
+  .about__table--fit th {
+    font-size: 11px;
   }
 
   .scatter__tip {

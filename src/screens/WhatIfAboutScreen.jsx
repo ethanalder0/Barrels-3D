@@ -3,6 +3,7 @@ import { useAppState } from '../state/AppState.jsx';
 import report from '../data/starterOddsReport.json';
 import { TIERS, inHundred } from '../data/starterOdds.js';
 import { IconChevron } from '../components/Icons.jsx';
+import WorkedExample from '../components/WorkedExample.jsx';
 
 /* ---------------------------------------------------------------------------
    How the starter odds work: what a chance means, why most are low, how one is
@@ -119,6 +120,8 @@ export default function WhatIfAboutScreen() {
           {best.season}, so a reliever who looks better than that is treated as his equal.
         </p>
       </section>
+
+      <WorkedExample example={report.example} rotation={report.rotation} tries={tries.n} />
 
       <section className="about__section">
         <h2 className="about__h2">How it has done</h2>
