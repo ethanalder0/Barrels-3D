@@ -18,15 +18,17 @@
                                         live standings from Opening Day
      /projections/preseason?season=2027 a season's Opening Day projections
        ...&tab=teams&club=SEA           ... on the standings, one club open
-     /what-if?pitcher=695243            would this reliever make a good starter?
-     /what-if/how                       ... how those chances are worked out
-     /what-if/runs?team=MIL&starter=4   a club's best nine innings, its ace going 4
+     /tools/starter?pitcher=695243            would this reliever make a good starter?
+     /tools/starter/how                       ... how those chances are worked out
+     /tools/defense?team=MIL&starter=4   a club's best nine innings, its ace going 4
        ...&field=0-687637-...&arms=...  ... or a lineup of your own, by player id
-     /what-if/runs/how                  ... how the runs are worked out
-     /what-if/scoring?team=NYY          a club's nine hitters, in their best order
+     /tools/defense/how                  ... how the runs are worked out
+     /tools/lineup?team=NYY          a club's nine hitters, in their best order
        ...&field=0-...&order=RF-DH-...  ... or nine of your own, by player id, and
                                         the order you put them in, by position
-     /what-if/scoring/how               ... how those runs are worked out
+     /tools/pitches?pitcher=669373&batter=592450
+                                        an at-bat between two men, called by you
+     /tools/lineup/how               ... how those runs are worked out
      /settings
      ...&player=669257                  any of these with a player card open
 
@@ -43,6 +45,9 @@ import { INITIAL_VIEW, POSITIONS, PRESETS, activePreset, makeFilter, presetPatch
 import { INITIAL_RUNS, INNINGS, POSITIONS as SPOTS, starterInnings } from '../data/runPrevention.js';
 import { INITIAL_SCORING, SPOTS as NINE } from '../data/runScoring.js';
 
+/** Whose at-bat the Pitch Caller is on, by id; null is the pair it opens with. */
+export const INITIAL_PITCHING = { pitcher: null, batter: null };
+
 export const KEPT = ['replay', 'speed', 'gamePk', 'asOf'];
 
 const PATHS = {
@@ -52,16 +57,29 @@ const PATHS = {
   players: '/players',
   ratings: '/ratings',
   projections: '/projections',
-  whatif: '/what-if',
-  whatifabout: '/what-if/how',
-  whatifruns: '/what-if/runs',
-  whatifrunsabout: '/what-if/runs/how',
-  whatifscoring: '/what-if/scoring',
-  whatifscoringabout: '/what-if/scoring/how',
+  whatif: '/tools/starter',
+  whatifabout: '/tools/starter/how',
+  whatifruns: '/tools/defense',
+  whatifrunsabout: '/tools/defense/how',
+  whatifscoring: '/tools/lineup',
+  whatifscoringabout: '/tools/lineup/how',
+  whatifpitching: '/tools/pitches',
+  whatifpitchingabout: '/tools/pitches/how',
   settings: '/settings',
   leaderboard: '/leaders',
 };
 const SCREENS = Object.fromEntries(Object.entries(PATHS).map(([screen, path]) => [path, screen]));
+// Where these pages were when the menu was called What If. Links to them still
+// work, and turn into the new ones as they open.
+const MOVED = { '/what-if': '/tools/starter', '/what-if/runs': '/tools/defense', '/what-if/scoring': '/tools/lineup', '/what-if/pitching': '/tools/pitches' };
+Object.entries(MOVED).forEach(([old, path]) => { MOVED[`${old}/how`] = `${path}/how`; });
+MOVED['/tools'] = '/tools/starter';
+
+/** The path as it is written now: no slash at the end, and moved pages where they went. */
+const pathOf = (pathname) => {
+  const path = (pathname || '/').replace(/\/+$/, '') || '/';
+  return MOVED[path] ?? path;
+};
 const PRESEASON_PATH = '/projections/preseason';
 const SEASON = /^\d{4}$/;
 const TABS = ['hitters', 'pitchers', 'teams'];
@@ -200,7 +218,7 @@ function writeScoring({ team, nine, park, field, order }, params) {
  */
 export function readUrl(pathname, search) {
   const params = new URLSearchParams(search);
-  const path = (pathname || '/').replace(/\/+$/, '') || '/';
+  const path = pathOf(pathname);
   const teamsView = path === '/teams';
   const preseasonView = path === PRESEASON_PATH;
   const screen = teamsView ? 'players' : preseasonView ? 'projections' : SCREENS[path] ?? 'home';
@@ -223,6 +241,10 @@ export function readUrl(pathname, search) {
       : { ...INITIAL_PROJECTIONS };
   }
   if (screen === 'whatif') out.whatIfPitcher = ID.test(params.get('pitcher') ?? '') ? params.get('pitcher') : null;
+  if (screen === 'whatifpitching') {
+    const named = (key) => (ID.test(params.get(key) ?? '') ? params.get(key) : null);
+    out.pitching = { pitcher: named('pitcher'), batter: named('batter') };
+  }
   if (screen === 'whatifruns') out.runs = readRuns(params);
   if (screen === 'whatifscoring') out.scoring = readScoring(params);
   if (screen === 'live' && ID.test(params.get('game') ?? '')) {
@@ -309,6 +331,9 @@ export function writeUrl(state, kept = {}) {
     params.set('cat', state.leaderboard.categoryId);
   }
   if (state.screen === 'whatif' && state.whatIfPitcher) params.set('pitcher', String(state.whatIfPitcher));
+  if (state.screen === 'whatifpitching') {
+    ['pitcher', 'batter'].forEach((key) => state.pitching?.[key] && params.set(key, String(state.pitching[key])));
+  }
   if (state.screen === 'whatifruns' && state.runs) writeRuns(state.runs, params);
   if (state.screen === 'whatifscoring' && state.scoring) writeScoring(state.scoring, params);
   if (state.playerCardId) params.set('player', String(state.playerCardId));
@@ -320,10 +345,11 @@ export function writeUrl(state, kept = {}) {
   return query ? `${path}?${query}` : path;
 }
 
-/** The parts of a URL that make it a different page, for the back button. */
+/** The parts of a URL that make it a different page, for the back button. An old
+    address and its new one are the same page, or Back would never get past it. */
 export function pageOf(url) {
   const [path, query = ''] = url.split('?');
   const params = new URLSearchParams(query);
-  return [path, params.get('player') ?? '', params.get('team') ?? '', params.get('preset') ?? '',
+  return [pathOf(path), params.get('player') ?? '', params.get('team') ?? '', params.get('preset') ?? '',
     params.get('season') ?? '', params.get('club') ?? ''].join('|');
 }

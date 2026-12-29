@@ -59,16 +59,16 @@ Watch from behind the plate or from the centre-field TV camera. A night game
 gets a dark sky and stadium lights. You can also force day or night for every
 game in Settings.
 
-### What if he were a starter?
+### Tools: Starter Converter
 
-**What If** asks whether a reliever would make a good starter. Pick one, and a
+Would a reliever make a good starter? Pick one, and a
 hundred baseballs show how a hundred tries would go: great, good, decent or
 short of it. The odds are learned from the 371 relievers clubs have really
 tried since 1997, most of whom failed, so most chances are low.
 
-### How few runs would they allow?
+### Tools: Defense Builder
 
-The second **What If**. Put a player at every position and a pitcher in every
+How few runs would they allow? Put a player at every position and a pitcher in every
 inning, from any team, and it says how many runs they would allow. A pitcher who
 comes out cannot come back. Drag the slider to set how long the starter goes,
 from one inning to nine, and see whose bullpen holds up. Below is every team's
@@ -77,12 +77,21 @@ You see it all from behind home plate, with the team's own walls at their real
 heights and the lineup on a scoreboard above them. Each name in the list says what
 your total would be with him. The address holds your lineup, so you can share it.
 
-### How many runs would they score?
+### Tools: Lineup Builder
 
-The same builder from the other side: pick a hitter for every position and a
+How many runs would they score? The same builder from the other side: pick a hitter for every position and a
 designated hitter, and it says how many runs they would score. They bat in their
 best order until you drag somebody. It also shows how little the order matters:
 for most teams the best is worth less than a tenth of a run a game over the worst.
+
+### Tools: Pitch Caller
+
+How would you pitch to him? Pick a pitcher and a hitter, and call the at-bat from behind the plate. Each pitch
+comes with a suggestion, from what he really throws and what the hitter really
+misses. Take it, pick another, or drag the target, and the odds of a strikeout, a
+hit or a homer move as you do. Then throw it in 3D. The result is drawn from those
+odds, so he might homer on the second pitch or strike out on three, and the next
+suggestion is fresh. Open **Every count** to see and change the whole plan.
 
 ### Player cards
 
@@ -501,7 +510,8 @@ every Statcast pitch since 2023, which `ml/fetch.py` downloads through
 [pybaseball](https://github.com/jldbc/pybaseball). They need pandas, NumPy,
 LightGBM and pybaseball. Each script's header says how to run it;
 `ml/export_model.py` and `ml/stuff_export.py` write the trees the server
-walks.
+walks. The `ml/pitch_*.py` scripts fit the pitch-by-pitch odds behind the
+Pitch Caller.
 
 ## Status
 

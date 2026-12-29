@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { fetchSnapshot } from '../data/liveClient.js';
-import { createEngine } from '../replay/engine.js';
 import { parkFor } from '../replay/field/park.js';
-import { contactVariantFor, playContact } from '../audio/crack.js';
+import { useReplayEngine } from '../hooks/useReplayEngine.js';
 import { forReplay, isNightGame } from './ReplayViewport.jsx';
 import { NAMES, playDetail, where } from '../data/seasonPlays.js';
 import { IconClose, IconReplay } from './Icons.jsx';
@@ -44,7 +43,6 @@ export default function CardReplay({ hit, showing, onClose }) {
   const { state, actions } = useAppState();
   const settings = state.settings;
   const mountRef = useRef(null);
-  const engineRef = useRef(null);
   const [play, setPlay] = useState({ status: 'loading' });
 
   // The play: the game's snapshot, and this at-bat out of it.
@@ -68,43 +66,9 @@ export default function CardReplay({ hit, showing, onClose }) {
      replay is up. */
   const [started, setStarted] = useState(false);
   if (showing && !started) setStarted(true);
-  const [attached, setAttached] = useState(false);
-  const soundRef = useRef(settings.sound !== false);
-  soundRef.current = settings.sound !== false;
   const initial = useRef(settings);
-  useEffect(() => {
-    if (!started) return undefined;
-    const look = initial.current;
-    const engine = createEngine();
-    engine.attach(mountRef.current);
-    engine.setFollowLive(false);
-    engine.setQuality(look.replayQuality);
-    engine.setCamera(look.replayCamera ?? 'catcher');
-    engine.setZoom(look.replayZoom ?? 1);
-    engine.setTrail(look.showBallTrail !== false);
-    engine.setStrikeZone(look.showStrikeZone !== false);
-
-    // The bat crack, scheduled ahead of contact as replay/index.js does it.
-    let cancel = null;
-    const stopContact = engine.onContact((cue) => {
-      cancel?.();
-      cancel = null;
-      if (!cue || !soundRef.current) return;
-      cancel = playContact(contactVariantFor({ exitVelo: cue.exitVelo, isFoul: cue.isFoul }), { delay: cue.delay });
-    });
-
-    engineRef.current = engine;
-    setAttached(true);
-    return () => {
-      stopContact?.();
-      cancel?.();
-      engine.detach();
-      // Opening one replay after another must not pile up WebGL contexts, of
-      // which a browser allows only a handful.
-      engine.renderer.forceContextLoss?.();
-      engineRef.current = null;
-    };
-  }, [started]);
+  const { engineRef, status } = useReplayEngine(mountRef, { on: started, settings });
+  const attached = status === 'ready';
 
   /* Play it once the card is on its side. The park goes first: it decides
      where the wall is, and load() solves the batted ball against it. */

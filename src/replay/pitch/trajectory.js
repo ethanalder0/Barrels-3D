@@ -111,8 +111,12 @@ function spinVector(dir, profile, hand) {
   return { axis: rpm < 1e-6 ? [1, 0, 0] : v.map((c) => c / rpm), rpm };
 }
 
-/** Fly one pitch from `release` aimed at `aim`, recording the path. */
-function throwAt(release, aim, speed, profile, hand) {
+/**
+ * Fly one pitch from `release` aimed at `aim`, recording the path. `push`, when
+ * his real movement is known, is a steady sideways and upward acceleration in
+ * place of what the spin would do.
+ */
+function throwAt(release, aim, speed, profile, hand, push = null) {
   const dir = unit([aim[0] - release[0], aim[1] - release[1], aim[2] - release[2]]);
   const { axis, rpm } = spinVector(dir, profile, hand);
   const spinRad = (rpm * 2 * Math.PI) / 60;
@@ -126,7 +130,13 @@ function throwAt(release, aim, speed, profile, hand) {
   let crossing = null;
 
   for (let i = 0; i < MAX_STEPS; i++) {
-    const [nextPos, nextVel] = step(pos, vel, axis, spinRad, 1, DT, PITCH_MOVEMENT);
+    const [nextPos, nextVel] = step(pos, vel, axis, spinRad, 1, DT, push ? 0 : PITCH_MOVEMENT);
+    if (push) {
+      for (const k of [0, 1]) {
+        nextPos[k] += (push[k] * DT * DT) / 2;
+        nextVel[k] += push[k] * DT;
+      }
+    }
 
     // The plate plane, interpolated so the crossing is exact.
     if (crossing === null && nextPos[2] >= PLATE_FRONT_Z) {
@@ -167,6 +177,9 @@ function throwAt(release, aim, speed, profile, hand) {
  * @param {number} p.plateZ      pZ, feet above the ground
  * @param {string} [p.hand]      'L' | 'R', the pitcher's throwing hand
  * @param {string} [p.code]      MLB pitch-type code, for the spin profile
+ * @param {object} [p.release]   { x, z, extension }, ft: where he lets it go
+ * @param {object} [p.move]      { x, z }, ft: how far it really moves, sideways and up,
+ *                               from where gravity alone would have it (Savant's pfx)
  */
 export function solvePitch(p) {
   const speed = ((p.velo ?? 90) * 5280) / 3600;
@@ -175,10 +188,15 @@ export function solvePitch(p) {
 
   const target = [p.plateX ?? 0, p.plateZ ?? 2.5, PLATE_FRONT_Z];
   const release = [
-    (hand === 'L' ? 1 : -1) * RELEASE.side,
-    RELEASE.height,
-    -RELEASE.distance,
+    p.release?.x ?? (hand === 'L' ? 1 : -1) * RELEASE.side,
+    p.release?.z ?? RELEASE.height,
+    -(p.release ? 60.5 - p.release.extension : RELEASE.distance),
   ];
+  // Movement is distance, so the push that makes it depends on the time it has.
+  const time = p.move && throwAt(release, target, speed, profile, hand, [0, 0]).crossing?.t;
+  const push = time
+    ? [p.move.x, p.move.z].map((ft) => (2 * ft * PITCH_MOVEMENT) / (time * time))
+    : null;
 
   /* Shooting solve. Aiming straight at the plate location undershoots, because
      gravity and break both act over the 54 ft on the way. So aim at a virtual
@@ -186,14 +204,14 @@ export function solvePitch(p) {
      The map from aim to crossing is very nearly linear over these distances,
      so this converges in a handful of passes. */
   let aim = [...target];
-  let flight = throwAt(release, aim, speed, profile, hand);
+  let flight = throwAt(release, aim, speed, profile, hand, push);
   for (let i = 0; i < 8; i++) {
     if (!flight.crossing) break;
     const dx = target[0] - flight.crossing.x;
     const dy = target[1] - flight.crossing.y;
     if (Math.hypot(dx, dy) < 0.005) break;
     aim = [aim[0] + dx, aim[1] + dy, aim[2]];
-    flight = throwAt(release, aim, speed, profile, hand);
+    flight = throwAt(release, aim, speed, profile, hand, push);
   }
 
   /* If there is still no crossing the fit failed outright. Report that: the
@@ -230,5 +248,7 @@ export function pitchParams(pitch, atBat) {
     plateZ: plate.z,
     hand: atBat?.pitchHand ?? 'R',
     code: pitch.code ?? null,
+    release: pitch.release ?? null,
+    move: pitch.move ?? null,
   };
 }

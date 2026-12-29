@@ -18,7 +18,7 @@ const share = (group, tier) => inHundred(group[tier] / group.n);
 export default function WhatIfAboutScreen() {
   const { actions } = useAppState();
   const { tries, openedInRotation: opened, everyReliever: every, pastOnly, best } = report;
-  // Reached from the foot of the What If page.
+  // Reached from the foot of the Starter Converter.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -31,7 +31,7 @@ export default function WhatIfAboutScreen() {
             <span className="backlink__icon" aria-hidden="true">
               <IconChevron size={13} dir="left" />
             </span>
-            What If
+            Starter Converter
           </button>
           <h1 className="about__title">How the starter odds work</h1>
           <p className="page-head__deck">What a reliever’s chances mean, where they come from and how they have done.</p>

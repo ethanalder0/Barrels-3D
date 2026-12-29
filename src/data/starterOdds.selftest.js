@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------------------
    node src/data/starterOdds.selftest.js
 
-   The What If page's arithmetic, and the figures its text quotes.
+   The Starter Converter's arithmetic, and the figures its text quotes.
 --------------------------------------------------------------------------- */
 
 import { readFileSync } from 'node:fs';

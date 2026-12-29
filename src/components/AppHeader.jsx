@@ -11,22 +11,23 @@ const NAV = [
   { id: 'live', label: 'Live' },
   { id: 'games', label: 'Games' },
   { id: 'stats', label: 'Stats' }, // Player stats, Team stats, Projections
-  { id: 'whatif', label: 'What If' },
+  { id: 'whatif', label: 'Tools' },
   { id: 'settings', label: 'Settings' },
 ];
 
 // Screens reached from another screen rather than from the nav. They keep
 // their parent's tab lit, so the header still says where you are instead of
 // going blank on a page that has no tab of its own.
-const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats', whatifabout: 'whatif', whatifruns: 'whatif', whatifrunsabout: 'whatif', whatifscoring: 'whatif', whatifscoringabout: 'whatif' };
+const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats', whatifabout: 'whatif', whatifruns: 'whatif', whatifrunsabout: 'whatif', whatifscoring: 'whatif', whatifscoringabout: 'whatif', whatifpitching: 'whatif', whatifpitchingabout: 'whatif' };
 
-// The questions under What If. Each has a page of its own on how it works.
-const WHAT_IF = [
-  { id: 'whatif', label: 'Reliever to starter', note: 'Would he make a good starter?' },
-  { id: 'whatifruns', label: 'Fewest runs', note: 'Pick a glove for every position and an arm for every inning' },
-  { id: 'whatifscoring', label: 'Most runs', note: 'Pick nine hitters and put them in order' },
+// What is under Tools. Each has a page of its own on how it works.
+const TOOLS = [
+  { id: 'whatif', label: 'Starter Converter', note: 'Would he make a good starter?' },
+  { id: 'whatifruns', label: 'Defense Builder', note: 'Pick the fielders and pitchers who allow the fewest runs' },
+  { id: 'whatifscoring', label: 'Lineup Builder', note: 'Pick nine hitters, and the order that scores the most' },
+  { id: 'whatifpitching', label: 'Pitch Caller', note: 'Pick a pitcher and a hitter, and throw it in 3D' },
 ];
-const WHAT_IF_PAGE = { whatifabout: 'whatif', whatifrunsabout: 'whatifruns', whatifscoringabout: 'whatifscoring' };
+const TOOL_PAGE = { whatifabout: 'whatif', whatifrunsabout: 'whatifruns', whatifscoringabout: 'whatifscoring', whatifpitchingabout: 'whatifpitching' };
 
 /* Feed tone → chip variant. Live is the green fill; anything still waiting on
    the feed gets the amber dot; settled states (final, pre-game) are a plain
@@ -58,8 +59,8 @@ export default function AppHeader() {
             <NavMenu
               key={item.id}
               label={item.label}
-              items={WHAT_IF}
-              page={WHAT_IF_PAGE[state.screen] ?? state.screen}
+              items={TOOLS}
+              page={TOOL_PAGE[state.screen] ?? state.screen}
               current={currentNav === item.id}
               onPick={actions.navigate}
             />

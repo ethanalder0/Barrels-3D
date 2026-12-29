@@ -11,6 +11,7 @@
    surface the connection state so the UI can say so.
 --------------------------------------------------------------------------- */
 
+import { prepareLeague } from './pitchCalling.js';
 import { prepareRuns } from './runPrevention.js';
 import { prepareScoring } from './runScoring.js';
 
@@ -243,7 +244,7 @@ export function loadPreseason(season) {
 }
 
 /**
- * The What If page: `{ season, typical, clubsKnown, pitchers }`, every reliever's
+ * The Starter Converter: `{ season, typical, clubsKnown, pitchers }`, every reliever's
  * chances as a starter that season, best first. Each is `{ id, name, team,
  * minors, age, fipMinus, ip, chances: {decent, good, great}, similar }`.
  */
@@ -283,6 +284,45 @@ export function loadRunScoring() {
     });
   }
   return runScoring;
+}
+
+/**
+ * The Pitch Caller: who can be picked, `{ season, clubsKnown, pitchers, batters }`,
+ * each `{ id, name, number, team, minors, club }`, with the league's odds read in
+ * as `league`. See data/pitchCalling.js.
+ */
+let pitchCalling = null;
+
+export function loadPitchCalling() {
+  if (!pitchCalling) {
+    pitchCalling = Promise.all([pollBoard(withAsOf('/what-if/pitching'), 'players'), getLeague()])
+      .then(([board, league]) => ({ ...board, league }))
+      .catch((err) => {
+        pitchCalling = null;
+        throw err;
+      });
+  }
+  return pitchCalling;
+}
+
+async function getLeague() {
+  const res = await fetch('/data/pitch_league.json');
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return prepareLeague(await res.json());
+}
+
+/** One man's part of it, kept once fetched. `kind` is 'pitcher' or 'batter'. */
+const pitchMen = new Map();
+
+export function loadPitchMan(kind, id) {
+  const key = `${kind}/${id}`;
+  if (!pitchMen.has(key)) {
+    pitchMen.set(key, getJSON(`/what-if/pitching/${key}`).catch((err) => {
+      pitchMen.delete(key);
+      throw err;
+    }));
+  }
+  return pitchMen.get(key);
 }
 
 /** One player card for someone outside the current game (e.g. a league leader). */

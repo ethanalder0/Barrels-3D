@@ -109,6 +109,7 @@ audio/
 hooks/
   useReducedMotion.js      the OS reduce-motion preference, live
   useDialog.js             focus, Escape and scroll lock for anything over the page
+  useReplayEngine.js       a replay engine of a page's own: the card, the Pitch Caller
   useSeasonPlays.js        a card's season of hits or strikeouts, loaded when shown
 state/
   AppState.jsx             UI state (screen, selection, settings, favourites)
@@ -2233,8 +2234,10 @@ rookies.
 ### Would he make a good starter?
 
 `server/starter_odds.py`, fitted and tested by `scripts/build_starter_odds.py`.
-It is the **What If** page (`/what-if`, `WhatIfScreen.jsx`), explained at
-`/what-if/how`. Or ask it from a terminal:
+It is the **Starter Converter**, first of the **Tools** (`/tools/starter`,
+`WhatIfScreen.jsx`), explained at `/tools/starter/how`. The menu was called What If until
+December 2026: the code and `/api/what-if` still say so, and links to the old
+`/what-if` pages open the new ones (`MOVED` in `urlState.js`). Or ask it from a terminal:
 
 ```bash
 python server/starter_odds.py "Clay Holmes" 2024
@@ -2302,8 +2305,8 @@ before, and "great" rests on 10 seasons, so read it as rough.
 
 ### How few runs would they allow?
 
-The second question under **What If** (`/what-if/runs`, `RunPreventionScreen.jsx`,
-explained at `/what-if/runs/how`): a glove at every position, an arm in every
+The **Defense Builder** (`/tools/defense`, `RunPreventionScreen.jsx`,
+explained at `/tools/defense/how`): a glove at every position, an arm in every
 inning, and what it adds up to, over a leaderboard of each club's best nine.
 `server/run_prevention.py` gathers the players and `scripts/build_run_prevention.py`
 fits the rest. `GET /api/what-if/runs` sends it all once and
@@ -2365,9 +2368,9 @@ hitters that means finding the best order again, 13 ms a man, so the list fills 
 from the top (`useTotals`). Guessing with the order as it stands was a hundredth out
 for a third of them.
 
-**The thirty teams** in Fewest runs show who pitches, in order, each man across the
+**The thirty teams** in the Defense Builder show who pitches, in order, each man across the
 innings he goes (`Arms`); under 1080 pixels the names follow the team instead, with
-their innings. Most runs has a plain list with each team's best hitter.
+their innings. The Lineup Builder has a plain list with each team's best hitter.
 
 **The slider** is one setting for the lineup and the thirty teams. Coming out
 sooner brings in the club's best unused relievers, the best of them last.
@@ -2381,8 +2384,8 @@ innings; only its parts have.
 
 ### How many runs would they score?
 
-The third question (`/what-if/scoring`, `RunScoringScreen.jsx`, explained at
-`/what-if/scoring/how`): nine hitters in order. It shares its pieces with the page
+The **Lineup Builder** (`/tools/lineup`, `RunScoringScreen.jsx`, explained at
+`/tools/lineup/how`): nine hitters in order. It shares its pieces with the page
 above (`components/Builder.jsx`). `server/run_scoring.py` gathers the hitters,
 `scripts/build_run_scoring.py` fits the rest, `GET /api/what-if/scoring` sends it
 once, and `src/data/runScoring.js` plays the innings.
@@ -2412,6 +2415,109 @@ said, so the totals run a little high. The projections' few weights were fitted 
 these seasons too, so it is not wholly out of sample.
 
 Left out: gloves (that is the page above), platoons, the pitcher, rest.
+
+### Calling pitches: the odds behind it
+
+The **Pitch Caller** (`/tools/pitches`, explained at `/tools/pitches/how`): pick
+a pitcher and a hitter, get a pitch and a target for every count, and throw it, each
+pitch's result drawn from its odds. The odds are made in `ml/pitch_*.py`. In order:
+
+```
+python ml/pitch_prepare.py            every pitch since 2023, located at the plate's front edge
+python ml/pitch_train.py              fit, settings chosen on 2025, each question scored on 2026
+python ml/pitch_train.py --june       as known on June 30, 2026, for the tests below
+python ml/pitch_atbats.py             do at-bats end as they really do?
+python ml/pitch_atbats.py --choices   when pitchers threw what it likes, did it work?
+python ml/pitch_atbats.py --plans     what a plan promises
+python ml/pitch_train.py --final      refit on everything
+python ml/pitch_export.py             save them for the site
+```
+
+A pitch is a chain of questions (`pitch_model.py`): does he swing; if not, is it a
+strike, or does it hit him; if so, does he miss, is it fair, is it a homer, a hit,
+extra bases. Each has the league's log odds for that pitch, side, count and spot, plus
+what this hitter and this pitcher add, shrunk by how well that carries to the next
+season. The last three go by the contact, not the result.
+
+**His own splits.** The league's table knows only that a hitter does worse against his
+own side, which says nothing of a switch hitter, who never faces it. So each man also has
+an effect by the other's hand: for hitters, by pitch type too, and for switch hitters one
+of their own (`switch`), believed sooner, since theirs are two different swings. It
+improved five of the six questions it is in on 2026, and left home runs as they were; for
+swings and misses it was worth four to five times as much on switch hitters. From July 2026, switch hitters who had struck out more
+against lefties were given 22.9% there and had 23.3%; those who had struck out less,
+17.0% and 15.9%. It is pulled in hard, because splits repeat poorly: Ian Happ has been
+0.053 runs an at-bat worse against lefties since 2023, and is given 0.015.
+
+**Every pitch.** Ten types. Rarer names go with their nearest (`ALSO` in
+`pitch_prepare.py`): a forkball is a splitter, a screwball a changeup, a slow curve a
+curveball. A knuckleball is its own, and nearly all of them are Matt Waldron's, so the
+odds of one are his. Eephuses and the like are left out.
+
+**Weakness means misses and chases.** By kind of pitch (fast, breaking, offspeed) and
+against his own average, a hitter's whiffs repeat at r 0.46 and his chases at 0.44, but
+his run value at 0.05. Pitcher and hitter meet for a median of six pitches a season, so
+their history together is not used.
+
+**Order matters little.** The pitch before adds 0.0006 to the 0.207 of whiffs explained.
+It is in at that size.
+
+**The league moves.** The 2026 zone called fewer strikes and hitters swung less, so
+called strikes are fitted on the newest season alone and the rest are set to its level.
+
+| July 2026 on, 6,000 at-bats | said | was (standard error) |
+|---|---|---|
+| strikeout | 22.1% | 23.0% (0.5) |
+| walk | 9.6% | 8.3% (0.4) |
+| home run | 3.1% | 3.1% (0.2) |
+| out in play | 45.6% | 46.7% (0.6) |
+
+Walks run about a point high. Strikeouts and homers are told apart about as well as by
+combining the two men's own rates, and walks less well. Two things the walks
+depend on: every count needs its own locations (put 0-2 with 3-2 and they come out at
+11.4%), and his locations must not be smoothed.
+
+**The advice** (`--choices`), on 60,988 pitches from July on: for each run the odds said
+a pitch would save over his usual mix, it saved 0.85 (0.14); for the spot, 0.97 (0.02).
+
+**A plan** (`pitch_plan.py`) works back from the end of the at-bat. Two rules keep it
+honest. It pays for straying from his own mix, `PRICE`, a judgment; and it aims and
+misses, by the whole spread of his pitches in a count, about a foot. That is the most
+he could be missing by, and the promise hangs on it: at 70% of it, plans walk 1% of
+hitters. As it stands, 400 plans gain 0.010 runs an at-bat (strikeouts 21.9% to 24.0%,
+walks 9.4% to 8.9%), and 16% of them gain nothing. `suggest()` also marks down a pitch
+already used more than its share, without evidence, for want of any at-bats to say.
+
+Left out: how a hitter would adjust to a plan, who is on base, the score, tiredness.
+
+**The page works it all out in the browser**, since the odds move as the target is
+dragged. `src/data/pitchCalling.js` is `pitch_plan.py` over again (about 0.1 s to set
+two men up, 0.1 ms for a new target), and `npm run selftest:pitching` holds it to four
+at-bats Python worked out, within a tenth of a point. Change one and change the other.
+It needs the league's tables (`public/data/pitch_league.json`, 265 KB gzipped, fetched
+once) and a few KB for each man (`GET /api/what-if/pitching/pitcher/<id>` and
+`/batter/<id>`, out of `server/models/pitch_calling.zip`). `GET /api/what-if/pitching`
+is who can be picked: 300 pitches thrown, or 400 seen, in three seasons.
+
+**Drawing a pitch** (`deal`): a square of the grid around the target, then one result
+from that square's odds, which is the same sum the board shows. A pitch he takes is
+marked where in the square its call was likely, since a square on the zone's edge is part
+in and part out: 97.8% of those marked inside are strikes, against 97.6% really in 2026
+(94.9% when marked anywhere in the square). A ball in play is then
+one he really hit that ended that way (the league's, if he has under four).
+
+**What the suggestion is not.** It is not always the pitch with the fewest runs, because
+straying costs: in 19% of counts another reads better by over 0.005 runs. The page says
+how often he throws each, and calls anything within 0.005 "About even".
+
+**The page** (`PitchCallingScreen.jsx`) runs an engine of its own
+(`hooks/useReplayEngine.js`, shared with the card's replay) in the live mode, so the
+hitter stands in between pitches, and hands it one-pitch at-bats (`replayOf`). Pitches
+fly with his own movement and release point: `solvePitch` takes `move` and `release`,
+and without them flies as it always has. The target is drawn over the picture, put
+where the engine's camera would put it. A result is held back until the ball has been
+seen to come down. A pitch picked on the plate is for that pitch; one picked in the
+Every count panel is kept for that count, until the men change.
 
 ### The hitter WAR projection
 
@@ -2446,8 +2552,8 @@ fits it into `server/models/forecast_war.json` and writes the backtest to
 * **Positional**: the card's positional adjustment for where he played last,
   over his projected PA. A player whose club has said it is moving him is listed
   by hand, by season, in `server/planned_positions.py`: Tatis at shortstop and Bogaerts at second for
-  2027. He gets the new position's adjustment, label and place in the What If
-  lineups and the standings. His glove there comes from `run_prevention.glove`
+  2027. He gets the new position's adjustment, label and place in the
+  builders' lineups and the standings. His glove there comes from `run_prevention.glove`
   (his infield work, pulled toward average), not from his old position, or the
   move would be paid for twice.
 * **League and replacement** runs per PA, the runs a PA is worth and runs per

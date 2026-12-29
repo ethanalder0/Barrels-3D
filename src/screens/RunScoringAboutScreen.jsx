@@ -32,7 +32,7 @@ export default function RunScoringAboutScreen() {
             <span className="backlink__icon" aria-hidden="true">
               <IconChevron size={13} dir="left" />
             </span>
-            Most runs
+            Lineup Builder
           </button>
           <h1 className="about__title">How the runs score</h1>
           <p className="page-head__deck">What each hitter brings, and what the order does with it.</p>
@@ -113,7 +113,7 @@ export default function RunScoringAboutScreen() {
         <h2 className="about__h2">The park and the teams</h2>
         <p className="about__text">
           The park starts out neutral, though the field is drawn as the team’s own. Pick a real one and it multiplies the runs by how much more or less both teams score there than on
-          the road, the same as on Fewest runs. The runs come from that multiplier, not from the
+          the road, the same as in the Defense Builder. The runs come from that multiplier, not from the
           walls: a left-handed pull hitter gets no extra credit for a short porch.
         </p>
         <p className="about__text">
@@ -143,7 +143,7 @@ export default function RunScoringAboutScreen() {
       <section className="about__section">
         <h2 className="about__h2">What it leaves out</h2>
         <p className="about__text">
-          Gloves do not count here, so the best bats can be a poor defense: that is what Fewest runs is for. Lefties and
+          Gloves do not count here, so the best bats can be a poor defense: that is what the Defense Builder is for. Lefties and
           righties, the pitcher on the mound, injuries, days off and pinch hitters are not in it either.
         </p>
       </section>

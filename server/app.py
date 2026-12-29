@@ -28,6 +28,10 @@ backend stays `python server/app.py` with no extra install.
                                         pitcher's FIP-, each club's best nine innings
     GET /api/what-if/scoring            every hitter's mix of results, what each leads
                                         to with men on, each club's best nine
+    GET /api/what-if/pitching           who can be picked to call an at-bat between
+    GET /api/what-if/pitching/pitcher/<personId>
+    GET /api/what-if/pitching/batter/<personId>
+                                        what the page needs to work one man's odds out
     GET /api/player/<personId>          one player card: bio, season line,
                                         percentile ability ratings, season
                                         Statcast, and a pitcher's arsenal
@@ -78,6 +82,7 @@ import home_runs
 import leaders as leaders_mod
 import live_standings
 import mlb_api
+import pitch_calling
 import pitcher_strikeouts
 import planned_positions
 import player_hits
@@ -757,7 +762,7 @@ def _build_stat_sheet(season: int) -> dict:
 
 
 def _build_starter_odds(target: int) -> dict:
-    """The What If page: every reliever's chances as a starter in `target`, and
+    """The Starter Converter: every reliever's chances as a starter in `target`, and
     the club each is under contract to. No club means a free agent, so when the
     clubs cannot be had the page is told not to call anyone one."""
     board = starter_odds_mod.board(target - 1, mlb_api.get_birth_dates)
@@ -770,7 +775,7 @@ def _build_starter_odds(target: int) -> dict:
 
 
 def _build_run_prevention(target: int) -> dict:
-    """The What If menu's second question: how few runs would nine gloves and
+    """The Defense Builder: how few runs would nine gloves and
     nine innings of pitchers allow? Everyone projected for `target`."""
     base, rosters = target - 1, min(target, datetime.now().year)
     people = [p for p in _roster_people(rosters) if p.get("id")]
@@ -792,6 +797,15 @@ def _build_run_scoring(target: int) -> dict:
     clubs, known = _clubs_now([r["id"] for r in batters], rosters)
     plans = planned_positions.PLANNED.get(target, {})
     return {**run_scoring_mod.board(base, batters, births, clubs, plans), "clubsKnown": known}
+
+
+def _build_pitch_calling(target: int) -> dict:
+    """And its fourth: how would you pitch to him? Who there is to pick from;
+    each man's own file is asked for when he is."""
+    rosters = min(target, datetime.now().year)
+    people = {str(p["id"]): p for p in _roster_people(rosters) if p.get("id")}
+    clubs, known = _clubs_now(list(people), rosters)
+    return {**pitch_calling.board(people, clubs), "clubsKnown": known}
 
 
 def _clubs_now(ids: list[str], season: int) -> tuple[dict, bool]:
@@ -825,6 +839,7 @@ def _warm(season: int) -> None:
     STARTER_ODDS.get(ph["season"])
     RUN_PREVENTION.get(ph["season"])
     RUN_SCORING.get(ph["season"])
+    PITCH_CALLING.get(ph["season"])
 
 
 def _player(person_id: int, season: int) -> dict | None:
@@ -864,7 +879,9 @@ PRESEASON = PlayerBoard(_build_preseason_page, "preseason")
 STARTER_ODDS = PlayerBoard(_build_starter_odds, "starter-odds")
 RUN_PREVENTION = PlayerBoard(_build_run_prevention, "run-prevention")
 RUN_SCORING = PlayerBoard(_build_run_scoring, "run-scoring")
-WHAT_IF = {"/api/what-if/starters": STARTER_ODDS, "/api/what-if/runs": RUN_PREVENTION, "/api/what-if/scoring": RUN_SCORING}
+PITCH_CALLING = PlayerBoard(_build_pitch_calling, "pitch-calling")
+WHAT_IF = {"/api/what-if/starters": STARTER_ODDS, "/api/what-if/runs": RUN_PREVENTION, "/api/what-if/scoring": RUN_SCORING,
+           "/api/what-if/pitching": PITCH_CALLING}
 STATS = PlayerBoard(_build_stat_sheet, "stats")
 LIVE = LiveBoard(_build_live, "live")
 
@@ -1056,6 +1073,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "this is unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            # /api/what-if/pitching/pitcher/<id> and /batter/<id>
+            if path.startswith("/api/what-if/pitching/"):
+                kind, person_id = path.split("/")[4:]
+                found = pitch_calling.man(kind, int(person_id))
+                if not found:
+                    return self._json({"error": "player not found"}, status=404)
+                return self._encoded_json(*found)
 
             if path == "/api/projections/preseason":
                 # A season's projections as they stood on its Opening Day, with

@@ -1003,6 +1003,13 @@ export function createEngine() {
     emitMoment();
   }
 
+  /** Cut the play short and go back to waiting. */
+  function settle() {
+    if (phase === 'idle') return;
+    dropContactCue();
+    finish();
+  }
+
   function status() {
     return {
       view,
@@ -1108,7 +1115,8 @@ export function createEngine() {
     if (cuePending) sendCue();
   }
 
-  function attach(el) {
+  /** `keys: false` leaves Space, L and the numbers to a page with controls of its own. */
+  function attach(el, { keys = true } = {}) {
     mount = el;
     mount.appendChild(renderer.domElement);
 
@@ -1133,7 +1141,7 @@ export function createEngine() {
         phase === 'play' ? pause() : play();
       }
     };
-    window.addEventListener('keydown', onKey);
+    if (keys) window.addEventListener('keydown', onKey);
 
     /* Asynchronous on purpose: the field, the zone and the ball are all up and
        running before the character model has finished downloading, and a replay
@@ -1193,6 +1201,7 @@ export function createEngine() {
     play,
     pause,
     seek,
+    settle,
     status,
     subscribe,
     onMoment,

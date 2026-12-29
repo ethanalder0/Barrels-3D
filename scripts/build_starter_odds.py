@@ -409,7 +409,7 @@ def main() -> None:
     json.loads(text)
     so.MODEL_PATH.write_text(text, encoding="utf-8", newline="\n")
 
-    # The figures in the What If page's text.
+    # The figures in the Starter Converter's text.
     count = lambda rows: {"n": len(rows), **{name: sum(r["war"] >= line for r in rows) for name, line in so.LINES}}
     best_try = min(tries, key=lambda r: fip[r["key"]])
     report = {"since": FIRST_TARGET, "through": through, "tries": count(tries),

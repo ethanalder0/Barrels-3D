@@ -4993,15 +4993,16 @@
   --dot: #6d7278;
 }
 
-.kchart [data-pitch='FF'] { --dot: #be1b43; }
-.kchart [data-pitch='SI'] { --dot: #f07400; }
-.kchart [data-pitch='FC'] { --dot: #562908; }
-.kchart [data-pitch='SL'] { --dot: #c9bd00; --on-dot: #000; }
-.kchart [data-pitch='ST'],
-.kchart [data-pitch='SV'] { --dot: #af5af2; }
-.kchart [data-pitch='CU'] { --dot: #0b31bb; }
-.kchart [data-pitch='CH'] { --dot: #1fa577; }
-.kchart [data-pitch='FS'] { --dot: #3f9c94; }
+:is(.kchart, .pcall) [data-pitch='FF'] { --dot: #be1b43; }
+:is(.kchart, .pcall) [data-pitch='SI'] { --dot: #f07400; }
+:is(.kchart, .pcall) [data-pitch='FC'] { --dot: #562908; }
+:is(.kchart, .pcall) [data-pitch='SL'] { --dot: #c9bd00; --on-dot: #000; }
+:is(.kchart, .pcall) [data-pitch='ST'],
+:is(.kchart, .pcall) [data-pitch='SV'] { --dot: #af5af2; }
+:is(.kchart, .pcall) [data-pitch='CU'] { --dot: #0b31bb; }
+:is(.kchart, .pcall) [data-pitch='CH'] { --dot: #1fa577; }
+:is(.kchart, .pcall) [data-pitch='FS'] { --dot: #3f9c94; }
+.pcall [data-pitch='KN'] { --dot: #6d7278; }
 
 .kchart .hitchart__filters button[data-pitch]::before {
   content: '';
@@ -8829,7 +8830,7 @@ button.psentence__term:hover {
   }
 }
 
-/* --- What If ----------------------------------------------------------------
+/* --- Starter Converter ----------------------------------------------------------------
    Would he make a good starter? (WhatIfScreen.jsx). Laid out as the top of the
    home page is, on its own classes: a headline and a list on the left, the
    picture on the right. */
@@ -9228,7 +9229,7 @@ button.psentence__term:hover {
   }
 }
 
-/* --- Fewest runs and Most runs -----------------------------------------------
+/* --- Defense Builder and Lineup Builder -----------------------------------------------
    The two lineup builders (components/Builder.jsx): a ballpark seen from behind
    the plate, as wide as the window, with the lineup and its total on a scoreboard
    over the wall. The thirty teams are below. */
@@ -9888,7 +9889,7 @@ button.psentence__term:hover {
   display: none;
 }
 
-/* Fewest runs: a team to a line, with its pitchers across the innings they go. */
+/* Defense Builder: a team to a line, with its pitchers across the innings they go. */
 .thirty[data-arms] ol {
   display: block;
 }
@@ -10354,5 +10355,1045 @@ button.psentence__term:hover {
 
   .thirty > .board__more {
     display: block;
+  }
+}
+
+/* --- Pitch Caller ---------------------------------------------------------
+   The replay from behind the plate, as wide as the window, with the count and the
+   odds on a board over it and the pitches along its foot (PitchCallingScreen.jsx).
+   The pitch colors are the strikeout chart's. */
+
+.pcall :is([data-pitch='SI'], [data-pitch='CH']) {
+  --on-dot: #000;
+}
+
+.pcall__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  padding: 24px 0 20px;
+}
+
+.pcall__head h1 {
+  font-size: 38px;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.pcall__men {
+  display: flex;
+  gap: 12px;
+}
+
+.pcall__who {
+  position: relative;
+}
+
+.pcall__man {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 280px;
+  min-height: 56px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--c-ink);
+  text-align: left;
+}
+
+.pcall__man > span {
+  min-width: 0;
+}
+
+.pcall__man b,
+.pcall__man small {
+  display: block;
+  line-height: 1.25;
+}
+
+.pcall__man b {
+  font-size: 17px;
+}
+
+.pcall__man small {
+  min-height: 1.25em;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.pcall__man em {
+  margin-left: auto;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--c-green);
+}
+
+.pcall__man:hover em {
+  text-decoration: underline;
+}
+
+.pcall__find {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max(100%, 320px);
+  background: var(--c-surface-raised);
+  box-shadow: var(--shadow-lg);
+}
+
+.pcall__find .psearch--page {
+  margin: 0;
+}
+
+.pcall__failed {
+  padding: 40px 0 80px;
+}
+
+.pcall__stage {
+  position: relative;
+  /* As wide as the window, with the boards back in the page's own column. */
+  margin-inline: calc(50% - 50vw);
+  padding-inline: calc(50vw - 50%);
+  overflow: hidden;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: clamp(600px, calc(100vh - var(--header-h) - 100px), 900px);
+  background: var(--c-board);
+}
+
+.pcall__view,
+.pcall__call,
+.pcall__grid {
+  margin-inline: calc(50% - 50vw);
+}
+
+.pcall__view,
+.pcall__tally,
+.pcall__end,
+.pcall__grid {
+  grid-area: 1 / 1;
+}
+
+.pcall__view {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.pcall__mount,
+.pcall__mount canvas,
+.pcall__marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pcall__mount canvas {
+  display: block;
+}
+
+.pcall__flat {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 14px;
+  color: var(--c-on-grass);
+}
+
+/* The target, and where the pitches have gone. */
+.pcall__marks {
+  pointer-events: none;
+}
+
+.pcall__marks[data-aim] {
+  pointer-events: auto;
+}
+
+.pcall__marks circle,
+.pcall__grid circle {
+  fill: var(--dot);
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.pcall__marks text,
+.pcall__grid text {
+  fill: var(--on-dot, #fff);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.pcall__ring {
+  fill: rgba(255, 255, 255, 0.17);
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-dasharray: 9 7;
+}
+
+.pcall__cross {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.pcall__flatzone {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.pcall__target {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pcall__target:active {
+  cursor: grabbing;
+}
+
+.pcall__target:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 0;
+}
+
+/* The boards. Green in both themes, like the lineup builders' scoreboard. */
+.pcall :is(h2, strong, .pcall__grid b, .pcall__call p b) {
+  font-variant-numeric: normal;
+}
+
+.pcall__board {
+  z-index: 2;
+  background: var(--c-board);
+  color: var(--c-on-grass);
+}
+
+.pcall__board :focus-visible {
+  outline-color: #fff;
+}
+
+.pcall__tally {
+  align-self: start;
+  justify-self: end;
+  width: 372px;
+  margin-top: 24px;
+  padding: 14px 20px 6px;
+  border-bottom: 7px solid var(--c-post);
+}
+
+.pcall__count {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--c-post);
+}
+
+.pcall__count output {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 800;
+  font-variant-numeric: normal; /* Besley's lined-up figures have no heavy weight */
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pcall__count span {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+/* Over the picture only where the board is not. */
+.pcall__view .pcall__count {
+  display: none;
+}
+
+.pcall__cap {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0 4px;
+  font-size: 14px;
+  color: #d5e8dc;
+}
+
+.pcall__tally dl > div {
+  display: grid;
+  grid-template-columns: 98px 1fr 44px;
+  align-items: center;
+  gap: 12px;
+  height: 29px;
+}
+
+.pcall__tally dl > div[data-usual] {
+  grid-template-columns: 98px 1fr 40px 44px;
+}
+
+.pcall__tally dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pcall__tally dd.pcall__bar {
+  height: 14px;
+  background: var(--c-board-2);
+}
+
+.pcall__bar i {
+  display: block;
+  height: 100%;
+  background: #b9c7bf;
+  transition: width 0.25s;
+}
+
+.pcall__bar [data-end='k'] { background: #fff; }
+.pcall__bar [data-end='out'] { background: #8fd3ab; }
+.pcall__bar [data-end='hit'] { background: #e8b24a; }
+.pcall__bar [data-end='hr'] { background: #ff8a75; }
+
+.pcall__tally dd.pcall__usual {
+  font-size: 15px;
+  font-weight: 400;
+  color: #d5e8dc;
+}
+
+.pcall__open {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 6px;
+  border-top: 2px solid var(--c-post);
+  font-weight: 700;
+  text-align: left;
+}
+
+.pcall__open:hover,
+.pcall__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pcall__call {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 32px;
+  min-height: 116px;
+  padding: 14px calc(50vw - 50%);
+}
+
+.pcall__options {
+  display: flex;
+  align-self: stretch;
+  gap: 4px;
+}
+
+.pcall__options > * {
+  flex: 1;
+  min-width: 0;
+  background: var(--c-board-2);
+}
+
+.pcall__options button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  column-gap: 8px;
+  padding: 8px 12px;
+  color: var(--c-on-grass);
+  text-align: left;
+}
+
+.pcall__options button:hover:not(:disabled) {
+  background: var(--c-grass);
+}
+
+.pcall__options button[aria-pressed='true'] {
+  background: #fff;
+  color: #000;
+}
+
+.pcall__options button:disabled:not([aria-pressed='true']) {
+  opacity: 0.6;
+}
+
+.pcall__options b {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
+.pcall__options :is(small, em) {
+  grid-column: 2;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.3;
+}
+
+.pcall__dot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--dot);
+  color: var(--on-dot, #fff);
+  font-style: normal;
+}
+
+.pcall__go {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.pcall__go p {
+  width: 310px;
+}
+
+.pcall__call p b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.pcall__call p span {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #d5e8dc;
+}
+
+.pcall__link {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pcall__throw {
+  height: 52px;
+  padding: 0 28px;
+  background: #fff;
+  color: #000;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pcall__throw:hover:not(:disabled) {
+  background: #bfe3cd;
+}
+
+.pcall__throw:disabled {
+  opacity: 0.55;
+}
+
+/* More than five pitches: only the short of it. */
+.pcall__options[data-many] button {
+  column-gap: 6px;
+  padding: 8px;
+}
+
+.pcall__options[data-many] b {
+  font-size: 14px;
+}
+
+.pcall__options[data-many] em span {
+  display: none;
+}
+
+/* How it ended. */
+.pcall__end {
+  align-self: start;
+  justify-self: start;
+  width: 410px;
+  max-height: calc(100% - 24px);
+  margin-top: 24px;
+  padding: 20px 24px;
+  overflow: auto;
+  border-bottom: 7px solid var(--c-post);
+}
+
+.pcall__end h2 {
+  font-size: 32px;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.pcall__end > p {
+  margin: 8px 0 14px;
+  font-size: 16px;
+}
+
+.pcall__end li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 35px;
+  border-top: 1px solid var(--c-board-2);
+}
+
+.pcall__end li .pcall__dot {
+  width: 23px;
+  height: 23px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pcall__end small {
+  font-size: 14px;
+  color: #d5e8dc;
+}
+
+.pcall__end li span {
+  margin-left: auto;
+}
+
+/* The whole plan, laid over the side of the picture the hitter is not needed on. */
+.pcall__grid {
+  --wide: min(570px, 42vw);
+  z-index: 3;
+  justify-self: start;
+  width: calc(50vw - 50% + var(--wide));
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 12px calc(50vw - 50%);
+  overflow: auto;
+  background: var(--c-surface-raised);
+  color: var(--c-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.pcall__grid header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pcall__grid h2 {
+  margin-right: auto;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.pcall__grid header .pcall__link {
+  font-size: 14px;
+  color: var(--c-green);
+}
+
+.pcall__close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -10px;
+}
+
+.pcall__balls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 2px 0 4px;
+  font-size: 13px;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.pcall__grid ol {
+  flex: 1;
+  display: grid;
+  grid-template: repeat(3, minmax(104px, 1fr)) / repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.pcall__grid li {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.pcall__grid li:has([aria-pressed='true']) {
+  z-index: 1; /* its outline over the next cell */
+}
+
+/* Light to dark green in both themes: the zones in the cells need a known ground. */
+.pcall__grid li button {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: color-mix(in srgb, #064a26 calc(var(--k) * 100%), #d3ecdd);
+  color: #000;
+}
+
+.pcall__grid li button[data-dark] {
+  color: #fff;
+}
+
+.pcall__grid li button:hover:not(:disabled) {
+  outline: 2px solid var(--c-ink);
+  outline-offset: -2px;
+}
+
+.pcall__grid li button[data-is='gone'] {
+  background: var(--c-paper-2);
+  color: var(--c-text-faint);
+}
+
+.pcall__grid li button[data-is='been'] {
+  background: #fff;
+  color: #000;
+  box-shadow: inset 0 0 0 2px var(--c-ink);
+}
+
+.pcall__grid li button[aria-pressed='true'] {
+  outline: 4px solid var(--c-ink);
+  outline-offset: -1px;
+}
+
+.pcall__grid li button > b {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pcall__grid li svg {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  width: 74%;
+  height: calc(100% - 34px);
+}
+
+.pcall__grid li rect,
+.pcall__grid li path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+.pcall__grid li path:not(.pcall__cross) {
+  stroke-width: 1.5;
+  opacity: 0.35;
+}
+
+.pcall__grid li .pcall__cross {
+  stroke-width: 8;
+}
+
+.pcall__grid text {
+  font-size: 22px;
+}
+
+.pcall__what {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pcall__what .pcall__dot {
+  width: 11px;
+  height: 11px;
+}
+
+.pcall__grid li strong {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* In a narrow cell the name goes over the number, not beside it. */
+@container (max-width: 136px) {
+  .pcall__what {
+    bottom: 26px;
+    font-size: 12px;
+  }
+
+  .pcall__grid li strong {
+    right: auto;
+    left: 9px;
+  }
+
+  .pcall__grid li svg {
+    height: calc(100% - 48px);
+  }
+}
+
+.pcall__grid li em {
+  position: absolute;
+  top: 30px;
+  left: 9px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.pcall__grid > p {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--c-muted);
+}
+
+.pcall__foot {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.pcall__foot .board__more {
+  padding: 0;
+}
+
+@media (min-width: 1181px) and (max-width: 1340px) {
+  .pcall__head h1 {
+    font-size: 33px;
+  }
+
+  .pcall__man {
+    min-width: 250px;
+  }
+
+  .pcall__options[data-many] b {
+    font-size: 13px;
+  }
+
+  .pcall__call {
+    gap: 24px;
+  }
+
+  .pcall__options button {
+    column-gap: 6px;
+    padding: 8px;
+  }
+
+  .pcall__options b {
+    font-size: 14px;
+  }
+
+  .pcall__options em span {
+    display: none;
+  }
+
+  .pcall__go {
+    gap: 16px;
+  }
+
+  .pcall__go p {
+    width: 215px;
+  }
+
+  .pcall__throw {
+    padding: 0 20px;
+  }
+}
+
+@media (min-width: 1181px) {
+  /* A left-handed hitter stands on the other side, so the boards trade sides. */
+  .pcall__stage[data-bats='L'] .pcall__tally {
+    justify-self: start;
+  }
+
+  .pcall__stage[data-bats='L'] :is(.pcall__grid, .pcall__end) {
+    justify-self: end;
+  }
+
+  .pcall__stage[data-bats='L'] .pcall__grid {
+    padding: 14px calc(50vw - 50%) 12px 16px;
+  }
+
+  /* The plate goes to the middle of what the plan leaves uncovered. */
+  .pcall__stage[data-grid] .pcall__view {
+    transform: translateX(calc((min(570px, 42vw) - 372px) / 2));
+  }
+
+  .pcall__stage[data-grid][data-bats='L'] .pcall__view {
+    transform: translateX(calc((372px - min(570px, 42vw)) / 2));
+  }
+}
+
+/* Too narrow to lay the boards over the picture: they go under it instead. */
+@media (max-width: 1180px) {
+  .pcall__stage {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+
+  .pcall__view {
+    height: min(60vh, 72vw);
+    min-height: 380px;
+    background: var(--c-board);
+  }
+
+  .pcall__tally .pcall__count {
+    display: none;
+  }
+
+  .pcall__view .pcall__count {
+    position: absolute;
+    z-index: 1;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 12px;
+    padding: 8px 14px;
+    border: 0;
+    background: var(--c-board);
+    color: var(--c-on-grass);
+    pointer-events: none;
+  }
+
+  .pcall__stage[data-bats='R'] .pcall__view .pcall__count {
+    right: 12px;
+    left: auto;
+  }
+
+  .pcall__view .pcall__count output {
+    font-size: 30px;
+  }
+
+  .pcall__view .pcall__count span {
+    font-size: 14px;
+  }
+
+  /* How it ended comes straight after the picture, ahead of the buttons. */
+  .pcall__stage .pcall__end {
+    order: 1;
+    padding-block: 16px 12px;
+    border-bottom: 0;
+  }
+
+  .pcall__view,
+  .pcall__call {
+    margin: 0;
+  }
+
+  .pcall__call {
+    order: 1;
+    padding-inline: var(--gutter);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    border-bottom: 3px solid var(--c-post);
+  }
+
+  .pcall__options {
+    height: 74px;
+  }
+
+  .pcall__go {
+    justify-content: space-between;
+  }
+
+  .pcall__go p {
+    width: auto;
+    min-height: 58px;
+  }
+
+  .pcall__tally,
+  .pcall__end,
+  .pcall__grid {
+    order: 2;
+    align-self: stretch;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    padding-inline: var(--gutter);
+    box-shadow: none;
+  }
+
+  .pcall__grid {
+    order: 3;
+    scroll-margin-top: var(--header-h);
+  }
+
+  .pcall__grid ol {
+    grid-template-rows: repeat(3, 128px);
+  }
+}
+
+@media (max-width: 640px) {
+  /* Too long a name for a phone. */
+  .pcall__options [data-pitch='KN'] b span { display: none; }
+
+  .pcall__head {
+    display: block;
+    padding: 18px 0 14px;
+  }
+
+  .pcall__head h1 {
+    font-size: 29px;
+  }
+
+  .pcall__men {
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .pcall__who {
+    flex: 1;
+    min-width: 0;
+    position: static;
+  }
+
+  .pcall__men {
+    position: relative;
+  }
+
+  .pcall__find {
+    left: 0;
+    width: 100%;
+  }
+
+  .pcall__man {
+    min-width: 0;
+    height: 100%;
+    gap: 9px;
+    padding: 6px 10px;
+  }
+
+  .pcall__man .teamlogo {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  .pcall__man b {
+    font-size: 15px;
+  }
+
+  .pcall__man em {
+    display: none;
+  }
+
+  .pcall__view {
+    height: min(40vh, 105vw);
+    min-height: 300px;
+  }
+
+  .pcall__man small span {
+    display: none;
+  }
+
+  .pcall__man small::first-letter {
+    text-transform: uppercase;
+  }
+
+  .pcall__call {
+    padding-inline: 10px;
+  }
+
+  .pcall__call p {
+    padding-left: 6px;
+  }
+
+  .pcall__options {
+    gap: 3px;
+    height: auto;
+    min-height: 66px;
+  }
+
+  .pcall__options[data-many] {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .pcall__options button {
+    display: block;
+    padding: 6px 1px;
+    text-align: center;
+  }
+
+  .pcall__options .pcall__dot {
+    display: block;
+    margin: 0 auto 4px;
+  }
+
+  .pcall__options[data-many] button {
+    padding: 5px 1px;
+  }
+
+  .pcall__options[data-many] .pcall__dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin: 0 4px 0 0;
+    border-width: 1px;
+  }
+
+  .pcall__options[data-many] b {
+    display: inline;
+    font-size: 12px;
+  }
+
+  .pcall__options :is(b, em) {
+    display: block;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .pcall__options em {
+    font-size: 11px;
+  }
+
+  .pcall__options :is(small, em span) {
+    display: none;
+  }
+
+  .pcall__go {
+    gap: 12px;
+  }
+
+  .pcall__throw {
+    padding: 0 18px;
+  }
+
+  .pcall__call[data-over] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pcall__call[data-over] .pcall__go {
+    padding-left: 6px;
+  }
+
+  .pcall__grid li button > b {
+    font-size: 16px;
+  }
+
+  .pcall__grid ol {
+    grid-template-rows: repeat(3, 134px);
   }
 }

@@ -283,7 +283,7 @@ def answer(model: dict, seasons: dict, pid: str, birth: str | None, target: int)
 
 
 def board(season_year: int, births_of) -> dict:
-    """The What If page: every reliever of `season_year`, best chances first, and
+    """The Starter Converter: every reliever of `season_year`, best chances first, and
     the typical one among them. `births_of(ids)` gives their birth dates."""
     model, target = load_model(), season_year + 1
     if model is None:

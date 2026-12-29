@@ -3,7 +3,7 @@
 Everything else goes by where a man has played. This is for a move the feeds
 cannot know about yet, kept by hand and by season, so an entry lapses by itself
 once he has a season there. It moves his label and WAR on the Projections page
-and his card, his club's projected standing, and where the What If pages put him.
+and his card, his club's projected standing, and where the builders under Tools put him.
 
 His glove at the new position is run_prevention.py's estimate, from his work
 there and at the positions around it. His old one does not carry over: a good

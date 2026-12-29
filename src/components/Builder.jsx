@@ -6,8 +6,8 @@ import { GENERIC, createPark, parkFor } from '../replay/field/park.js';
 import TeamLogo from './TeamLogo.jsx';
 
 /* ---------------------------------------------------------------------------
-   What the two lineup builders share, Fewest runs (RunPreventionScreen.jsx) and
-   Most runs (RunScoringScreen.jsx): a ballpark seen from behind the plate, with
+   What the two lineup builders share, the Defense Builder (RunPreventionScreen.jsx)
+   and the Lineup Builder (RunScoringScreen.jsx): a ballpark seen from behind the plate, with
    a man at every spot and the scoreboard over its wall, the list to pick a man
    from, and the thirty teams.
 --------------------------------------------------------------------------- */

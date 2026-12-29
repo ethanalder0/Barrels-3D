@@ -21,7 +21,8 @@
     "selftest:zone": "node src/data/strikeZone.selftest.js",
     "selftest:starter": "node src/data/starterOdds.selftest.js",
     "selftest:runs": "node src/data/runPrevention.selftest.js",
-    "selftest:scoring": "node src/data/runScoring.selftest.js"
+    "selftest:scoring": "node src/data/runScoring.selftest.js",
+    "selftest:pitching": "node src/data/pitchCalling.selftest.js"
   },
   "dependencies": {
     "@fontsource-variable/besley": "^5.3.1",

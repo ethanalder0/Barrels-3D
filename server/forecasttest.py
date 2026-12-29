@@ -625,4 +625,26 @@ assert fitted["moves"]["homeRun"][0][:2] == [1.0, 0] and fitted["moves"]["homeRu
 assert fitted["tests"]["arithmetic"]["r"] > 0.9 and fitted["tests"]["projected"]["r"] > 0.45
 print("run scoring: a hitter's mix, his wRC+, a club's nine, the bases, the fit OK")
 
+# --- calling the pitches ---------------------------------------------------------------------
+import gzip
+import json
+
+import pitch_calling as pc
+
+plain, packed = pc.man("pitcher", 669373)
+skubal = json.loads(plain)
+assert gzip.decompress(packed) == plain and skubal["throws"] == "L" and 90 < skubal["pitches"]["FF"][0] < 102
+assert len(skubal["gaps"]) == len(skubal["n"]) and sum(skubal["gaps"]) < 9 * 2 * 12 * 21 * 21, "every pitch is in a square"
+judge = json.loads(pc.man("batter", 592450)[0])
+assert judge["bats"] == {"L": "R", "R": "R"} and judge["zone"][0] < judge["zone"][1] and len(judge["balls"]["HR"]) > 4
+knuckle = json.loads(pc.man("pitcher", 663362)[0])["pitches"]
+assert 70 < knuckle["KN"][0] < 85, "Waldron has his knuckleball"
+assert "FS" in json.loads(pc.man("pitcher", 673540)[0])["pitches"], "and Senga his forkball, as a splitter"
+happ = json.loads(pc.man("batter", 664023)[0])
+assert happ["bats"] == {"L": "R", "R": "L"} and "switch" in happ["effects"]["whiff"] and "switch" not in judge["effects"]["whiff"]
+assert pc.man("batter", 1) is None and pc.man("index", 669373) is None and pc.man("../index", 1) is None
+one = pc.board({"669373": {"fullName": "Tarik Skubal", "primaryNumber": "29"}, "1": {"fullName": "Nobody"}}, {"669373": ("NYM", False)})
+assert one["batters"] == [] and [(p["name"], p["team"], p["throws"]) for p in one["pitchers"]] == [("Tarik Skubal", "NYM", "L")]
+print("calling pitches: a man's own file, and who is on the list OK")
+
 print("\nAll assertions passed.")

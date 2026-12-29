@@ -8,7 +8,7 @@ import PlayerSearch from '../components/PlayerSearch.jsx';
 import TeamLogo from '../components/TeamLogo.jsx';
 
 /* ---------------------------------------------------------------------------
-   What If. One question so far: would this reliever make a good starter?
+   The Starter Converter: would this reliever make a good starter?
 
    Pick a reliever, from the search or the list of the best chances, and 100
    baseballs show how 100 tries would go: great, good, decent, or short of it.

@@ -1,7 +1,7 @@
 import report from './starterOddsReport.json' with { type: 'json' };
 
 /* ---------------------------------------------------------------------------
-   Would he make a good starter? What the What If page works out from the
+   Would he make a good starter? What the Starter Converter works out from the
    server's chances (server/starter_odds.py). Plain functions, tested by
    starterOdds.selftest.js.
 --------------------------------------------------------------------------- */

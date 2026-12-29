@@ -31,7 +31,7 @@ export default function RunPreventionAboutScreen() {
             <span className="backlink__icon" aria-hidden="true">
               <IconChevron size={13} dir="left" />
             </span>
-            Fewest runs
+            Defense Builder
           </button>
           <h1 className="about__title">How the runs add up</h1>
           <p className="page-head__deck">What each pitcher and each glove is worth, and what a long outing costs.</p>

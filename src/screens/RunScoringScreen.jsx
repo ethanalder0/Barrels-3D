@@ -14,7 +14,7 @@ import TeamLogo from '../components/TeamLogo.jsx';
    How many runs would they score? A hitter at every position and one to bat for
    the pitcher, in any order. Below, the thirty teams at their best.
 
-   Fewest runs, from the other side of the ball: the two share their pieces
+   The Defense Builder, from the other side of the ball: the two share their pieces
    (components/Builder.jsx). The arithmetic is data/runScoring.js.
 --------------------------------------------------------------------------- */
 

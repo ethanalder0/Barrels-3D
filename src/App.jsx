@@ -14,6 +14,8 @@ import RunPreventionScreen from './screens/RunPreventionScreen.jsx';
 import RunScoringScreen from './screens/RunScoringScreen.jsx';
 import RunScoringAboutScreen from './screens/RunScoringAboutScreen.jsx';
 import RunPreventionAboutScreen from './screens/RunPreventionAboutScreen.jsx';
+import PitchCallingScreen from './screens/PitchCallingScreen.jsx';
+import PitchCallingAboutScreen from './screens/PitchCallingAboutScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import AppHeader from './components/AppHeader.jsx';
 import PlayerCard from './components/PlayerCard.jsx';
@@ -33,6 +35,8 @@ const SCREENS = {
   whatifrunsabout: RunPreventionAboutScreen,
   whatifscoring: RunScoringScreen,
   whatifscoringabout: RunScoringAboutScreen,
+  whatifpitching: PitchCallingScreen,
+  whatifpitchingabout: PitchCallingAboutScreen,
   settings: SettingsScreen,
 };
 
