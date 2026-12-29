@@ -61,6 +61,11 @@ jobs:
           npm run selftest:url
           npm run selftest:homefield
           npm run selftest:zone
+          npm run selftest:parkview
+          npm run selftest:starter
+          npm run selftest:runs
+          npm run selftest:scoring
+          npm run selftest:pitching
           pip install -r server/requirements.txt
           python server/selftest.py
           python server/ratingstest.py
