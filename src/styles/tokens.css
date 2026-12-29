@@ -104,6 +104,11 @@
   --c-tier-good-seam: rgba(255, 255, 255, 0.8);
   --c-tier-decent-seam: rgba(6, 74, 38, 0.6);
 
+  /* The rows those seasons sit in, behind the balls. */
+  --c-band-great: #c9e6d4;
+  --c-band-good: #dcefe3;
+  --c-band-decent: #edf6f0;
+
   /* --- Surfaces that were hardcoded before dark mode ---------------------- */
   --c-glow: var(--c-paper);                 /* no glow */
   --c-glow-fade: rgba(255, 255, 255, 0);
@@ -260,6 +265,9 @@
   --c-tier-great-seam: rgba(6, 40, 21, 0.75);
   --c-tier-good-seam: rgba(6, 28, 16, 0.75);
   --c-tier-decent-seam: rgba(181, 240, 205, 0.6);
+  --c-band-great: #1b4a30;
+  --c-band-good: #173626;
+  --c-band-decent: #14261d;
   --c-on-seam: #2a1512; /* seam lifts to a light red here, so the label darkens */
 
   --c-glow-fade: rgba(16, 20, 19, 0);

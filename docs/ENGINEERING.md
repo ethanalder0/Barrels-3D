@@ -172,6 +172,7 @@ components/
   PlayersFilters.jsx  PlayersTable.jsx  TeamViews.jsx   the Players page
   StatsTable.jsx           Player stats by one stat category (Traditional, ...)
   ProjectedStandings.jsx   projected standings and one club's breakdown
+  TriesChart.jsx           every reliever tried as a starter (the Starter Converter)
   Scatter.jsx              scatterplot with its fitted line (How Overall works)
   TeamLogo.jsx  Icons.jsx
 styles/
@@ -2254,6 +2255,15 @@ club comes from the roster records still open (`mlb_api.get_contracts`), not
 Venezuelan clubs and leaves free agents on the club they left. The figures in
 the two pages' text come from `src/data/starterOddsReport.json`, which the build
 script writes with the model, so a refit updates the words too.
+
+**The page** has his hundred tries beside a chart of the 371 real ones
+(`TriesChart.jsx`), both cut into the same four rows. Up is WAR as a starter,
+right is the FIP- each was projected for beforehand, and the line is where his
+own is. The list below says "at least this good" (70 decent), while the rows
+count each season once (23 decent). The answer carries every try's WAR to three
+decimals, because to a tenth four of them would land in the row above and the
+rows would not add up to the figures in the text. Nothing on the page is pinned
+and nothing scrolls in a box, so it all moves together.
 
 **Who it learns from decides the answer.** Since 1997, 91 relievers with usable
 numbers opened a season in a rotation, and 43% were decent. A model of them is

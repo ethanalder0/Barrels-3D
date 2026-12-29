@@ -244,7 +244,7 @@ export function loadPreseason(season) {
 }
 
 /**
- * The Starter Converter: `{ season, typical, clubsKnown, pitchers }`, every reliever's
+ * The Starter Converter: `{ season, typical, clubsKnown, pitchers, tries }`, every reliever's
  * chances as a starter that season, best first. Each is `{ id, name, team,
  * minors, age, fipMinus, ip, chances: {decent, good, great}, similar }`.
  */

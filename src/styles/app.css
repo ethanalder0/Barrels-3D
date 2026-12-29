@@ -8831,60 +8831,393 @@ button.psentence__term:hover {
 }
 
 /* --- Starter Converter ----------------------------------------------------------------
-   Would he make a good starter? (WhatIfScreen.jsx). Laid out as the top of the
-   home page is, on its own classes: a headline and a list on the left, the
-   picture on the right. */
+   Would he make a good starter? (WhatIfScreen.jsx, TriesChart.jsx). His hundred
+   tries stand beside the chart of real ones, and both are cut into the same
+   four rows. Nothing here is pinned or scrolls by itself. */
 
-.whatif .hrlist__head {
-  grid-template-columns: minmax(0, 1fr) 66px 56px 56px;
+.whatif__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 48px;
+  padding: 28px 0 24px;
 }
 
-.whatif .hrlist__row {
-  grid-template-columns: 24px minmax(0, 1fr) 66px 56px 56px;
+.whatif__head h1 {
+  font-size: 40px;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
-.whatif .hrlist__row > :nth-last-child(-n + 3) {
-  text-align: right;
-}
-
-.whatif__scroll {
-  margin-top: 22px;
-}
-
-/* All 229 scroll in their own box, under their headings, so what is below stays
-   in reach. The box comes out past the rules with the green row. */
-.whatif__scroll .hrlist__head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.whatif__head :is(.psearch--page, .whatif__waitbox) {
+  flex: 0 0 328px; /* as wide as his tries, under it */
   margin-top: 0;
-  background: var(--c-paper);
-}
-
-.whatif__scroll[data-all] {
-  max-height: 616px;
-  margin-inline: -12px;
-  padding-inline: 12px;
-  overflow: hidden auto;
 }
 
 .whatif__waitbox {
   height: 48px;
-  margin-top: 20px;
 }
 
 .whatif__wait {
-  height: 480px;
-}
-
-.whatif__wait--list {
-  height: 380px;
-  margin-top: 22px;
+  height: 700px;
 }
 
 .whatif__failed p {
   margin-bottom: 14px;
   font-size: 17px;
+}
+
+.whatif__result {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+
+.whatif__fig {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 372px;
+  grid-template-areas:
+    'past past who'
+    'bands chart own'
+    '. axis .';
+}
+
+.whatif__fig ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border-bottom: 2px solid var(--c-ink);
+  list-style: none;
+}
+
+.whatif__fig li {
+  flex-basis: 0;
+  min-height: 0;
+}
+
+.whatif__fig li[data-tier='great'] {
+  background: var(--c-band-great);
+}
+
+.whatif__fig li[data-tier='good'] {
+  background: var(--c-band-good);
+}
+
+.whatif__fig li[data-tier='decent'] {
+  background: var(--c-band-decent);
+}
+
+.whatif__past {
+  grid-area: past;
+  align-self: end;
+  padding-bottom: 16px;
+}
+
+.whatif__fig h2 {
+  font-size: 28px;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+
+.whatif__past p,
+.whatif__who p {
+  margin-top: 6px;
+  color: var(--c-muted);
+}
+
+.whatif__who {
+  grid-area: who;
+  align-self: end;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+  margin-left: 44px;
+  padding-bottom: 16px;
+}
+
+.whatif__who > div {
+  grid-column: -2;
+}
+
+/* A free agent has no mark beside his name. */
+.whatif__who > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.whatif__who > div p {
+  margin-top: 2px;
+  font-size: 15px;
+}
+
+.whatif__who .whatif__lead {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  color: var(--c-ink);
+}
+
+.whatif__who h2 button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+.whatif__who h2 button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.whatif__bands {
+  grid-area: bands;
+}
+
+.whatif__bands li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 14px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.whatif__bands b {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.whatif__own {
+  grid-area: own;
+}
+
+.whatif__fig .whatif__own {
+  margin-left: 44px;
+}
+
+.whatif__own li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+
+.whatif__own p {
+  line-height: 1.15;
+}
+
+.whatif__own strong {
+  display: block;
+  font-family: var(--font-display);
+  font-variant-numeric: normal; /* its fixed-width 0 is thinner than the rest */
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.whatif__own svg {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+}
+
+.whatif__axis {
+  grid-area: axis;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 42px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.whatif__axis b {
+  color: var(--c-ink);
+}
+
+.whatif__note {
+  max-width: 100ch;
+  padding-top: 10px;
+  color: var(--c-muted);
+}
+
+.whatif__note button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--c-green);
+}
+
+.whatif__note button:hover {
+  color: var(--c-ink);
+}
+
+/* The chart of real tries. */
+.tries {
+  grid-area: chart;
+  position: relative;
+  min-width: 0;
+  border-bottom: 2px solid var(--c-ink);
+}
+
+.tries svg {
+  display: block;
+  max-width: none;
+  overflow: visible;
+}
+
+.tries__band {
+  fill: none;
+}
+
+.tries__band[data-tier='great'] {
+  fill: var(--c-band-great);
+}
+
+.tries__band[data-tier='good'] {
+  fill: var(--c-band-good);
+}
+
+.tries__band[data-tier='decent'] {
+  fill: var(--c-band-decent);
+}
+
+.tries__line {
+  stroke: var(--c-ink);
+  stroke-width: 3;
+}
+
+.tries__lead {
+  fill: none;
+  stroke: var(--c-ink);
+}
+
+.tries text {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--c-ink);
+  paint-order: stroke;
+  stroke: var(--c-paper);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.tries .tries__flag {
+  font-size: 16px;
+  stroke: var(--c-band-great);
+}
+
+.tries__ring {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2.5;
+}
+
+.tries__tip {
+  position: absolute;
+  padding: 5px 10px;
+  background: var(--c-ink);
+  color: var(--c-paper);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+/* A baseball, filled by how good the season was. */
+.ball circle {
+  fill: var(--c-paper);
+  stroke: var(--c-line-strong);
+  stroke-width: 1.4;
+}
+
+.ball path {
+  fill: none;
+  stroke: var(--c-line-strong);
+  opacity: 0.6;
+}
+
+.ball:is([data-tier='great'], [data-tier='good'], [data-tier='decent'], [data-tier='like']) path {
+  opacity: 1;
+}
+
+.ball[data-tier='great'] circle {
+  fill: var(--c-tier-great);
+  stroke: var(--c-tier-great);
+}
+
+.ball[data-tier='good'] circle {
+  fill: var(--c-tier-good);
+  stroke: var(--c-tier-good);
+}
+
+.ball[data-tier='decent'] circle {
+  fill: var(--c-tier-decent);
+  stroke: var(--c-tier-good);
+}
+
+.ball[data-tier='like'] circle {
+  fill: var(--c-green);
+  stroke: var(--c-paper);
+  stroke-width: 2;
+}
+
+.ball[data-tier='great'] path {
+  stroke: var(--c-tier-great-seam);
+}
+
+.ball[data-tier='good'] path {
+  stroke: var(--c-tier-good-seam);
+}
+
+.ball[data-tier='decent'] path {
+  stroke: var(--c-tier-decent-seam);
+}
+
+.ball[data-tier='like'] path {
+  stroke: var(--c-on-green);
+}
+
+/* Everyone, down three columns. */
+.whatif__list {
+  padding: 40px 0;
+}
+
+.whatif__heads {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px;
+}
+
+.whatif__list .hrlist {
+  columns: 3;
+  column-gap: 48px;
+}
+
+.whatif__list li {
+  break-inside: avoid;
+}
+
+.whatif__list .hrlist__head {
+  grid-template-columns: minmax(0, 1fr) 50px 40px 40px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--c-hair);
+}
+
+.whatif__list .hrlist__row {
+  grid-template-columns: 24px minmax(0, 1fr) 50px 40px 40px;
+}
+
+.whatif__list .hrlist__row > :nth-last-child(-n + 3) {
+  text-align: right;
+}
+
+.whatif__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
 }
 
 /* Its search box: the header's, larger, with the results over the list. */
@@ -8922,214 +9255,6 @@ button.psentence__term:hover {
   box-shadow: var(--shadow-lg);
 }
 
-.whatif__result {
-  grid-area: field;
-  align-self: start;
-  position: sticky;
-  top: calc(var(--header-h) + 16px);
-  scroll-margin-top: calc(var(--header-h) + 16px);
-}
-
-.whatif__who {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 60px;
-}
-
-.whatif__who h2 {
-  font-size: 34px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-.whatif__who h2 button {
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-}
-
-.whatif__who h2 button:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-}
-
-.whatif__who p {
-  margin-top: 3px;
-  font-size: 15px;
-  color: var(--c-muted);
-}
-
-.whatif__answer {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(230px, 1fr);
-  align-items: start;
-  gap: 36px;
-  margin-top: 24px;
-}
-
-.whatif__balls {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.whatif__balls circle {
-  fill: none;
-  stroke: var(--c-line-strong);
-  stroke-width: 1.2;
-}
-
-.whatif__balls path {
-  fill: none;
-  stroke: var(--c-line-strong);
-  opacity: 0.6;
-}
-
-.whatif__balls [data-tier='great'] circle {
-  fill: var(--c-tier-great);
-  stroke: var(--c-tier-great);
-}
-
-.whatif__balls [data-tier='good'] circle {
-  fill: var(--c-tier-good);
-  stroke: var(--c-tier-good);
-}
-
-.whatif__balls [data-tier='decent'] circle {
-  fill: var(--c-tier-decent);
-  stroke: var(--c-tier-good);
-}
-
-.whatif__balls [data-tier='great'] path {
-  stroke: var(--c-tier-great-seam);
-  opacity: 1;
-}
-
-.whatif__balls [data-tier='good'] path {
-  stroke: var(--c-tier-good-seam);
-  opacity: 1;
-}
-
-.whatif__balls [data-tier='decent'] path {
-  stroke: var(--c-tier-decent-seam);
-  opacity: 1;
-}
-
-.whatif__lead {
-  font-size: 17px;
-  line-height: 1.4;
-}
-
-.whatif__tiers {
-  margin: 20px 0 0;
-  padding: 0;
-  border-top: 2px solid var(--c-ink);
-  list-style: none;
-}
-
-.whatif__tiers li {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 14px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--c-hair);
-}
-
-.whatif__tiers i {
-  width: 16px;
-  height: 16px;
-  border: 1.2px solid var(--c-tier-good);
-  border-radius: 50%;
-  background: var(--c-tier-decent);
-}
-
-.whatif__tiers [data-tier='good'] {
-  background: var(--c-tier-good);
-}
-
-.whatif__tiers [data-tier='great'] {
-  border-color: var(--c-tier-great);
-  background: var(--c-tier-great);
-}
-
-.whatif__tiers b {
-  display: block;
-  font-size: 16px;
-}
-
-.whatif__tiers small {
-  font-size: 13px;
-  color: var(--c-muted);
-}
-
-.whatif__tiers strong {
-  font-family: var(--font-display);
-  font-variant-numeric: normal; /* its fixed-width 0 is thinner than the rest */
-  font-size: 34px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.whatif__typical {
-  margin-top: 14px;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--c-muted);
-}
-
-.whatif__more {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 56px;
-  padding: 44px 0 40px;
-}
-
-/* Alone while the chances are on their way. */
-.whatif__more > :only-child {
-  grid-column: 2;
-}
-
-.whatif__more table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 16px;
-}
-
-.whatif__more :is(th, td) {
-  padding-inline: 0;
-  text-align: right;
-}
-
-.whatif__more :is(th, td):first-child {
-  text-align: left;
-}
-
-.whatif__more th {
-  padding-block: 12px 7px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--c-muted);
-}
-
-.whatif__more td {
-  height: 42px;
-  border-top: 1px solid var(--c-hair);
-}
-
-.whatif__more td:last-child {
-  font-weight: 700;
-}
-
-.whatif__more section > p {
-  margin-top: 14px;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
 /* The four steps, on How this works. */
 .about__steps {
   max-width: 66ch;
@@ -9144,88 +9269,117 @@ button.psentence__term:hover {
   margin-top: 10px;
 }
 
+/* Too narrow for both side by side: his tries come first, then the chart. */
 @media (max-width: 1240px) {
-  .whatif__answer {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+  .whatif__fig {
+    grid-template-columns: 148px minmax(0, 1fr);
+    grid-template-areas:
+      'who who'
+      'own own'
+      'past past'
+      'bands chart'
+      '. axis';
   }
 
-  .whatif__balls {
-    max-width: 400px;
+  .whatif__who,
+  .whatif__fig .whatif__own {
+    margin-left: 0;
+  }
+
+  .whatif__own {
+    height: 480px;
+  }
+
+  .whatif__own strong {
+    font-size: 33px;
+  }
+
+  .whatif__past {
+    margin-top: 32px;
+  }
+
+  .whatif__heads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .whatif__heads > :nth-child(3) {
+    display: none;
+  }
+
+  .whatif__list .hrlist {
+    columns: 2;
   }
 }
 
-@media (max-width: 900px) {
-  .whatif__result {
-    position: static;
-    margin-top: 26px;
-    padding-top: 22px;
-    border-top: 1px solid var(--c-ink);
+@media (max-width: 700px) {
+  .whatif__head {
+    display: block;
+    padding: 20px 0;
   }
 
-  .whatif__answer {
-    grid-template-columns: minmax(0, 1fr) minmax(230px, 1fr);
+  .whatif__head h1 {
+    font-size: 30px;
+  }
+
+  .whatif__head :is(.psearch--page, .whatif__waitbox) {
+    margin-top: 14px;
+  }
+
+  .whatif__fig {
+    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-areas:
+      'who who'
+      'own own'
+      'past past'
+      'bands chart'
+      'axis axis';
+  }
+
+  .whatif__fig h2 {
+    font-size: 25px;
+  }
+
+  .whatif__own li {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  .whatif__bands li {
+    padding-left: 8px;
+    font-size: 12px;
+  }
+
+  .whatif__bands b {
+    font-size: 15px;
+    line-height: 1.15;
+  }
+
+  .tries text {
+    font-size: 13px;
+  }
+
+  .tries .tries__flag {
+    font-size: 14px;
   }
 
   .whatif__list {
-    margin-top: 12px;
-  }
-
-  .whatif__more {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
     padding: 32px 0 24px;
   }
 
-  .whatif__more > :only-child {
-    grid-column: 1;
-  }
-}
-
-/* On a phone the sentence comes first, then the balls, then the numbers. */
-@media (max-width: 600px) {
-  .whatif__who h2 {
-    font-size: 28px;
+  .whatif__list .sectionhead {
+    flex-wrap: wrap;
+    gap: 2px 14px;
   }
 
-  .whatif__answer {
+  .whatif__heads {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: 18px;
   }
 
-  .whatif__words {
-    display: contents;
+  .whatif__heads > :nth-child(2) {
+    display: none;
   }
 
-  .whatif__lead {
-    order: -1;
-  }
-
-  .whatif__balls {
-    max-width: none;
-  }
-
-  .whatif__tiers,
-  .whatif__typical {
-    margin-top: 0;
-  }
-
-  .whatif .hrlist__head {
-    grid-template-columns: minmax(0, 1fr) 54px 44px 44px;
-    column-gap: 8px;
-  }
-
-  .whatif .hrlist__row {
-    grid-template-columns: 24px minmax(0, 1fr) 54px 44px 44px;
-    column-gap: 8px;
-  }
-
-  .whatif__scroll[data-all] {
-    max-height: 60vh;
-  }
-
-  .whatif__more table {
-    font-size: 15px;
+  .whatif__list .hrlist {
+    columns: auto;
   }
 }
 

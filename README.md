@@ -61,10 +61,10 @@ game in Settings.
 
 ### Tools: Starter Converter
 
-Would a reliever make a good starter? Pick one, and a
-hundred baseballs show how a hundred tries would go: great, good, decent or
-short of it. The odds are learned from the 371 relievers clubs have really
-tried since 1997, most of whom failed, so most chances are low.
+Would a reliever make a good starter? Pick one to see how a hundred tries would
+go: great, good, decent or not good enough. Beside them is a chart of all 371
+relievers clubs have really tried since 1997, a baseball each, with the five most
+like him named. Most of them failed, so most chances are low.
 
 ### Tools: Defense Builder
 

@@ -390,7 +390,7 @@ def main() -> None:
              "examples": {"starters": len(starters), "rotation": len(rotation), "relievers": len(relievers), "tries": len(tries)},
              "draws": draws_from(rotation, fip, ip),
              "tries": [{"id": r["pid"], "name": r["name"], "season": r["target"], "fipMinus": round(fip[r["key"]], 1),
-                        "ip": round(ip[r["key"]], 1), "starts": round(r["starts"]), "war": round(r["war"], 1)} for r in tries]}
+                        "ip": round(ip[r["key"]], 1), "starts": round(r["starts"]), "war": round(r["war"], 3)} for r in tries]}  # to a tenth, some would cross a line
 
     # Every reliever, tried or not, the way the tool answers.
     final = {}

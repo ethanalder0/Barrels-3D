@@ -5,7 +5,7 @@
 --------------------------------------------------------------------------- */
 
 import { readFileSync } from 'node:fs';
-import { TIERS, hundredTries, inHundred, warText, whoLine } from './starterOdds.js';
+import { ROWS, TIERS, bandsOf, frameOf, hundredTries, inHundred, placeNames, tierOf, tryText, warText, whoLine } from './starterOdds.js';
 
 let failures = 0;
 function check(label, ok, detail = '') {
@@ -43,6 +43,24 @@ check('most tries fail, as the page says', report.tries.decent / report.tries.n 
 check('it beats the average, as the page says', report.vsAverage.ci95[1] < 0 && report.pastOnly.vsAverage.ci95[1] < 0 && report.vsPastFip.ci95[1] < 0);
 check('and is cautious at the top in the harder test', report.pastOnly.top.said < report.pastOnly.top.happened);
 check('fewer starters reach each line', TIERS[0].top < TIERS[1].top && TIERS[1].top < TIERS[2].top, TIERS.map((t) => t.top).join('/'));
+
+console.log('the chart of real tries');
+const inRow = (id) => model.tries.filter((t) => tierOf(t.war) === id).length;
+check('puts each season in its row', tierOf(4) === 'great' && tierOf(3.982) === 'good' && tierOf(1.5) === 'decent' && tierOf(1.497) === 'short' && tierOf(-2) === 'short');
+check('counts what the text counts', inRow('great') === report.tries.great && inRow('great') + inRow('good') === report.tries.good
+  && inRow('great') + inRow('good') + inRow('decent') === report.tries.decent && model.tries.length === report.tries.n, ROWS.map((r) => inRow(r.id)).join('/'));
+const frame = frameOf(model.tries, [{ fipMinus: 124 }]);
+check('has room for everyone', model.tries.every((t) => t.fipMinus > frame.best && t.fipMinus < frame.worst && t.war > frame.lo && t.war < frame.hi) && frame.worst > 124);
+const bands = bandsOf(frame);
+check('its rows meet and fill it', bands[0].from === 0 && bands[3].to === 1 && bands.every((b, i) => b.to > b.from && (!i || b.from === bands[i - 1].to)));
+check('a season just short of a line says so', tryText({ name: 'A', season: 2021, war: 3.982 }) === 'A, 2021: just under 4.0 WAR' && tryText({ name: 'B', season: 1997, war: -0.25 }) === 'B, 1997: −0.3 WAR' && tryText({ name: 'C', season: 2005, war: 5.2 }) === 'C, 2005: 5.2 WAR');
+const room = { width: 700, height: 600, line: 400, top: 44, letter: 8 };
+const at = (x, y, text = 'John Smoltz, 2005') => ({ x, y, text });
+const sides = placeNames([at(380, 100), at(420, 200), at(690, 300), at(20, 400)], room);
+check('names point away from the line, and stay on the chart', sides.map((n) => n.side).join() === '-1,1,-1,1', sides.map((n) => n.side).join());
+const crowd = placeNames([at(300, 590), at(310, 590), at(320, 588), at(330, 2), at(340, 3)], room);
+check('names never sit on each other or run off', crowd.every((n, i) => n.textY >= 44 && n.textY <= 590 && (!i || n.textY - crowd[i - 1].textY >= 21)), crowd.map((n) => n.textY).join());
+check('a name that moved gets a leader line', crowd[0].moved && !sides[0].moved);
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

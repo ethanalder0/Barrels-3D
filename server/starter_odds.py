@@ -284,7 +284,8 @@ def answer(model: dict, seasons: dict, pid: str, birth: str | None, target: int)
 
 def board(season_year: int, births_of) -> dict:
     """The Starter Converter: every reliever of `season_year`, best chances first, and
-    the typical one among them. `births_of(ids)` gives their birth dates."""
+    the typical one among them, and every try since 1997 for the chart.
+    `births_of(ids)` gives their birth dates."""
     model, target = load_model(), season_year + 1
     if model is None:
         raise RuntimeError("no starter odds model")
@@ -300,6 +301,7 @@ def board(season_year: int, births_of) -> dict:
         raise RuntimeError(f"no relievers in {season_year}")
     rows.sort(key=lambda r: [-r["chances"][name] for name, _ in LINES])
     return {"season": target, "pitchers": rows,
+            "tries": [{k: t[k] for k in ("id", "name", "season", "fipMinus", "war")} for t in model["tries"]],
             "typical": {name: round(median(r["chances"][name] for r in rows), 5) for name, _ in LINES}}
 
 

@@ -445,6 +445,7 @@ finally:
     so.seasons_before = real
 assert [p["id"] for p in page["pitchers"]] == ["god", "r"] and page["season"] == 2026, "the starters are not on it"
 assert page["pitchers"][0]["age"] == 27 and len(page["pitchers"][0]["similar"]) == 5
+assert len(page["tries"]) == len(model["tries"]) and set(page["tries"][0]) == {"id", "name", "season", "fipMinus", "war"}, "the chart's balls"
 assert page["typical"]["decent"] == round(sum(p["chances"]["decent"] for p in page["pitchers"]) / 2, 5), "the middle of the two"
 
 # Whose reliever he is: the roster records still open, not the winter-ball club or the club he left.
