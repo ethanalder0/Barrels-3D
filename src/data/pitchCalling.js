@@ -13,6 +13,7 @@
        .ends         how the at-bat ends from here if the plan is followed
        .rest         the same, for one choice of the next pitch
        .deal         throw it: one result, drawn from those odds
+       .tendency     what he would throw on his own, and where
 
    A TARGET is { x, z }: feet from the middle of the plate, plus away from the
    hitter, and height in his zone, 0 at the bottom and 1 at the top. A STATE is
@@ -189,19 +190,35 @@ function stageOf(league, stage, type, same, men, sides) {
   return out;
 }
 
-export function createMatchup(league, pitcher, batter) {
+/**
+ * `game`, for the daily at-bat alone, makes the two men what a game wants of them
+ * (gameOf in data/daily.js): `miss(code)` is how far that pitch strays, [across, up],
+ * in feet and in the height of the zone, and `lift(code, x, z)` is log odds to add
+ * to the questions about a swing at a pitch that crosses there, { whiff, fair, ... }.
+ */
+export function createMatchup(league, pitcher, batter, game = null) {
   const { squares, nx, nz, worth, price } = league;
   const bats = batter.bats[pitcher.throws] ?? Object.values(batter.bats)[0];
   const same = bats === pitcher.throws ? 1 : 0;
   const { picks, share, spots } = usualOf(league, pitcher, bats === 'R' ? 1 : 0, same);
   const types = picks.map((t) => league.types[t]);
   const n = types.length;
-  const miss = missOf(league, spots);
+  const miss = game
+    ? types.map(game.miss).map(([x, z]) => [x / (league.x[1] - league.x[0]), z / (league.z[1] - league.z[0])])
+    : missOf(league, spots);
   const men = [batter, pitcher];
   const sides = { throws: pitcher.throws === 'R' ? 1 : 0, bats: bats === 'R' ? 1 : 0 };
   const average = types.map((_, t) => sum(share.map((row) => row[t])) / COUNTS);
 
   const stages = picks.map((t) => Object.fromEntries(Object.keys(league.tables).map((s) => [s, stageOf(league, s, t, same, men, sides)])));
+  if (game) {
+    types.forEach((code, t) => {
+      for (let g = 0; g < squares; g += 1) {
+        const lift = Object.entries(game.lift(code, league.x[Math.floor(g / nz)], league.z[g % nz]));
+        for (let c = 0; c < COUNTS; c += 1) lift.forEach(([stage, by]) => { stages[t][stage][c * squares + g] += by; });
+      }
+    });
+  }
   const groups = types.map((t) => GROUP[t]);
   // before[last][type]: which "pitch before" this is. `last` is 0 for none.
   const before = Array.from({ length: n + 1 }, (_, last) => types.map((_t, t) => (last === 0 ? 0 : last - 1 === t ? 1 : 2 + groups[last - 1])));
@@ -249,13 +266,15 @@ export function createMatchup(league, pitcher, batter) {
     return out.map((v) => v / total);
   }
 
-  function oddsAt(kind, t, c, at) {
+  /** `tell(out, z)`, if given, sees the odds so far after each square, with its row. */
+  function oddsAt(kind, t, c, at, tell = null) {
     const kx = scatter(at[0], miss[t][0], nx);
     const kz = scatter(at[1], miss[t][1], nz);
     const out = new Float64Array(RESULTS.length);
     for (let x = 0; x < nx; x += 1) for (let z = 0; z < nz; z += 1) {
       const w = kx[x] * kz[z];
       if (w > 1e-9) add(out, kind, t, c, x * nz + z, w);
+      tell?.(out, z);
     }
     return out;
   }
@@ -387,6 +406,21 @@ export function createMatchup(league, pitcher, batter) {
     const c = balls * 3 + strikes;
     const near = at.map(Math.round);
     return at.every((v, i) => Math.abs(v - near[i]) < 1e-6) ? keptOdds(kind, type, c, near) : oddsAt(kind, type, c, at);
+  }
+
+  /**
+   * One pitch's odds, and how many of its outs in play are on the ground: `share`
+   * is that by the square's height, for this pitch. For the daily at-bat, where a
+   * ground ball can be two outs (data/daily.js).
+   */
+  function groundedOdds({ last, balls, strikes }, { type, target }, share) {
+    let ground = 0;
+    let had = 0;
+    const odds = oddsAt(before[last][type], type, balls * 3 + strikes, toSquare(target), (out, z) => {
+      ground += (out[OUT] - had) * share[z];
+      had = out[OUT];
+    });
+    return { odds, ground };
   }
 
   /** What follows a pitch that settles nothing. */
@@ -532,6 +566,21 @@ export function createMatchup(league, pitcher, batter) {
     };
   }
 
+  /** What he throws in this count and where, drawn from what he really has: { type, at }. */
+  function tendency({ balls, strikes }, random = Math.random) {
+    const c = balls * 3 + strikes;
+    const draw = (weights) => {
+      let left = random() * sum(weights);
+      const i = weights.findIndex((w) => (left -= w) < 0);
+      return i < 0 ? weights.length - 1 : i;
+    };
+    const type = draw(share[c]);
+    const g = draw(Array.from(spots[type].subarray(c * squares, (c + 1) * squares)));
+    const within = () => (random() - 0.5) * 0.98;
+    const [x, z] = [Math.floor(g / nz) + within(), (g % nz) + within()];
+    return { type, at: { x: league.x[0] + x * (league.x[1] - league.x[0]), z: league.z[0] + z * (league.z[1] - league.z[0]) } };
+  }
+
   /** A question's log odds between the middles of the squares. */
   function between(table, c, [x, z]) {
     const ix = Math.min(nx - 2, Math.max(0, Math.floor(x)));
@@ -545,7 +594,7 @@ export function createMatchup(league, pitcher, batter) {
     types, share, value, miss, bats, pitcher, batter,
     /** The ellipse half of his pitches land inside: feet across, and height in the zone. */
     ring: (type) => [1.1774 * miss[type][0] * (league.x[1] - league.x[0]), 1.1774 * miss[type][1] * (league.z[1] - league.z[0])],
-    suggest, targetFor, oddsOf, ends, rest, usual, after, deal,
+    suggest, targetFor, oddsOf, groundedOdds, ends, rest, usual, after, deal, tendency,
   };
 }
 
@@ -628,7 +677,7 @@ export const across = (matchup, x) => (matchup.bats === 'R' ? x : -x);
 export const offGround = ({ batter: { zone: [low, high] } }, z) => low + z * (high - low);
 export const inZone = ({ batter: { zone: [low, high] } }, y) => (y - low) / (high - low);
 
-/** One pitch of ours as the at-bat the replay engine plays. `names` is what is the same all day: the men, their clubs and numbers. */
+/** One pitch of ours as the at-bat the replay engine plays. `names` is what is the same all day: the men, their clubs and numbers, and `half` if the home club is up. */
 export function replayOf(matchup, names, pitch = null) {
   const { pitcher, batter, bats } = matchup;
   const [low, high] = batter.zone;
@@ -636,7 +685,7 @@ export function replayOf(matchup, names, pitch = null) {
   const [side, height, extension] = pitcher.release;
   const ball = pitch?.ball;
   return {
-    ...names, half: 'top', inningLabel: 'T1', batSide: bats, pitchHand: pitcher.throws, zone: { bottom: low, top: high },
+    half: 'top', inningLabel: 'T1', ...names, batSide: bats, pitchHand: pitcher.throws, zone: { bottom: low, top: high },
     eventId: pitch?.id ?? names.id,
     result: ball?.result ?? ENDED[pitch?.end] ?? 'At bat',
     kind: !pitch?.end ? 'live' : pitch.end === 'out' || pitch.end === 'K' ? 'out' : 'hit',

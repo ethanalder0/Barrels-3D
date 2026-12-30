@@ -93,6 +93,18 @@ hit or a homer move as you do. Then throw it in 3D. The result is drawn from tho
 odds, so he might homer on the second pitch or strike out on three, and the next
 suggestion is fresh. Open **Every count** to see and change the whole plan.
 
+### Daily
+
+One at-bat a day, the same for everyone, and it really happened: a big spot late in
+a real game since 2023, many of them in the playoffs. You are the hitter. Put the
+circle on the ball and click as it gets there, or on a phone tap where you want to
+swing. How hard and where the ball goes comes only from where and when you swung.
+Then you see what it did to the game, what really happened, and whether you beat it.
+You get one try, a streak and a result to share. Batting practice is there to warm up in.
+**Your stats** has your wOBA, your line and the wins you have added next to what the real
+hitters did in the same at-bats. It is kept in your browser, with no account, and a backup
+code moves it to another device.
+
 ### Player cards
 
 Click any player's name to open their card. The front has his Overall and
@@ -417,6 +429,15 @@ npm run selftest:starter
 ```bash
 npm run selftest:runs
 npm run selftest:scoring
+
+# the daily: the swing, the real moments, and the one try at each
+npm run selftest:batting
+npm run selftest:moment
+npm run selftest:today
+npm run selftest:dailystats
+
+# the daily where you call the pitches
+npm run selftest:daily
 ```
 
 And the backend:
@@ -511,7 +532,8 @@ every Statcast pitch since 2023, which `ml/fetch.py` downloads through
 LightGBM and pybaseball. Each script's header says how to run it;
 `ml/export_model.py` and `ml/stuff_export.py` write the trees the server
 walks. The `ml/pitch_*.py` scripts fit the pitch-by-pitch odds behind the
-Pitch Caller.
+Pitch Caller. `ml/moments.py` finds the real at-bats for the daily and
+`scripts/build_moment_days.mjs` puts them in order, one a day.
 
 ## Status
 

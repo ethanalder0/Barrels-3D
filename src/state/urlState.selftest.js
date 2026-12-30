@@ -68,6 +68,12 @@ check('nobody picked is the bare page there too', writeUrl({ ...base, screen: 'w
   const url = writeUrl({ ...base, ...at(old) });
   check(`${old} still works`, url === now && pageOf(old) === pageOf(now), url);
 });
+check('Your stats', at('/daily/stats').screen === 'dailystats' && writeUrl({ ...base, screen: 'dailystats' }) === '/daily/stats');
+check('Calling the pitches', at('/daily/calling').screen === 'dailycalling' && writeUrl({ ...base, screen: 'dailycalling' }) === '/daily/calling');
+check('Its practice', at('/daily/practice/').screen === 'dailypractice' && writeUrl({ ...base, screen: 'dailypractice' }) === '/daily/practice');
+check('Batting practice', at('/daily/batting').screen === 'dailybatting' && writeUrl({ ...base, screen: 'dailybatting' }) === '/daily/batting');
+check('A real moment', at('/daily/moment').screen === 'dailymoment' && writeUrl({ ...base, screen: 'dailymoment' }) === '/daily/moment');
+check('The daily at-bat', at('/daily').screen === 'daily' && writeUrl({ ...base, screen: 'daily' }) === '/daily');
 check('How the pitch odds work', at('/tools/pitches/how').screen === 'whatifpitchingabout');
 check('How the runs score', at('/tools/lineup/how').screen === 'whatifscoringabout');
 check('How the runs work', at('/tools/defense/how').screen === 'whatifrunsabout');

@@ -893,11 +893,13 @@ export function solveTrajectory(p, park = DEFAULT_PARK) {
     // meets the wall if it gets there below the top.
     const shown = p.caught ? natural : fly(nominal, 1, park);
     const samples = [...shown.samples];
-    if (shown.wall) groundPhase(shown.pos, shown.vel, shown.hangTime, SURFACES.field, samples, park);
+    // `rollsOn` is batting practice's: a hit nobody has to match to a number still bounces.
+    if (shown.wall || p.rollsOn) groundPhase(shown.pos, shown.vel, shown.hangTime, SURFACES.field, samples, park);
     return result({
       samples,
       carry: naturalCarry,
       hangTime: shown.hangTime,
+      trackedTime: shown.hangTime,
       spinRpm: nominal,
       wall: shown.wall ?? null,
       mode: 'natural',

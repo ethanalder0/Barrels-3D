@@ -4993,16 +4993,16 @@
   --dot: #6d7278;
 }
 
-:is(.kchart, .pcall) [data-pitch='FF'] { --dot: #be1b43; }
-:is(.kchart, .pcall) [data-pitch='SI'] { --dot: #f07400; }
-:is(.kchart, .pcall) [data-pitch='FC'] { --dot: #562908; }
-:is(.kchart, .pcall) [data-pitch='SL'] { --dot: #c9bd00; --on-dot: #000; }
-:is(.kchart, .pcall) [data-pitch='ST'],
-:is(.kchart, .pcall) [data-pitch='SV'] { --dot: #af5af2; }
-:is(.kchart, .pcall) [data-pitch='CU'] { --dot: #0b31bb; }
-:is(.kchart, .pcall) [data-pitch='CH'] { --dot: #1fa577; }
-:is(.kchart, .pcall) [data-pitch='FS'] { --dot: #3f9c94; }
-.pcall [data-pitch='KN'] { --dot: #6d7278; }
+:is(.kchart, .pcall, .daily) [data-pitch='FF'] { --dot: #be1b43; }
+:is(.kchart, .pcall, .daily) [data-pitch='SI'] { --dot: #f07400; }
+:is(.kchart, .pcall, .daily) [data-pitch='FC'] { --dot: #562908; }
+:is(.kchart, .pcall, .daily) [data-pitch='SL'] { --dot: #c9bd00; --on-dot: #000; }
+:is(.kchart, .pcall, .daily) [data-pitch='ST'],
+:is(.kchart, .pcall, .daily) [data-pitch='SV'] { --dot: #af5af2; }
+:is(.kchart, .pcall, .daily) [data-pitch='CU'] { --dot: #0b31bb; }
+:is(.kchart, .pcall, .daily) [data-pitch='CH'] { --dot: #1fa577; }
+:is(.kchart, .pcall, .daily) [data-pitch='FS'] { --dot: #3f9c94; }
+:is(.pcall, .daily) [data-pitch='KN'] { --dot: #6d7278; }
 
 .kchart .hitchart__filters button[data-pitch]::before {
   content: '';
@@ -5802,7 +5802,7 @@
 
 /* Between a phone's tab bar and a full header there is no room for everything:
    the status goes, being only something to read, and the rest closes up. */
-@media (min-width: 641px) and (max-width: 920px) {
+@media (min-width: 641px) and (max-width: 980px) {
   .appbar__inner .appbar__status {
     display: none;
   }
@@ -10566,7 +10566,7 @@ button.psentence__term:hover {
    odds on a board over it and the pitches along its foot (PitchCallingScreen.jsx).
    The pitch colors are the strikeout chart's. */
 
-.pcall :is([data-pitch='SI'], [data-pitch='CH']) {
+:is(.pcall, .daily) :is([data-pitch='SI'], [data-pitch='CH']) {
   --on-dot: #000;
 }
 
@@ -11598,5 +11598,1673 @@ button.psentence__term:hover {
 
   .pcall__grid ol {
     grid-template-rows: repeat(3, 134px);
+  }
+}
+
+/* --- The daily at-bat -----------------------------------------------------
+   A scorecard: a line for each pitch, with its grade, beside a picture of the plate
+   (DailyScreen.jsx). The marks over the picture are the Pitch Caller's. */
+
+.daily {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 560px;
+  align-items: start;
+  gap: 48px;
+  padding-top: 32px;
+  scroll-margin-top: var(--header-h);
+}
+
+.daily--failed {
+  display: block;
+  min-height: 50vh;
+}
+
+.daily--failed p {
+  margin: 10px 0 16px;
+}
+
+.daily h1 {
+  font-size: 40px;
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.daily__pic {
+  position: sticky;
+  top: calc(var(--header-h) + 24px);
+  height: min(620px, calc(100vh - var(--header-h) - 48px));
+  overflow: hidden;
+  background: var(--c-board);
+}
+
+.daily__flat {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  left: 16px;
+  color: var(--c-on-grass);
+}
+
+.daily__watch {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 48px;
+  padding: 0 20px;
+  background: var(--c-board);
+  color: var(--c-on-grass);
+  font-weight: 700;
+}
+
+.daily__watch:hover {
+  background: var(--c-board-2);
+}
+
+.daily__watch:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+
+.daily__sit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 3px solid var(--c-ink);
+}
+
+.daily h1 + .daily__sit {
+  margin-top: 14px;
+  border-top: 3px solid var(--c-ink);
+  border-bottom: 1px solid var(--c-hair);
+}
+
+.daily__sit p {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.daily__sit :is(b, span) {
+  display: block;
+}
+
+.daily__sit span {
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.daily__sit output {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 800;
+  font-variant-numeric: normal; /* Besley's lined-up figures have no heavy weight */
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.daily__bases {
+  flex: none;
+  width: 44px;
+}
+
+.daily__bases path {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2;
+}
+
+.daily__bases [data-on] {
+  fill: var(--c-ink);
+}
+
+.daily__lead {
+  margin: 16px 0 20px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.daily h1 + .daily__lead {
+  margin-top: 10px;
+}
+
+.daily__note {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.daily__dot {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.daily__scout {
+  width: 100%;
+  margin-bottom: 24px;
+  border-collapse: collapse;
+}
+
+.daily__scout caption {
+  padding-bottom: 6px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.daily__scout :is(th, td) {
+  padding: 7px 0 7px 12px;
+  border-top: 1px solid var(--c-hair);
+  font-weight: 400;
+  text-align: right;
+}
+
+.daily__scout :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.daily__scout thead th {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.daily__scout tbody th {
+  font-weight: 600;
+}
+
+.daily__scout td {
+  font-weight: 700;
+}
+
+.daily__scout .daily__dot {
+  margin-right: 9px;
+  vertical-align: -2px;
+}
+
+.daily__scout small {
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.daily__skill {
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.daily__throw {
+  width: 100%;
+  height: 54px;
+  background: var(--c-grass);
+  color: var(--c-on-grass);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.daily__throw:hover:not(:disabled) {
+  background: var(--c-board);
+}
+
+.daily__throw:disabled {
+  background: var(--c-paper-2);
+  color: var(--c-text-faint);
+}
+
+/* The card. */
+.daily__line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  border-bottom: 1px solid var(--c-hair);
+}
+
+.daily__n {
+  width: 26px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: normal;
+  line-height: 1;
+}
+
+.daily__line svg {
+  flex: none;
+  width: 50px;
+  height: 56px;
+}
+
+.daily__line rect {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 3;
+}
+
+.daily__line path {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 5;
+}
+
+.daily__line circle {
+  fill: var(--dot);
+  stroke: var(--c-line-strong); /* a dark one still shows on a dark page */
+  stroke-width: 2;
+}
+
+.daily__line > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.daily__line span :is(b, small) {
+  display: block;
+}
+
+.daily__line small {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.daily__line em {
+  flex: none;
+  min-width: 54px;
+  padding: 4px 8px;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The same in both themes, like the squares in a shared result. */
+.daily__line [data-mark='Good'] { background: #08733a; color: #fff; }
+.daily__line [data-mark='Fair'] { background: #e8b24a; color: #000; }
+.daily__line [data-mark='Poor'] { background: #a5372a; color: #fff; }
+
+.daily__fold button,
+.daily__link {
+  font-weight: 700;
+  color: var(--c-green);
+}
+
+.daily__fold button {
+  width: 100%;
+  min-height: 44px;
+  border-bottom: 1px solid var(--c-hair);
+  text-align: left;
+}
+
+.daily__fold button:hover,
+.daily__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The next call. */
+.daily__now {
+  padding-top: 16px;
+  scroll-margin-block: calc(var(--header-h) + 16px) 16px;
+}
+
+.daily__ask {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  font-variant-numeric: normal;
+  line-height: 1.2;
+}
+
+.daily__ctl {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 14px 0 16px;
+}
+
+.daily__pad {
+  --cell: 50px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.daily__pad > div {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, var(--cell));
+  grid-auto-rows: var(--cell);
+  gap: 2px;
+}
+
+/* The strike zone, drawn around the nine squares in it. */
+.daily__pad i {
+  position: absolute;
+  inset: var(--cell);
+  border: 3px solid var(--c-ink);
+  pointer-events: none;
+}
+
+.daily__pad button {
+  display: grid;
+  place-items: center;
+  background: var(--c-paper-2);
+}
+
+.daily__pad [data-strike] {
+  background: var(--c-accent-soft);
+}
+
+.daily__pad button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 3px var(--c-green);
+}
+
+.daily__pad button[aria-pressed='true'] {
+  background: var(--c-ink);
+  color: var(--c-paper);
+}
+
+.daily__pad button:focus-visible {
+  z-index: 1;
+}
+
+.daily__pad svg {
+  width: 24px;
+}
+
+.daily__pad path {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.daily__pitches {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  max-width: 210px;
+}
+
+.daily__pitches button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 2px 12px;
+  border: 1.5px solid var(--c-ink);
+  text-align: left;
+}
+
+.daily__pitches small {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.daily__pitches button:hover:not(:disabled) {
+  background: var(--c-paper-2);
+}
+
+.daily__pitches button[aria-pressed='true'] {
+  background: var(--c-ink);
+  color: var(--c-paper);
+}
+
+.daily__pitches [aria-pressed='true'] .daily__dot {
+  box-shadow: 0 0 0 1.5px var(--c-paper);
+}
+
+.daily__now button:disabled:not(.daily__throw) {
+  opacity: 0.6;
+}
+
+/* How it went. */
+.daily__graded {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.daily__graded strong {
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--c-green);
+}
+
+.daily__graded p {
+  font-size: 15px;
+}
+
+.daily__graded b {
+  display: block;
+  font-size: 17px;
+}
+
+.daily__share {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.daily__share pre {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--c-paper-2);
+  font: inherit;
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.daily__next {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+@media (max-width: 1180px) {
+  .daily {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    gap: 28px;
+  }
+
+  .daily__pad {
+    --cell: 44px;
+  }
+
+  .daily__ctl {
+    gap: 16px;
+  }
+
+  .daily__pitches small {
+    display: none;
+  }
+}
+
+/* Under the picture instead of beside it. The picture stays in sight while pitches
+   are being called, since the button that throws them is further down. */
+@media (max-width: 900px) {
+  .daily {
+    display: block;
+    padding-top: 0;
+  }
+
+  .daily__scout small {
+    display: none;
+  }
+
+  .daily__scout {
+    margin-bottom: 18px;
+  }
+
+  .daily__scout :is(th, td) {
+    padding-block: 5px;
+  }
+
+  .daily__pic {
+    position: relative;
+    top: 0;
+    height: 184px;
+    margin-inline: calc(-1 * var(--gutter));
+  }
+
+  .daily[data-at='call'] .daily__pic {
+    position: sticky;
+    z-index: 3;
+    top: var(--header-h);
+    height: 176px;
+  }
+
+  .daily__card {
+    max-width: 560px;
+    margin-inline: auto;
+  }
+
+  .daily h1 {
+    padding-top: 16px;
+    font-size: 32px;
+  }
+
+  .daily__lead {
+    margin: 12px 0 16px;
+    font-size: 16px;
+  }
+
+  .daily__sit {
+    gap: 12px;
+    padding: 9px 0;
+  }
+
+  .daily__sit b {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .daily__sit span {
+    font-size: 13px;
+  }
+
+  .daily[data-at='call'] .daily__sit span {
+    display: none;
+  }
+
+  .daily__sit output {
+    font-size: 32px;
+  }
+
+  .daily__line {
+    gap: 8px;
+    min-height: 46px;
+    padding: 2px 0;
+  }
+
+  .daily__line svg {
+    width: 38px;
+    height: 42px;
+  }
+
+  .daily__line b {
+    font-size: 15px;
+  }
+
+  .daily__line small {
+    font-size: 13px;
+  }
+
+  .daily__line .daily__n {
+    width: 18px;
+    font-size: 18px;
+  }
+
+  .daily__now {
+    padding-top: 12px;
+    scroll-margin-top: calc(var(--header-h) + 176px);
+  }
+
+  .daily__ask {
+    font-size: 19px;
+  }
+
+  .daily__ctl {
+    gap: 12px;
+    margin: 10px 0 12px;
+  }
+
+  .daily__pad {
+    --cell: 38px;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .daily__pitches button {
+    justify-content: center;
+    padding: 2px 4px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .daily__pitches .daily__dot {
+    display: none;
+  }
+
+  /* Five pitches or more do not fit beside the squares, so they go over them. */
+  .daily__ctl[data-many] {
+    display: grid;
+    justify-content: stretch;
+  }
+
+  .daily__ctl[data-many] .daily__pitches {
+    order: -1;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    max-width: none;
+  }
+
+  .daily__ctl[data-many] .daily__pitches button {
+    min-height: 38px;
+  }
+
+  .daily__ctl[data-many] .daily__pad {
+    justify-content: center;
+  }
+}
+
+/* Clear of the tab bar. */
+@media (max-width: 640px) {
+  .daily__now {
+    scroll-margin-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+  }
+}
+
+/* A short phone: the picture gives way, so the button stays in sight. */
+@media (max-width: 640px) and (max-height: 740px) {
+  .daily[data-at='call'] .daily__pic {
+    height: 126px;
+  }
+
+  .daily__now {
+    scroll-margin-top: calc(var(--header-h) + 126px);
+  }
+
+  .daily__pad {
+    --cell: 34px;
+  }
+}
+
+/* Practice: how it has gone, beside the two men. */
+.dprac .daily__note + .daily__throw {
+  margin-top: 18px;
+}
+
+.dprac .daily {
+  padding-top: 0;
+}
+
+.dprac__tally {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+}
+
+.dprac__tally dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+
+.dprac__tally dt {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.dprac__tally dd {
+  font-weight: 700;
+}
+
+.dprac__tally button {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .dprac__tally {
+    gap: 12px;
+  }
+
+  .dprac__tally dl {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px 8px;
+  }
+
+  .dprac__tally dt {
+    font-size: 11px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Batting practice (BattingPracticeScreen.jsx): the picture you hit in, and the
+   board beside it.
+--------------------------------------------------------------------------- */
+.bp__cage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: 32px;
+}
+
+.bp__pic {
+  position: relative;
+  height: clamp(420px, calc(100vh - var(--header-h) - 150px), 760px);
+  overflow: hidden;
+  background: var(--c-board);
+}
+
+.bp__mount,
+.bp__aim,
+.bp__aim svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bp__mount canvas {
+  display: block;
+}
+
+/* Every touch in here is the circle's, so the page must not scroll or select under it. */
+.bp__aim[data-on] {
+  cursor: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bp__aim circle {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.bp__circle {
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.75));
+}
+
+.bp__circle circle:first-child {
+  fill: rgba(255, 255, 255, 0.1);
+}
+
+.bp__circle circle:nth-child(2) {
+  stroke-width: 1.5;
+}
+
+.bp__aim .bp__dot {
+  fill: #fff;
+  stroke: none;
+}
+
+.bp__circle[data-dim] {
+  opacity: 0.3;
+}
+
+.bp__was circle {
+  stroke-dasharray: 6 5;
+}
+
+.bp__aim .bp__was .bp__ball {
+  fill: #fff;
+  stroke: var(--c-seam);
+  stroke-dasharray: none;
+}
+
+.bp__count {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 4px 12px;
+  background: var(--c-board);
+  color: var(--c-on-grass);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.bp__start {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 20px;
+  background: var(--c-board);
+  color: var(--c-on-grass);
+}
+
+.bp__how {
+  flex: 1;
+  max-width: 56ch;
+}
+
+.bp__how[data-for='touch'] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .bp__how[data-for='touch'] {
+    display: block;
+  }
+
+  .bp__how[data-for='mouse'] {
+    display: none;
+  }
+}
+
+.bp__start .daily__throw {
+  flex: none;
+  width: 190px;
+  background: var(--c-on-grass);
+  color: #064a26;
+}
+
+.bp__start .daily__throw:hover:not(:disabled) {
+  background: #dcefe3;
+}
+
+/* The board. */
+.bp__board {
+  padding: 18px 20px 20px;
+  background: var(--c-board);
+  color: var(--c-on-grass);
+}
+
+.bp__result {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.bp__result[data-big] {
+  color: #ffd76a;
+}
+
+.bp__nums {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.bp dd {
+  margin: 0;
+}
+
+.bp__nums dt,
+.bp__why small {
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.bp__nums dd {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bp__nums small {
+  font-size: 15px;
+}
+
+.bp__why {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.bp__why p {
+  font-weight: 700;
+}
+
+.bp__why small {
+  display: block;
+}
+
+.bp__met circle {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 1.6;
+}
+
+.bp__met .bp__ball {
+  fill: #fff;
+  stroke: var(--c-seam);
+}
+
+.bp__time {
+  position: relative;
+  height: 12px;
+  margin: 12px 0 8px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.bp__time i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.bp__time b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.bp__time em {
+  position: absolute;
+  top: -4px;
+  width: 6px;
+  height: 20px;
+  margin-left: -3px;
+  background: #ffd76a;
+}
+
+.bp__set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 16px 0;
+}
+
+.bp__set label:first-child {
+  flex: 1 0 100%;
+}
+
+.bp__set input {
+  accent-color: var(--c-green);
+}
+
+.bp__set input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+
+.bp__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.bp__check input {
+  width: 18px;
+  height: 18px;
+}
+
+.bp__set .daily__link {
+  margin-left: auto;
+}
+
+.bp__session {
+  padding-top: 14px;
+  border-top: 1px solid var(--c-hair);
+}
+
+.bp__session dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 12px;
+}
+
+.bp__session dt {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.bp__session dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bp__session table {
+  width: 100%;
+  margin: 14px 0;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+
+.bp__session th {
+  padding: 4px 0;
+  font-weight: 400;
+  text-align: left;
+  color: var(--c-muted);
+}
+
+.bp__session td {
+  padding: 7px 8px 7px 0;
+  border-top: 1px solid var(--c-hair);
+  font-variant-numeric: tabular-nums;
+}
+
+.bp__session [data-hit] td:last-child {
+  font-weight: 700;
+  color: var(--c-green);
+}
+
+@media (max-width: 1080px) {
+  .bp__cage {
+    display: block;
+  }
+
+  .bp__pic {
+    height: clamp(360px, calc(100vh - 480px), 560px);
+  }
+}
+
+@media (max-width: 760px) {
+  .bp .pcall__head h1 {
+    display: none;
+  }
+
+  .bp .pcall__men {
+    margin-top: 0;
+  }
+
+  .bp .pcall__head {
+    padding: 12px 0;
+  }
+
+  /* It and the board (244px) just fill the screen between the header and the tabs, where
+     stepping in scrolls it to (useCage), so how a swing met the ball is always in sight. */
+  .bp__pic {
+    height: clamp(300px, calc(100svh - var(--header-h) - var(--tabbar-h) - env(safe-area-inset-bottom) - 246px), 520px);
+    scroll-margin-top: var(--header-h);
+    margin: 0 calc(-1 * var(--gutter));
+  }
+
+  .bp__board {
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 12px var(--gutter) 14px;
+  }
+
+  .bp__result {
+    font-size: 23px;
+  }
+
+  .bp__nums {
+    margin-top: 6px;
+  }
+
+  .bp__nums dd {
+    font-size: 27px;
+  }
+
+  .bp__why {
+    grid-template-columns: 84px minmax(0, 1fr);
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+
+  .bp__time {
+    margin: 8px 0 6px;
+  }
+
+  .bp__start {
+    display: block;
+  }
+
+  .bp__start .daily__throw {
+    width: 100%;
+    margin-top: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The real moments (MomentScreen.jsx): batting practice's picture and board, with
+   the scoreboard as he came up and what the at-bat did to the game.
+--------------------------------------------------------------------------- */
+.mo__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding: 24px 0 18px;
+}
+
+.mo__head p {
+  color: var(--c-muted);
+}
+
+.mo__spot {
+  padding: 14px 0;
+  border-top: 3px solid var(--c-ink);
+  border-bottom: 1px solid var(--c-hair);
+}
+
+.mo .bp__board + .mo__spot,
+.mo__result + .mo__spot {
+  margin-top: 20px;
+}
+
+.mo__spot table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.mo__spot :is(th, td) {
+  padding: 2px 0;
+  font-size: 20px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.mo__spot td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mo__spot [data-up] :is(th, td) {
+  font-weight: 700;
+}
+
+.mo__spot div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.mo__spot b {
+  display: block;
+}
+
+.mo__you {
+  padding: 16px 0;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.mo__spot + .bp__board {
+  margin-top: 20px;
+}
+
+.mo__result h2 {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.mo__result h2[data-big] {
+  color: var(--c-green);
+}
+
+.mo__result h3 {
+  margin-top: 18px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.mo__result p {
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+.mo__bars {
+  margin-top: 18px;
+}
+
+.mo__bars div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 15px;
+}
+
+.mo__bars dd:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mo__bars i {
+  display: block;
+  min-width: 2px;
+  height: 14px;
+  background: var(--c-muted);
+}
+
+.mo__bars [data-yours] {
+  font-weight: 700;
+}
+
+.mo__bars [data-yours] i {
+  background: var(--c-green);
+}
+
+.mo__result > small {
+  display: block;
+  margin: 6px 0 18px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.mo__result > .daily__link {
+  margin-top: 12px;
+}
+
+.mo__record {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 3px solid var(--c-ink);
+  border-bottom: 1px solid var(--c-hair);
+}
+
+.mo__record dt {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mo__record dd {
+  font-size: 27px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mo__record small {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.mo__you p + p {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+@media (max-width: 1080px) {
+  .mo .bp__side > :first-child:not(.bp__board) {
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .mo__head {
+    padding: 14px 0 12px;
+  }
+
+  .mo__head h1 {
+    font-size: 24px;
+  }
+}
+
+.mo__all {
+  margin-bottom: 4px;
+}
+
+/* ---------------------------------------------------------------------------
+   Your line in the daily (DailyStatsScreen.jsx): wins added against the real hitters
+   on the page, and the back of the card on the green board beside it.
+--------------------------------------------------------------------------- */
+.mine {
+  display: grid;
+  grid-template: 'head head' auto 'race line' auto 'log line' 1fr 'move line' auto / minmax(0, 1fr) 380px;
+  gap: 36px 40px;
+  padding-bottom: 24px;
+}
+
+.mine dl,
+.mine dd {
+  margin: 0;
+}
+
+.mine h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.mine__head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding-top: 24px;
+}
+
+.mine__none {
+  grid-column: 1;
+  max-width: 60ch;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.mine__race {
+  grid-area: race;
+}
+
+.mine__race h2 {
+  font-size: 28px;
+}
+
+.mine__race strong {
+  margin-right: 4px;
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.mine__race strong[data-up] {
+  color: var(--c-green);
+}
+
+.mine__race > p {
+  max-width: 68ch;
+  margin: 10px 0 20px;
+  line-height: 1.45;
+}
+
+.race {
+  position: relative;
+}
+
+.race svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+.race text {
+  fill: var(--c-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.race__line path {
+  stroke: var(--c-hair);
+}
+
+.race__line[data-zero] path {
+  stroke: var(--c-muted);
+}
+
+.race__you,
+.race__them {
+  fill: none;
+  stroke: var(--c-green);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.race__them {
+  stroke: var(--c-muted);
+  stroke-width: 2;
+}
+
+.race__dot {
+  fill: var(--c-green);
+  stroke: var(--c-paper);
+  stroke-width: 2;
+}
+
+.race__dot--them {
+  fill: var(--c-muted);
+}
+
+.race .race__name {
+  font-size: 14px;
+}
+
+.race .race__name[data-you] {
+  fill: var(--c-ink);
+  font-weight: 700;
+}
+
+.race__cross {
+  stroke: var(--c-muted);
+}
+
+.race__tip {
+  position: absolute;
+  top: 10px;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  background: var(--c-paper);
+  border: 1px solid var(--c-ink);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.race__tip i {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 7px;
+  background: var(--c-muted);
+  vertical-align: middle;
+}
+
+.race__tip i[data-you] {
+  background: var(--c-green);
+}
+
+.mine__line {
+  grid-area: line;
+  align-self: start;
+  padding: 22px 24px;
+  background: var(--c-board);
+  color: var(--c-on-grass);
+}
+
+.mine__rates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.mine__rates div:first-child {
+  grid-column: 1 / -1;
+}
+
+.mine__line dt {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.mine__rates dd {
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.mine__rates div:first-child dd {
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: normal; /* Besley's lined-up figures have no heavy weight */
+}
+
+.mine__line > p {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.mine__best {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px !important;
+  padding: 14px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.mine__best dd {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mine__best small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.mine__rest {
+  margin-top: 12px !important;
+}
+
+.mine__rest div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.mine__rest dt {
+  font-size: 15px;
+}
+
+.mine__rest dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mine__log {
+  grid-area: log;
+}
+
+.mine__log table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  border-top: 3px solid var(--c-ink);
+}
+
+.mine__log :is(th, td) {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--c-hair);
+  text-align: left;
+  vertical-align: top;
+}
+
+.mine__log th {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.mine__log :is(th, td):nth-child(n + 4) {
+  padding-right: 0;
+  padding-left: 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mine__log td:first-child {
+  white-space: nowrap;
+}
+
+.mine__log small {
+  display: block;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mine__log :is([data-hit], [data-best]) {
+  font-weight: 700;
+}
+
+.mine__log small {
+  font-weight: 400;
+}
+
+.mine__key {
+  margin: 10px 0 6px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mine__move {
+  grid-area: move;
+}
+
+.mine__move > p {
+  max-width: 68ch;
+  margin-top: 8px;
+  line-height: 1.45;
+}
+
+.mine__out,
+.mine__in {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 480px;
+  margin-top: 20px;
+}
+
+.mine__out .daily__throw {
+  width: 100%;
+}
+
+.mine__in label {
+  font-weight: 700;
+}
+
+.mine__move textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--c-paper);
+  border: 1px solid var(--c-ink);
+  border-radius: 0;
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.mine__move [data-bad] {
+  color: var(--c-seam);
+}
+
+@media (max-width: 1080px) {
+  .mine {
+    display: block;
+  }
+
+  .mine > * + * {
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .mine__head {
+    padding-top: 14px;
+  }
+
+  .mine__head h1 {
+    font-size: 28px;
+  }
+
+  .mine__race strong {
+    font-size: 48px;
+  }
+
+  .mine__race h2 {
+    font-size: 22px;
+  }
+
+  .mine__line {
+    margin-right: calc(-1 * var(--gutter));
+    margin-left: calc(-1 * var(--gutter));
+    padding: 20px var(--gutter);
+  }
+
+  .mine__log :is(th, td) {
+    padding-right: 8px;
+    font-size: 15px;
+  }
+
+  .mine__log :is(th, td):nth-child(n + 4) {
+    padding-right: 0;
   }
 }

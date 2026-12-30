@@ -11,6 +11,7 @@
    surface the connection state so the UI can say so.
 --------------------------------------------------------------------------- */
 
+import { prepareDaily } from './daily.js';
 import { prepareLeague } from './pitchCalling.js';
 import { prepareRuns } from './runPrevention.js';
 import { prepareScoring } from './runScoring.js';
@@ -305,11 +306,109 @@ export function loadPitchCalling() {
   return pitchCalling;
 }
 
-async function getLeague() {
-  const res = await fetch('/data/pitch_league.json');
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-  return prepareLeague(await res.json());
+/** On a development server, or a copy of the site on the home network: what is only for trying things out shows. */
+export const IN_THE_LAB = Boolean(import.meta.env?.DEV) || /^(localhost$|127\.|10\.|192\.168\.)/.test(globalThis.location?.hostname ?? '');
+
+// Another day's, in the lab: /daily?day=2027-01-09. Read before the app tidies the address, and the server has to allow it too.
+const dayAsked = IN_THE_LAB ? new URLSearchParams(globalThis.location?.search).get('day') : null;
+const dayPath = (path) => (dayAsked ? `${path}?day=${encodeURIComponent(dayAsked)}` : path);
+
+/**
+ * Today's at-bat: loadBatting()'s, and `{ date, number, moment, endsAt }`. Asked for
+ * again once the day is over.
+ */
+let today = null;
+export function loadToday() {
+  if (today?.endsAt <= Date.now()) today = null;
+  if (!today) {
+    const mine = Promise.all([getJSON(dayPath('/daily')), loadBatting()])
+      .then(([{ secondsLeft, ...day }, board]) => {
+        mine.endsAt = Date.now() + secondsLeft * 1000;
+        return { ...board, ...day, endsAt: mine.endsAt };
+      })
+      .catch((err) => {
+        today = null;
+        throw err;
+      });
+    today = mine;
+  }
+  return today;
 }
+
+/** Who and which game each day so far was, by date: `{ batter, pitcher, stage, league, game, home, away }`. */
+export const loadPastDays = () => getJSON(dayPath('/daily/past')).then(({ days }) => days);
+
+/**
+ * The day's at-bat to call: `{ date, atBat, endsAt, tables, league, pitcher, batter }`, the
+ * men being their rows on the Pitch Caller's list. Asked for again once the day is over.
+ */
+let daily = null;
+let dailyBoard = null;
+
+export function loadCallingDay() {
+  if (daily?.endsAt <= Date.now()) daily = null;
+  if (!daily) {
+    const mine = Promise.all([getJSON(dayPath('/daily/calling')), loadDailyBoard()])
+      .then(([day, { league, pitchers, batters, tables, skills }]) => {
+        const club = (p) => p.team ?? p.club;
+        const named = (at) => ({ atBat: at, pitcher: pitchers.find((p) => p.id === at.pitcher), batter: batters.find((p) => p.id === at.batter) });
+        // Two men who have ended up on one club cannot meet, so a spare day stands in.
+        const today = [day.atBat, ...day.spares].map(named).find(({ pitcher, batter }) => pitcher && batter && club(pitcher) !== club(batter));
+        if (!today) throw new Error('nobody to pitch to today');
+        mine.endsAt = Date.now() + day.secondsLeft * 1000;
+        return { ...today, date: day.date, endsAt: mine.endsAt, league, tables, skills };
+      })
+      .catch((err) => {
+        daily = null;
+        throw err;
+      });
+    daily = mine;
+  }
+  return daily;
+}
+
+/** Everyone there is to pitch to, the league's odds, and the daily at-bat's own tables: the Pitch Caller's board and `{ tables, skills }`. */
+export function loadDailyBoard() {
+  dailyBoard ??= Promise.all([loadPitchCalling(), getData('daily_tables'), getData('daily_skill')])
+    .then(([board, tables, skills]) => ({ ...board, tables: prepareDaily(tables), skills }))
+    .catch((err) => {
+      dailyBoard = null;
+      throw err;
+    });
+  return dailyBoard;
+}
+
+/** What batting practice needs: loadDailyBoard()'s, and `table`, what each batted ball usually is. */
+let batting = null;
+export function loadBatting() {
+  batting ??= Promise.all([loadDailyBoard(), getData('batted')])
+    .then(([board, table]) => ({ ...board, table }))
+    .catch((err) => {
+      batting = null;
+      throw err;
+    });
+  return batting;
+}
+
+/** What going through all the real moments needs: loadBatting()'s, and `moments`, the bank of them. In the lab only. */
+let moments = null;
+export function loadMoments() {
+  moments ??= Promise.all([loadBatting(), getJSON('/moments')])
+    .then(([board, bank]) => ({ ...board, moments: bank }))
+    .catch((err) => {
+      moments = null;
+      throw err;
+    });
+  return moments;
+}
+
+async function getData(name) {
+  const res = await fetch(`/data/${name}.json`);
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+const getLeague = async () => prepareLeague(await getData('pitch_league'));
 
 /** One man's part of it, kept once fetched. `kind` is 'pitcher' or 'batter'. */
 const pitchMen = new Map();

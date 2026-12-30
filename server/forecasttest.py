@@ -648,4 +648,38 @@ one = pc.board({"669373": {"fullName": "Tarik Skubal", "primaryNumber": "29"}, "
 assert one["batters"] == [] and [(p["name"], p["team"], p["throws"]) for p in one["pitchers"]] == [("Tarik Skubal", "NYM", "L")]
 print("calling pitches: a man's own file, and who is on the list OK")
 
+# --- the daily, and the pitch-calling one ------------------------------------------------------------------------
+from datetime import datetime, timedelta, timezone
+
+import daily
+
+days = daily._file()["days"]
+assert list(days) == sorted(days) and len(days) >= 28, "in order, and enough of them"
+for day, at_bat in [*days.items(), *(("spare", s) for s in daily._file()["spares"])]:
+    assert pc.man("pitcher", int(at_bat["pitcher"])) and pc.man("batter", int(at_bat["batter"])), f"{day}: both men have odds"
+    assert 5 <= at_bat["inning"] <= 9 and 0 <= at_bat["bases"] <= 7 and 0 <= at_bat["outs"] <= 2 and -1 <= at_bat["lead"] <= 3, day
+    assert not (at_bat["inning"] == 9 and at_bat["lead"] < 0), f"{day}: something to save"
+# 11:30 at night here is already tomorrow in London.
+late = daily.today(datetime(2027, 1, 6, 3, 30, tzinfo=timezone.utc))
+assert late["date"] == "2027-01-05" and late["secondsLeft"] == 1800 and late["atBat"] == days["2027-01-05"]
+assert daily.on("2031-01-01")["atBat"] in days.values() and len(daily.on("2031-01-01")["spares"]) == 3, "it never runs out"
+print("the pitch-calling daily: every day has two men and a situation, and changes at midnight OK")
+
+import moments
+
+start, order = moments._days()
+assert len(order) == len(moments.bank()) == len({m["id"] for m in order}) >= 300, "every moment has one day"
+for m in order:
+    assert pc.man("pitcher", m["pitcher"]["id"]) and pc.man("batter", m["batter"]["id"]), f"{m['id']}: both men have odds"
+first = moments.on(start.isoformat())
+assert first["number"] == 1 and first["moment"] is order[0]
+after = datetime(start.year, start.month, start.day, 3, 59, tzinfo=timezone.utc) + timedelta(days=1)  # 11:59 that night in New York
+assert moments.today(after) == {**first, "secondsLeft": 60}
+assert moments.today(after + timedelta(minutes=1)) == {"date": str(start + timedelta(days=1)), "number": 2, "moment": order[1], "secondsLeft": 86400}
+so_far = moments.past(str(start + timedelta(days=1)))
+assert list(so_far) == [str(start), str(start + timedelta(days=1))] and so_far[str(start)]["batter"] == order[0]["batter"]["name"], "no day that has not come"
+assert all("real" not in d for d in so_far.values()) and moments.past(str(start - timedelta(days=1))) == {}
+assert moments.on(str(start + timedelta(days=len(order))))["moment"] is order[0], "it never runs out"
+print("the daily: a real moment for each day, both men have odds, and it changes at midnight OK")
+
 print("\nAll assertions passed.")

@@ -12,13 +12,14 @@ const NAV = [
   { id: 'games', label: 'Games' },
   { id: 'stats', label: 'Stats' }, // Player stats, Team stats, Projections
   { id: 'whatif', label: 'Tools' },
+  { id: 'daily', label: 'Daily' },
   { id: 'settings', label: 'Settings' },
 ];
 
 // Screens reached from another screen rather than from the nav. They keep
 // their parent's tab lit, so the header still says where you are instead of
 // going blank on a page that has no tab of its own.
-const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats', whatifabout: 'whatif', whatifruns: 'whatif', whatifrunsabout: 'whatif', whatifscoring: 'whatif', whatifscoringabout: 'whatif', whatifpitching: 'whatif', whatifpitchingabout: 'whatif' };
+const NAV_PARENT = { leaderboard: 'home', players: 'stats', ratings: 'stats', projections: 'stats', whatifabout: 'whatif', whatifruns: 'whatif', whatifrunsabout: 'whatif', whatifscoring: 'whatif', whatifscoringabout: 'whatif', whatifpitching: 'whatif', whatifpitchingabout: 'whatif', dailystats: 'daily', dailycalling: 'daily', dailypractice: 'daily', dailybatting: 'daily', dailymoment: 'daily' };
 
 // What is under Tools. Each has a page of its own on how it works.
 const TOOLS = [

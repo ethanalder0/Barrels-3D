@@ -8,20 +8,21 @@ import { contactVariantFor, playContact } from '../audio/crack.js';
  * (replay/index.js), and a page that opens over it must not take it away.
  *
  * `settings` are read once, when it starts. `setUp(engine)` runs then too, for
- * whatever this page wants different; `keys` is attach()'s.
+ * whatever this page wants different; `keys` is attach()'s; `barrel` is the exit
+ * velocity the crack of the bat starts at, when it is not crack.js's own.
  *
  * Returns { engineRef, status }: 'off', 'ready' or 'failed' (no WebGL).
  */
-export function useReplayEngine(mountRef, { on = true, settings, setUp, keys = true }) {
+export function useReplayEngine(mountRef, { on = true, settings, setUp, keys = true, barrel }) {
   const engineRef = useRef(null);
   const [status, setStatus] = useState('off');
   const soundRef = useRef(true);
   soundRef.current = settings.sound !== false;
-  const initial = useRef({ settings, setUp, keys });
+  const initial = useRef({ settings, setUp, keys, barrel });
 
   useEffect(() => {
     if (!on) return undefined;
-    const { settings: look, setUp: also, keys: listen } = initial.current;
+    const { settings: look, setUp: also, keys: listen, barrel: crackAt } = initial.current;
     let engine;
     try {
       engine = createEngine();
@@ -45,7 +46,7 @@ export function useReplayEngine(mountRef, { on = true, settings, setUp, keys = t
       cancel?.();
       cancel = null;
       if (!cue || !soundRef.current) return;
-      cancel = playContact(contactVariantFor({ exitVelo: cue.exitVelo, isFoul: cue.isFoul }), { delay: cue.delay });
+      cancel = playContact(contactVariantFor({ exitVelo: cue.exitVelo, isFoul: cue.isFoul, barrel: crackAt }), { delay: cue.delay });
     });
 
     engineRef.current = engine;

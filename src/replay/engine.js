@@ -19,7 +19,7 @@ import { createBall } from './ball/ball.js';
 import { createSky } from './sky/sky.js';
 import { PITCH_VELOCITY } from './tuning.js';
 import { sampleAt } from './ball/trajectory.js';
-import { buildPlay, isAwaitingDetail, playKey } from './play.js';
+import { buildPlay, isAwaitingDetail, playKey, withSwing } from './play.js';
 import { CLIPS, MOMENT, batterStance, pitcherStance, createPlayers } from './player/player.js';
 import { skinFor } from './player/skinTones.js';
 
@@ -126,9 +126,33 @@ function rateAt(path, t) {
   /* Slow all the way to the plate whether or not it was hit: a called strike
      is watched for the break, and the break is in the last few feet. */
   const anchor = path.contactTime ?? path.crossingTime;
-  if (anchor == null || t < anchor) return PITCH_RATE;
+  const pitched = path.pitchRate ?? PITCH_RATE;
+  if (anchor == null || t < anchor) return pitched;
   const u = clamp((t - anchor) / RATE_RECOVERY, 0, 1);
-  return PITCH_RATE + (1 - PITCH_RATE) * smoothstep(u);
+  return pitched + (1 - pitched) * smoothstep(u);
+}
+
+/* ---------------------------------------------------------------------------
+   A MAN AT THE PLATE — batting practice, where whoever is watching swings.
+   ---------------------------------------------------------------------------
+   A hitter gets ready for every pitch and then decides. So he loads with this
+   one as if he will hit it, gets as far as COCKED seconds before the clip's own
+   contact, and waits there. If a swing comes, the rest of the clip is fitted
+   between the press and the bat getting to the ball. If none does, he lets the
+   pitch go and goes back to his stance.
+--------------------------------------------------------------------------- */
+const COCKED = 0.17; // s of the clip still to come when he is ready to go
+const LET_GO = 0.12; // s after the pitch is by him that he stands back up
+
+/** Where the swing clip is at `t` on the play's clock, or null for his stance. */
+function swingClipAt(path, t, contact) {
+  const { lead, pressed, at } = path.atPlate;
+  const loading = (now) => contact - COCKED + Math.min(0, now - (path.crossingTime - lead));
+  if (pressed == null) return t > path.crossingTime + LET_GO ? null : loading(t);
+  if (t >= at) return contact + (t - at);
+  if (t <= pressed) return loading(t);
+  const from = loading(pressed);
+  return from + ((contact - from) * (t - pressed)) / (at - pressed);
 }
 
 /**
@@ -405,6 +429,10 @@ export function createEngine() {
      line. A lefty gets batter_hit_lefty instead: the same swing, stopped before
      the run. So does every foul, from either side: nobody runs on a foul. */
   function chooseBatterClip(atBat, solved) {
+    // One swing whatever comes of it, so nothing jumps when he goes: these two are the same until the run.
+    if (solved?.atPlate) {
+      return solved.ball && !batterStance(atBat?.batSide).mirror ? CLIPS.batterHit : CLIPS.batterHitLefty;
+    }
     const swing = solved?.swing ?? null;
     const mirrored = batterStance(atBat?.batSide).mirror;
     if (solved?.contactTime != null && !solved.foul) {
@@ -465,8 +493,8 @@ export function createEngine() {
        a swing at nothing. */
     const contact = path.contactTime ?? path.crossingTime ?? path.releaseTime;
     const swing = MOMENT[batterClip] ?? 0;
-    const t = swing + (playhead - contact);
-    if (batterClip === CLIPS.batterIdle || t < 0) {
+    const t = path.atPlate ? swingClipAt(path, playhead, swing) : swing + (playhead - contact);
+    if (batterClip === CLIPS.batterIdle || t == null || t < 0) {
       players.batter.play(CLIPS.batterIdle);
       players.batter.update(dt);
       return;
@@ -1003,6 +1031,30 @@ export function createEngine() {
     emitMoment();
   }
 
+  /**
+   * The moment on the play's clock at `stamp`, an input event's timeStamp. A press
+   * lands between two frames, and a frame is a long time to a hitter. Null when
+   * nothing is playing.
+   */
+  function clockAt(stamp) {
+    if (!path || phase !== 'play') return null;
+    const since = clamp((stamp - last) / 1000, -MAX_STEP, MAX_STEP);
+    return playhead + since * rateAt(path, playhead);
+  }
+
+  /** Swing at the pitch in the air: play.js withSwing()'s `swing`. */
+  function swing(how) {
+    if (!path?.atPlate || path.atPlate.pressed != null) return;
+    path = withSwing(path, how);
+    ball.setPath(path);
+    batterClip = chooseBatterClip(loadedAtBat, path);
+    ball.update(playhead, camera);
+    updateBallVisibility();
+    if (path.contactTime != null) cueContact();
+    emit();
+    emitMoment();
+  }
+
   /** Cut the play short and go back to waiting. */
   function settle() {
     if (phase === 'idle') return;
@@ -1201,6 +1253,8 @@ export function createEngine() {
     play,
     pause,
     seek,
+    clockAt,
+    swing,
     settle,
     status,
     subscribe,

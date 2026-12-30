@@ -22,7 +22,12 @@
     "selftest:starter": "node src/data/starterOdds.selftest.js",
     "selftest:runs": "node src/data/runPrevention.selftest.js",
     "selftest:scoring": "node src/data/runScoring.selftest.js",
-    "selftest:pitching": "node src/data/pitchCalling.selftest.js"
+    "selftest:pitching": "node src/data/pitchCalling.selftest.js",
+    "selftest:daily": "node src/data/daily.selftest.js",
+    "selftest:batting": "node src/data/batting.selftest.js",
+    "selftest:moment": "node src/data/moment.selftest.js",
+    "selftest:today": "node src/data/today.selftest.js",
+    "selftest:dailystats": "node src/data/dailyStats.selftest.js"
   },
   "dependencies": {
     "@fontsource-variable/besley": "^5.3.1",

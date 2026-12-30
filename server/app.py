@@ -32,6 +32,12 @@ backend stays `python server/app.py` with no extra install.
     GET /api/what-if/pitching/pitcher/<personId>
     GET /api/what-if/pitching/batter/<personId>
                                         what the page needs to work one man's odds out
+    GET /api/daily                      today's at-bat, a real one from a big game,
+                                        its number and the seconds until the next
+                                        (?day=YYYY-MM-DD, on a development server)
+    GET /api/daily/past                 who and which game every day so far was
+    GET /api/daily/calling              the same for the game where you call the pitches
+    GET /api/moments                    every real one (on a development server only)
     GET /api/player/<personId>          one player card: bio, season line,
                                         percentile ability ratings, season
                                         Statcast, and a pitcher's arsenal
@@ -73,6 +79,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import bouncebacks as bouncebacks_mod
+import daily
 import forecast as forecast_mod
 import forecast_board as forecast_board_mod
 import forecast_pitching as forecast_pitching_mod
@@ -82,6 +89,7 @@ import home_runs
 import leaders as leaders_mod
 import live_standings
 import mlb_api
+import moments
 import pitch_calling
 import pitcher_strikeouts
 import planned_positions
@@ -1073,6 +1081,23 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "this is unavailable right now"}, status=503,
                                       headers={"Retry-After": "60"})
                 return self._json({"building": True}, status=202, headers={"Retry-After": "3"})
+
+            # The real moment of the day, and the pitch-calling game nothing links to.
+            if path in ("/api/daily", "/api/daily/calling"):
+                game = moments if path == "/api/daily" else daily
+                asked = (query.get("day") or [""])[0]
+                if ALLOW_AS_OF and _DATE.match(asked):
+                    return self._json({**game.on(asked), "secondsLeft": 86400})
+                return self._json(game.today())
+
+            if path == "/api/daily/past":
+                asked = (query.get("day") or [""])[0]
+                upto = asked if ALLOW_AS_OF and _DATE.match(asked) else daily.clock()[0]
+                return self._json({"days": moments.past(upto)})
+
+            # Every moment there is, for trying them out: on the live site it would give the days away.
+            if path == "/api/moments" and ALLOW_AS_OF:
+                return self._json(moments.bank())
 
             # /api/what-if/pitching/pitcher/<id> and /batter/<id>
             if path.startswith("/api/what-if/pitching/"):

@@ -24,7 +24,7 @@
 --------------------------------------------------------------------------- */
 
 import { ballParamsFromAtBat } from './ball/fromAtBat.js';
-import { solveTrajectory } from './ball/trajectory.js';
+import { sampleAt, solveTrajectory } from './ball/trajectory.js';
 import { foulBack } from './ball/foul.js';
 import { solvePitch, pitchParams } from './pitch/trajectory.js';
 import { FINISH_TAIL, WINDUP_LEAD_IN } from './tuning.js';
@@ -264,5 +264,51 @@ export function buildPlay(
     spinRpm: ball?.spinRpm ?? pitch?.spinRpm ?? 0,
     mode: ball?.mode ?? (foul ? 'foul' : 'pitch'),
     solved: ball ? ball.solved : (pitch?.error ?? 0) < 0.05,
+    /* Batting practice only: how fast this pitch comes in, and that the man
+       at the plate has not decided yet (see withSwing). */
+    pitchRate: atBat.pitchRate ?? null,
+    atPlate: atBat.atPlate ? { lead: atBat.atPlate.lead, pressed: null } : null,
+  };
+}
+
+/**
+ * The same pitch, swung at. `path` was built with nobody swinging; `at` is when
+ * the bat gets to the ball and `pressed` when the swing began, both on the play's
+ * clock. `flight` is where the ball goes from there (solveTrajectory's or
+ * foulBack's), or null for a miss, which leaves the pitch as it was.
+ */
+export function withSwing(path, { pressed, at, flight = null, foul = false }) {
+  const atPlate = { ...path.atPlate, pressed, at };
+  if (!flight) return { ...path, swing: 'miss', atPlate };
+  const met = sampleAt(path, at);
+  const samples = [
+    ...path.samples.filter((s) => s.t < at),
+    { t: at, x: met.x, y: met.y, z: met.z },
+    ...flight.samples.filter((s) => s.t > 0).map((s) => ({ t: at + s.t, x: s.x, y: s.y, z: s.z })),
+  ];
+  const end = samples[samples.length - 1];
+  const ball = foul ? null : flight;
+  return {
+    ...path,
+    samples,
+    duration: end.t + FINISH_TAIL,
+    contactTime: at,
+    ball,
+    foul,
+    vanishTime: foul ? end.t : null,
+    swing: foul ? 'foul' : 'inplay',
+    tracked: ball?.tracked ?? null,
+    exitVelo: flight.exitVelo ?? null,
+    trackedDistance: ball?.trackedDistance ?? null,
+    carry: ball?.carry ?? null,
+    apexHeight: ball?.apexHeight ?? null,
+    hangTime: ball ? at + ball.hangTime : null,
+    gone: !!ball?.gone,
+    rollDistance: ball?.rollDistance ?? 0,
+    endDistance: ball?.endDistance ?? null,
+    endHeight: end.y,
+    spinRpm: flight.spinRpm ?? path.spinRpm,
+    mode: foul ? 'foul' : flight.mode,
+    atPlate,
   };
 }

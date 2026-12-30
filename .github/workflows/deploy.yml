@@ -66,6 +66,11 @@ jobs:
           npm run selftest:runs
           npm run selftest:scoring
           npm run selftest:pitching
+          npm run selftest:daily
+          npm run selftest:batting
+          npm run selftest:moment
+          npm run selftest:today
+          npm run selftest:dailystats
           pip install -r server/requirements.txt
           python server/selftest.py
           python server/ratingstest.py

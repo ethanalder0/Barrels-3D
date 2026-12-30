@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 import { loadPitchCalling, loadPitchMan } from '../data/liveClient.js';
 import {
-  FIRST_PITCH, PITCH_NAMES, across, battedBall, countOf, createMatchup, endOf, inZone, lines, offGround, placeOf, planFrom, replayOf,
+  FIRST_PITCH, PITCH_NAMES, across, battedBall, countOf, createMatchup, endOf, lines, placeOf, planFrom, replayOf,
 } from '../data/pitchCalling.js';
 import { lastName } from '../data/runPrevention.js';
 import { teamFor } from '../data/teamStyle.js';
@@ -10,8 +10,8 @@ import { useReplayEngine } from '../hooks/useReplayEngine.js';
 import { prefersReducedMotion } from '../hooks/useDialog.js';
 import { parkFor } from '../replay/field/park.js';
 import { useBoard } from '../components/Builder.jsx';
-import PlayerSearch from '../components/PlayerSearch.jsx';
-import TeamLogo from '../components/TeamLogo.jsx';
+import Men from '../components/Men.jsx';
+import PlateMarks from '../components/PlateMarks.jsx';
 import { IconClose } from '../components/Icons.jsx';
 
 /* ---------------------------------------------------------------------------
@@ -30,11 +30,9 @@ import { IconClose } from '../components/Icons.jsx';
 --------------------------------------------------------------------------- */
 
 const OPENS_WITH = { pitcher: '669373', batter: '592450' }; // Skubal and Judge
-const PLATE_FRONT = -17 / 12; // where the front of the plate is, along the engine's z
 const LOOK_AGAIN = 1100; // milliseconds a pitch that settles nothing is left up for
 const SEEN = { ground_ball: 1600, line_drive: 900 }; // and a ball in play is watched this long after it comes down, before it is called
 const EVEN = 0.005; // runs: closer than this is closer than the odds can tell
-const STEP = 0.05; // of the plate and the zone, for an arrow key
 
 const SAID = { ball: 'Ball', called: 'Called strike', whiff: 'Swing and miss', foul: 'Foul', hbp: 'Hit by pitch' };
 const pct = (p) => `${(p * 100).toFixed(p > 0 && p < 0.01 ? 1 : 0)}%`;
@@ -68,28 +66,11 @@ export default function PitchCallingScreen() {
   const ready = men.pitcher && men.pitcher.id === pitcher?.id && men.batter.id === batter?.id;
   const matchup = useMemo(() => (ready ? createMatchup(data.league, men.pitcher, men.batter) : null), [ready, men, data]);
 
-  const line = (p, does) => {
-    if (!p) return null;
-    const club = p.team ? `${teamFor(p.team)?.name ?? p.team}${p.minors ? ' minors' : ''}` : data.clubsKnown ? 'Free agent' : teamFor(p.club)?.name;
-    return <><span>{club}, </span>{does}</>;
-  };
-  const side = (hand) => (hand === 'L' ? 'left' : 'right');
-  const bats = batter && (batter.bats[pitcher.throws] ?? Object.values(batter.bats)[0]);
-
   return (
     <div className="pcall">
       <header className="pcall__head">
         <h1>How would you pitch to him?</h1>
-        <div className="pcall__men">
-          <Man
-            who="pitcher" man={pitcher} line={pitcher && line(pitcher, `throws ${side(pitcher.throws)}`)} players={data?.pitchers}
-            onPick={(id) => actions.setPitching({ pitcher: id, batter: batter.id })}
-          />
-          <Man
-            who="hitter" man={batter} line={batter && line(batter, `bats ${side(bats)}`)} players={data?.batters}
-            onPick={(id) => actions.setPitching({ pitcher: pitcher.id, batter: id })}
-          />
-        </div>
+        <Men board={data} pitcher={pitcher} batter={batter} onPick={actions.setPitching} />
       </header>
       {failed || lost ? (
         <div className="whatif__failed pcall__failed" role="alert">
@@ -104,47 +85,6 @@ export default function PitchCallingScreen() {
         {batter && ` A ball in play is one ${lastName(batter.name)} really hit.`}{' '}
         <button type="button" className="board__more" onClick={() => actions.navigate('whatifpitchingabout')}>How the odds work</button>
       </p>
-    </div>
-  );
-}
-
-/** One of the two men, and the search that changes him. */
-function Man({ who, man, line, players, onPick }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const close = () => {
-    setOpen(false);
-    ref.current?.querySelector('.pcall__man')?.focus({ preventScroll: true });
-  };
-  useEffect(() => {
-    if (open) ref.current?.querySelector('input')?.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return undefined;
-    const away = (e) => !ref.current?.contains(e.target) && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
-
-  return (
-    <div className="pcall__who" ref={ref} onKeyDown={(e) => e.key === 'Escape' && open && close()}>
-      <button type="button" className="pcall__man" aria-expanded={open} disabled={!man} onClick={() => setOpen(!open)}>
-        {man && <TeamLogo abbr={man.team ?? man.club} size={34} />}
-        <span>
-          <b>{man?.name ?? `Getting the ${who}s`}</b>
-          <small>{line}</small>
-        </span>
-        <em>Change</em>
-      </button>
-      {open && (
-        <div className="pcall__find">
-          <PlayerSearch
-            variant="page" label={`Search ${who}s`} placeholder={`Search ${who}s`} players={players}
-            none={`No ${who} by that name with enough pitches to go on.`}
-            onPick={(id) => { close(); onPick(id); }}
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -316,7 +256,7 @@ function Stage({ league, matchup, pitcher, batter }) {
         {/* The engine's own. React never renders into it. */}
         <div className="pcall__mount" ref={mountRef} />
         {status === 'failed' && <p className="pcall__flat">This browser could not start the 3D view, so the pitches are only marked here.</p>}
-        <Marks
+        <PlateMarks
           engineRef={engineRef} status={status} mountRef={mountRef} matchup={matchup} league={league} on={aiming || (over && status === 'failed')}
           call={aiming ? call : null} thrown={focus ? [] : thrown} onMove={(target) => setCall({ type: call.type, target })}
         />
@@ -428,137 +368,6 @@ function Ended({ pitch, thrown }) {
         ))}
       </ol>
     </div>
-  );
-}
-
-/* --- the target, over the picture ------------------------------------------------- */
-
-/** Where the camera puts a point on the front of the plate: { w, h, to(x, y), from(px, py) }, feet to pixels and back. */
-function lensOf(m, w, h) {
-  const row = (i) => [m[i], m[i + 4], m[i + 8] * PLATE_FRONT + m[i + 12]];
-  const [rx, ry, rw] = [row(0), row(1), row(3)];
-  const dot = (r, x, y) => r[0] * x + r[1] * y + r[2];
-  return {
-    w, h,
-    to: (x, y) => {
-      const d = dot(rw, x, y);
-      return [((dot(rx, x, y) / d + 1) / 2) * w, ((1 - dot(ry, x, y) / d) / 2) * h];
-    },
-    from: (px, py) => {
-      const [u, v] = [(px / w) * 2 - 1, 1 - (py / h) * 2];
-      const [a, b] = [rx.map((c, i) => c - u * rw[i]), ry.map((c, i) => c - v * rw[i])];
-      const det = a[0] * b[1] - a[1] * b[0];
-      return [(a[1] * b[2] - a[2] * b[1]) / det, (a[2] * b[0] - a[0] * b[2]) / det];
-    },
-  };
-}
-
-/** The same with no camera: the plate flat on, for a browser that cannot draw the rest. */
-const flatLens = (w, h) => {
-  const k = h / 5.6;
-  return { w, h, flat: true, to: (x, y) => [w / 2 + x * k, h / 2 - (y - 2.6) * k], from: (px, py) => [(px - w / 2) / k, 2.6 - (py - h / 2) / k] };
-};
-
-function useLens(engineRef, status, mountRef, on) {
-  const [lens, setLens] = useState(null);
-  useEffect(() => {
-    if (!on || status === 'off') return undefined;
-    let frame = 0;
-    let was = '';
-    const look = () => {
-      frame = requestAnimationFrame(look);
-      const { clientWidth: w, clientHeight: h } = mountRef.current;
-      const camera = engineRef.current?.camera;
-      const m = camera?.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements;
-      const is = [w, h, ...(m ?? [])].map((v) => v.toFixed(4)).join();
-      if (is === was || !w) return;
-      was = is;
-      setLens(m ? lensOf(m, w, h) : flatLens(w, h));
-    };
-    look();
-    return () => cancelAnimationFrame(frame);
-  }, [engineRef, status, mountRef, on]);
-  return on ? lens : null;
-}
-
-function Marks({ engineRef, status, mountRef, matchup, league, on, call, thrown, onMove }) {
-  const lens = useLens(engineRef, status, mountRef, on);
-  const held = useRef(null);
-  if (!lens || !matchup) return null;
-
-  const spot = ({ x, z }) => lens.to(across(matchup, x), offGround(matchup, z));
-  const [low, high] = matchup.batter.zone;
-  const feet = lens.to(0.5, low)[0] - lens.to(-0.5, low)[0]; // pixels to a foot
-  const r = clamp(feet * 0.12, 9, 17);
-  const { target, type } = call ?? {};
-  const [cx, cy] = target ? spot(target) : [];
-  const ring = call && matchup.ring(type);
-
-  const moveTo = (px, py) => {
-    const [x, y] = lens.from(px, py);
-    onMove({
-      x: clamp(across(matchup, x), league.x[0], league.x[league.nx - 1]),
-      z: clamp(inZone(matchup, y), league.z[0], league.z[league.nz - 1]),
-    });
-  };
-  const inside = (e) => {
-    const box = mountRef.current.getBoundingClientRect();
-    return [e.clientX - box.left, e.clientY - box.top];
-  };
-  const onKeyDown = (e) => {
-    const [dx, dz] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key] ?? [];
-    if (dx === undefined) return;
-    e.preventDefault();
-    onMove({
-      x: clamp(target.x + across(matchup, dx) * STEP, league.x[0], league.x[league.nx - 1]),
-      z: clamp(target.z + dz * STEP, league.z[0], league.z[league.nz - 1]),
-    });
-  };
-  const zone = lens.flat && [lens.to(-0.708, high), lens.to(0.708, low)];
-
-  return (
-    <>
-      <svg
-        className="pcall__marks" viewBox={`0 0 ${lens.w} ${lens.h}`} aria-hidden="true" data-aim={call ? '' : undefined}
-        onClick={(e) => call && moveTo(...inside(e))}
-      >
-        {zone && <rect className="pcall__flatzone" x={zone[0][0]} y={zone[0][1]} width={zone[1][0] - zone[0][0]} height={zone[1][1] - zone[0][1]} />}
-        {thrown.map((p, i) => {
-          const [x, y] = spot(p.at);
-          return (
-            <g key={p.id} data-pitch={p.code}>
-              <circle cx={x} cy={y} r={r} />
-              <text x={x} y={y + r * 0.36} style={{ fontSize: r * 1.05 }}>{i + 1}</text>
-            </g>
-          );
-        })}
-        {call && (
-          <>
-            <ellipse className="pcall__ring" cx={cx} cy={cy} rx={ring[0] * feet} ry={ring[1] * (high - low) * feet} />
-            <path className="pcall__cross" d={`M${cx - r} ${cy}h${2 * r}M${cx} ${cy - r}v${2 * r}`} />
-          </>
-        )}
-      </svg>
-      {call && (
-        <button
-          type="button" className="pcall__target" style={{ left: cx, top: cy }}
-          aria-label={`Target: ${PITCH_NAMES[matchup.types[type]]} ${placeOf(target)}. Arrow keys move it.`}
-          onKeyDown={onKeyDown}
-          onPointerDown={(e) => {
-            const [x, y] = inside(e);
-            held.current = [cx - x, cy - y];
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (!held.current) return;
-            const [x, y] = inside(e);
-            moveTo(x + held.current[0], y + held.current[1]);
-          }}
-          onPointerUp={() => { held.current = null; }}
-          onPointerCancel={() => { held.current = null; }}
-        />
-      )}
-    </>
   );
 }
 

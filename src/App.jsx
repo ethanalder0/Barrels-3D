@@ -16,6 +16,12 @@ import RunScoringAboutScreen from './screens/RunScoringAboutScreen.jsx';
 import RunPreventionAboutScreen from './screens/RunPreventionAboutScreen.jsx';
 import PitchCallingScreen from './screens/PitchCallingScreen.jsx';
 import PitchCallingAboutScreen from './screens/PitchCallingAboutScreen.jsx';
+import MomentScreen from './screens/MomentScreen.jsx';
+import DailyScreen from './screens/DailyScreen.jsx';
+import DailyStatsScreen from './screens/DailyStatsScreen.jsx';
+import CallingDayScreen from './screens/CallingDayScreen.jsx';
+import DailyPracticeScreen from './screens/DailyPracticeScreen.jsx';
+import BattingPracticeScreen from './screens/BattingPracticeScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import AppHeader from './components/AppHeader.jsx';
 import PlayerCard from './components/PlayerCard.jsx';
@@ -37,6 +43,12 @@ const SCREENS = {
   whatifscoringabout: RunScoringAboutScreen,
   whatifpitching: PitchCallingScreen,
   whatifpitchingabout: PitchCallingAboutScreen,
+  daily: DailyScreen,
+  dailystats: DailyStatsScreen,
+  dailycalling: CallingDayScreen,
+  dailypractice: DailyPracticeScreen,
+  dailybatting: BattingPracticeScreen,
+  dailymoment: MomentScreen,
   settings: SettingsScreen,
 };
 

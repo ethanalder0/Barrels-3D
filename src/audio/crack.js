@@ -292,6 +292,16 @@ function envelope(param, { peak, attack = 0.0008, decay, at }) {
   param.exponentialRampToValueAtTime(0.0001, at + attack + decay);
 }
 
+/**
+ * Get the recordings ready to play, from a press. The first hit otherwise waits
+ * for the audio to start up, which is late when the swing is a tenth of a second
+ * from the ball.
+ */
+export function wakeSound() {
+  const ac = getContext();
+  if (ac) Object.keys(SAMPLES).forEach((variant) => ensureSample(ac, variant));
+}
+
 /* --- The hit ------------------------------------------------------------- */
 
 /**
@@ -484,12 +494,13 @@ export const CONTACT_THRESHOLDS = { barrel: 105, muffled: 90 };
  * claiming a barrel nothing measured.
  *
  * This is what the replay engine calls when it plays a hit back; the at-bat
- * payload already carries `exitVelo` (see ReplayViewport.jsx).
+ * payload already carries `exitVelo` (see ReplayViewport.jsx). `barrel` is where
+ * the crack starts, for a page with its own idea of it (batting practice).
  */
-export function contactVariantFor({ exitVelo, isFoul = false } = {}) {
+export function contactVariantFor({ exitVelo, isFoul = false, barrel = CONTACT_THRESHOLDS.barrel } = {}) {
   if (exitVelo == null) return isFoul ? 'miffed' : 'muffled';
-  if (isFoul) return exitVelo > CONTACT_THRESHOLDS.barrel ? 'muffled' : 'miffed';
-  if (exitVelo > CONTACT_THRESHOLDS.barrel) return 'barrel';
+  if (isFoul) return exitVelo > barrel ? 'muffled' : 'miffed';
+  if (exitVelo > barrel) return 'barrel';
   if (exitVelo > CONTACT_THRESHOLDS.muffled) return 'muffled';
   return 'miffed';
 }

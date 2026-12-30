@@ -29,6 +29,12 @@
      /tools/pitches?pitcher=669373&batter=592450
                                         an at-bat between two men, called by you
      /tools/lineup/how               ... how those runs are worked out
+     /daily                          today's at-bat, a real one, the same for everyone
+     /daily/stats                    your line in it so far, out of this browser
+     /daily/calling                  the daily where you call the pitches instead
+     /daily/practice                 ... and any number of others, for practice
+     /daily/batting                  batting practice: his pitches, and you swing
+     /daily/moment                   ... in a real at-bat, from the biggest there have been
      /settings
      ...&player=669257                  any of these with a player card open
 
@@ -65,6 +71,12 @@ const PATHS = {
   whatifscoringabout: '/tools/lineup/how',
   whatifpitching: '/tools/pitches',
   whatifpitchingabout: '/tools/pitches/how',
+  daily: '/daily',
+  dailystats: '/daily/stats',
+  dailycalling: '/daily/calling',
+  dailypractice: '/daily/practice',
+  dailybatting: '/daily/batting',
+  dailymoment: '/daily/moment',
   settings: '/settings',
   leaderboard: '/leaders',
 };

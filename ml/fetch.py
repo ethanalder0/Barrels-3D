@@ -2,6 +2,7 @@
 
     python ml/fetch.py 2023
     python ml/fetch.py 2023 --start 2023-04-01 --end 2023-04-02   # a quick test
+    python ml/fetch.py 2023 --playoffs   # the postseason, for moments.py
 
 Savant's search export caps how many rows one request returns, so pybaseball
 splits the range into small date chunks. A full season is ~700k pitches and
@@ -12,6 +13,8 @@ months already on disk.
 Output, under ml/data/raw/<season>/:
 
     pitches_<season>_<MM>.parquet   every regular-season pitch, every column
+    playoffs_<season>.parquet       every postseason pitch, kept out of the models'
+                                    way by its name
 
 Everything is kept, not just balls in play: the pitch-level rows are what a
 later pitch model would train on, and filtering is cheap. prepare.py turns these
@@ -36,6 +39,27 @@ DATA = Path(__file__).resolve().parent / "data" / "raw"
 # a handful of teams), and filtering on the label is surer than getting every
 # Opening Day and makeup date right.
 SEASONS = {season: (f"{season}-03-15", f"{season}-10-05") for season in (2023, 2024, 2025, 2026)}
+
+
+PLAYOFFS = ["F", "D", "L", "W"]  # wild card, division series, championship series, World Series
+
+
+def playoffs(season: int) -> None:
+    path = DATA / str(season) / f"playoffs_{season}.parquet"
+    if path.exists():
+        print(f"{path.name}: already on disk, skipping")
+        return
+    cache.enable()
+    df = statcast(start_dt=f"{season}-09-28", end_dt=f"{season}-11-08", verbose=False)
+    df = df[df["game_type"].isin(PLAYOFFS)]
+    if df.empty:
+        print(f"{season}: no postseason pitches")
+        return
+    for col in df.columns[df.dtypes == object]:
+        df[col] = df[col].astype("string")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(path, index=False)
+    print(f"{path.name}: {len(df):,} pitches in {df['game_pk'].nunique()} games, to {df['game_date'].max()}")
 
 
 def months(start: date, end: date):
@@ -90,7 +114,11 @@ def main() -> int:
     ap.add_argument("season", type=int, choices=sorted(SEASONS))
     ap.add_argument("--start", help="YYYY-MM-DD, for a partial pull (test runs)")
     ap.add_argument("--end", help="YYYY-MM-DD")
+    ap.add_argument("--playoffs", action="store_true", help="the postseason instead")
     args = ap.parse_args()
+    if args.playoffs:
+        playoffs(args.season)
+        return 0
     fetch(args.season, args.start, args.end)
     return 0
 

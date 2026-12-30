@@ -91,6 +91,7 @@ GET /api/player/<personId>/hits    every hit he had in a season (?season=),
                                    each with the game and at-bat that replay it
 GET /api/player/<personId>/strikeouts   every strikeout he pitched in a season,
                                    the same way, with location and Stuff+
+GET /api/daily                     today's daily at-bat, spares, seconds left
 GET /api/game/<gamePk>             one snapshot, no streaming
 GET /api/stream/<gamePk>           SSE: snapshot / play / status
     ?replay=1&speed=6
@@ -130,6 +131,11 @@ data/
   statColumns.js           Player stats' stat categories: columns, formats, sorting
   playerSearch.js          player search matching, no React, no network
   seasonPlays.js           what the card's two season charts and their replays share
+  daily.js                 calling the day's pitches: grades, luck, replaying it (npm run selftest:daily)
+  batting.js               the swing, for batting practice and the daily (npm run selftest:batting)
+  moment.js                a real at-bat, what yours did to it, in words (npm run selftest:moment)
+  dailyStats.js            your line in the daily and its backup code (npm run selftest:dailystats)
+  today.js                 the daily's one try: what is kept, the record, sharing (npm run selftest:today)
   strikeZone.js            where the strikeout chart puts a pitch (npm run selftest:zone)
   parkView.js              a park seen from behind the plate, for the lineup builders
   ratingScale.js           percentiles or 20-80 grades, per browser
@@ -2535,7 +2541,181 @@ fly with his own movement and release point: `solvePitch` takes `move` and `rele
 and without them flies as it always has. The target is drawn over the picture, put
 where the engine's camera would put it. A result is held back until the ball has been
 seen to come down. A pitch picked on the plate is for that pitch; one picked in the
-Every count panel is kept for that count, until the men change.
+Every count panel is kept for that count, until the men change. The target and the
+pitch marks are `components/PlateMarks.jsx`, shared with the daily at-bat.
+
+### Calling the day's pitches
+
+`/daily/calling` (`CallingDayScreen.jsx`, `src/data/daily.js`, `server/daily.py`): one at-bat a
+day on the Pitch Caller's odds, the same for everyone, with runners, outs and a score. It was
+the daily before the real moments were, and nothing on the live site leads to it now.
+
+```
+python ml/daily_situations.py                              -> public/data/daily_tables.json
+node scripts/build_daily_skill.mjs                         -> public/data/daily_skill.json
+node scripts/build_daily.mjs --from 2026-12-29 --days 300  -> server/models/daily.json
+```
+
+**What a result is worth** is the pitching club's chance of winning after it: how
+runners move on each kind of ball in play, the runs the rest of an inning brings, and
+the inning and score. Grounders depend on the pitch, its height and both men (log loss
+on 2026: 0.6416, against 0.6895 for one rate for all), which is where a sinker earns
+its double play.
+
+**Sharper than life.** On the real odds the call hardly shows: a pitcher misses by
+about a foot, and a curveball Andrew Abbott hangs to Yordan Alvarez is a hit one time in
+five. So the daily has odds of its own (`gameOf`, handed to `createMatchup`; the Pitch
+Caller's are untouched). Pitchers miss by about half as much, less the better their
+command. A pitch over the middle (`meatOf`; a slow one is worst a little up) is missed
+less, fouled off less and hit harder, by the hitter's power and contact and the
+pitcher's stuff. That curveball is now a hit about half the time and a homer one time in
+four; to Steven Kwan it is a hit one time in four and hardly ever a homer. **The sizes
+were picked by playing it, not measured.** Skill is the site's ratings, saved in a file
+so that a day replayed from its calls comes out the same.
+
+**A grade** is the share of the other calls (25 squares for each pitch he has) that
+this one beats: Good from 75, Fair from 40. The letter is the average: A 90, B 75, C 60,
+D 45. It grades the call and not where the pitch went.
+
+**Hitters catch on.** A call is marked down for a pitch type thrown more than its share,
+the Pitch Caller's own rule, and for a square used before. Without it his usual pitch low
+and away every time grades 76, with it 45. (Down the middle every time is about 10 either
+way, sensible mixing 67, random calls 48.)
+**It is a judgment, not a measurement**, and it is only in the grade: the odds a pitch is
+thrown on do not know.
+
+**The days are chosen**, not drawn. `build_daily.mjs` keeps an at-bat only if it is a
+puzzle (its header has the rules), and picks its luck so it seldom ends on the first
+pitch, can go either way, and ends better for better calls. So how often the
+daily ends well says nothing about the odds. The score is made up. Past the last day the
+schedule starts over; rerun the builder with the back end up before then. Days before
+`--from` are kept.
+
+**No second try.** The nth pitch always gets the nth of the day's draws, and only the
+calls are kept (`barrels:daily` in localStorage), so reloading replays the same at-bat.
+The luck is sent to the page, so someone who reads it can cheat. Tomorrow's is not sent.
+Calls are kept with the day's luck, so if the days are worked out again they are dropped
+rather than played on another at-bat.
+
+**Practice** (`/daily/practice`, `DailyPracticeScreen.jsx`) is the same game against
+anyone, as often as you like, with a tally and nothing kept. Only a development server
+links to it. In development `/daily/calling?day=2027-01-08` plays another day, if the server allows it (as
+`?asOf=`: on loopback, or with `ALLOW_AS_OF=1`).
+
+### Batting practice
+
+`/daily/batting` (`BattingPracticeScreen.jsx`, `src/data/batting.js`): one pitcher, his own
+pitches one after another, and you hit. It is a tryout for a daily game from the batter's
+side, and is where the daily sends people to warm up. The hitting itself is `components/Cage.jsx`, which the real moments share.
+
+```
+ml/.venv/Scripts/python ml/batted_grid.py   -> public/data/batted.json
+npm run selftest:batting
+```
+
+**There is no luck in a swing.** Where the circle was and when the press came decide it all,
+and the same two always give the same ball (`meet`):
+
+- off the middle of the circle: softer, half as hard at the edge
+- under the ball or over it: the launch angle, 12 degrees dead center and 58 more or less at the edge
+- early or late: the direction, a foul line at 0.050 seconds, a miss past 0.110, and a little off how hard
+
+The hitter sets the ceiling (the average of his five hardest balls on file) and the size of
+the circle (his contact rating). **Those sizes were picked, not measured.** 12 degrees is
+there because a perfect swing should be a hit for anyone, and at 14 it was a lineout.
+
+**Hit or out** is the park's wall first: over it is a homer, off it on the fly is a double.
+Otherwise it is what that ball most often is, from the model behind the card's expected
+stats, asked once for every exit velocity, angle and direction and smoothed a little.
+Triples never come up, since no ball is a triple more often than not.
+
+**The pitch** is drawn from his real mix and spots in that count (`tendency`). It plays at 65%
+of real speed unless told otherwise. Timing is in real seconds whatever the speed, so
+slowing it down gives you longer to look and does not make the timing easier. "Fastballs
+down the middle" throws his four-seamer (or sinker, cutter, or hardest pitch, whichever he has
+first) to the dead middle of the zone every time, at his own speeds.
+
+**With a finger** there is no circle to move: a tap swings right where it lands, when it lands,
+and the circle shows there afterwards with the ball. It used to ride above the finger and swing
+on lifting off, which nobody would guess. With a mouse it follows the pointer and a click swings.
+
+**Between pitches** he goes back to standing on the rubber and takes his time: about 5 seconds
+from one pitch reaching the plate to the next being let go (`LOOK`, `REST` in `Cage.jsx`). A
+press cuts short watching a ball in play, never that pause.
+
+**The crack of the bat** starts at 95 mph here (`HARD`), the page's own line for a hard-hit
+ball, not at the 105 the replays use: past 105 only the best hitters' best swings ever got it.
+Step in wakes the audio up (`wakeSound`), so the first hit is on time.
+
+**The engine** is handed the pitch as one nobody swings at, with `atPlate`. The hitter loads
+with it and waits; `engine.swing()` then splices in the ball (`withSwing`, `play.js`) and fits
+the rest of his swing between the press and contact. A press is placed on the play's clock by
+its own timestamp (`clockAt`), not by the frame it was handled in. The best press is 0.1
+seconds of the pitch's time before the plate, which is how long the bat takes.
+
+### The real moments
+
+`/daily` (`DailyScreen.jsx`): one of the biggest at-bats there has been, and you have it
+instead of him. One a day, the same for everyone, and one try. `/daily/moment`
+(`MomentScreen.jsx`) goes through them all, for trying them out, and only works where the server
+gives them all away (`/api/moments`: on loopback, or with `ALLOW_AS_OF=1`). Both are
+`components/AtBat.jsx`, and the hitting is `components/Cage.jsx`, shared with batting practice,
+so a change tried there is a change here.
+
+```
+ml/.venv/Scripts/python ml/fetch.py 2026 --playoffs   -> ml/data/raw/2026/playoffs_2026.parquet
+ml/.venv/Scripts/python ml/moments.py                 -> server/models/moments.json
+node scripts/build_moment_days.mjs                    -> server/models/moment_days.json
+npm run selftest:moment
+npm run selftest:today
+npm run selftest:dailystats
+```
+
+**The bank** is 365 at-bats since 2023, by leverage: how far one moves the chance of winning,
+against an ordinary at-bat. The batter's club was tied or behind, he did not walk or bunt, and
+the Pitch Caller has both men. Leverage is then multiplied by how much the game mattered (3 for
+the World Series, 2.2 for a championship series, 1.8 for the rounds before, `STAGE`), and nobody
+is in it too often. **Those multipliers are a judgment.** Without them hardly a tenth are playoff
+at-bats.
+
+**What it did to the game** is worked out ahead for every way an at-bat can end, so the page
+looks it up. Runners do what they most often do, and the chance of winning is Statcast's own for
+the situation that leaves, averaged over every time it has come up. A ground ball is a double
+play from 85 mph and a fly ball brings a man in from third from 250 feet, which is about where
+each becomes the likelier thing. So there is still no luck in it.
+
+**The two men are today's**: they throw and hit by what the Pitch Caller has on them now, not by
+what they were that night. The clubs, park, score and numbers are that night's.
+
+**The pitches** come from a die made from the moment and the pitch's number (`dieFor`), so two
+people who do the same things see the same at-bat. On `/daily/moment`, taking it again throws new ones.
+
+**Which day gets which** is an order worked out ahead: playoff ones every three or four days,
+and no man or game again too soon. `server/moments.py` hands out the day's alone, so tomorrow's
+is not in the page. Day 1 is `start` in `moment_days.json`: run the builder with
+`--start <day it goes live>` so the first day anyone sees is number 1. It never reorders days it
+already has, and after the last moment it starts over. `/daily?day=2027-01-08` plays another day
+where `/api/moments` works.
+
+**One try** (`src/data/today.js`, `barrels:today` in localStorage). Each pitch is written down
+when he starts to throw it, and what was done with it the moment that is settled. Closing the
+page with one on its way takes it, and closing it once the ball is hit keeps that ball. The
+streak is days played in a row. "Came through" is leaving the club likelier to win than before,
+because on 38 days the real one could not have gone better, and nobody can beat that.
+Clearing the browser's storage gets another try.
+
+**Your stats** (`/daily/stats`, `DailyStatsScreen.jsx`, `src/data/dailyStats.js`) come from the
+days that browser has kept: how each ended, its pitches, how the ball was hit, and the chance of
+winning before, after yours and after the real one. There are no accounts and nothing is sent, so
+`/api/daily/past` only says who each day was. **Wins added** is the change in the chance of
+winning, summed, beside the real hitters' in the same at-bats. wOBA uses fixed weights close to
+FanGraphs' for recent seasons.
+
+**The backup code** is those days packed into about 20 letters each, with a checksum, so half a
+code is refused rather than half read. Days join up when one is pasted, and a day both devices
+have stays as it is here. A day that came from another device is over: it cannot be played again.
+Its format is version 1 (`B3D1-`). People will keep old codes, so a change to it needs a new
+number and has to go on reading this one.
 
 ### The hitter WAR projection
 
