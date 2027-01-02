@@ -88,6 +88,7 @@ const board = prepareBoard({
     { id: 'Blank', name: 'Blank', team: 'SEA', pos: 'CF', bats: 'R', throws: 'R', kind: 'hitter', ovr: null, r: [] },
     hitter('Gone', null, 'C', 'R', 'R', 20, [50, 13, 11, 0, 0, null]),
     hitter('Ohtani', 'LAD', 'TWP', 'L', 'R', 99, [99, 50, 80, 0, 0, 0]),
+    { ...pitcher('Ohtani', 'LAD', 'R', 70, [88, 69]), pos: 'TWP', bats: 'L' },
     pitcher('Skenes', 'PIT', 'R', 99, [79, 94]),
     pitcher('Munoz', 'SEA', 'R', 90, [92, 19], 'RP'),
   ],
@@ -144,9 +145,13 @@ check('not rated at his position is not "too little data"',
   !names(search(board, { ...scaleless, ratings: [makeFilter('range', 'min', 90)] }, 'pct').thin).includes('Raleigh'));
 check('no data at all is not offered as thin',
   !names(search(board, { ...scaleless, ratings: [makeFilter('speed', 'min', 1)] }, 'pct').thin).includes('Blank'));
-check('pitchers are their own pool, starters first', same(names(search(board, poolView(), 'pct').matches), ['Skenes']));
+check('pitchers are their own pool, starters first', same(names(search(board, poolView(), 'pct').matches), ['Ohtani', 'Skenes']));
 check('relievers on their own', same(names(search(board, { ...poolView(), role: 'RP' }, 'pct').matches), ['Munoz']));
-check('or both', same(names(search(board, { ...poolView(), role: 'all' }, 'pct').matches), ['Skenes', 'Munoz']));
+check('or both', same(names(search(board, { ...poolView(), role: 'all' }, 'pct').matches), ['Ohtani', 'Skenes', 'Munoz']));
+check('a two-way player is in each pool once, with that side\'s Overall',
+  same(search(board, { ...poolView(), team: 'LAD' }, 'pct').matches.map((p) => p.ovr[0]), [70])
+  && same(search(board, { ...scaleless, team: 'LAD' }, 'pct').matches.map((p) => p.ovr[0]), [99]));
+check('and is found among the DHs', same(names(search(board, { ...scaleless, pos: 'DH' }, 'pct').matches), ['Ohtani']));
 check('the role does not touch hitters', search(board, { ...scaleless, role: 'RP' }, 'pct').matches.length
   === search(board, scaleless, 'pct').matches.length);
 check('a roster lists every pitcher, whatever the role',
@@ -158,7 +163,7 @@ check('a team narrows it', same(names(search(board, { ...scaleless, team: 'CHC' 
 check('bats narrows hitters', names(search(board, { ...scaleless, bats: 'S' }, 'pct').matches).join() === 'Raleigh');
 check('throws narrows too', names(search(board, { ...scaleless, throws: 'L' }, 'pct').matches).join() === 'PCA');
 check('the bats filter does not touch pitchers',
-  names(search(board, { ...scaleless, pool: 'pitchers', role: 'all', bats: 'L' }, 'pct').matches).length === 2);
+  names(search(board, { ...scaleless, pool: 'pitchers', role: 'all', bats: 'L' }, 'pct').matches).length === 3);
 check('the grade scale reads the server\'s grades',
   same(names(search(board, { ...query }, 'grade').matches), ['Witt', 'Swanson']));
 
@@ -242,7 +247,8 @@ check('sections in order, empty ones gone', same(sea.map((s) => s.title), ['Catc
 check('a catcher section has catcher columns', sea[0].keys.includes('framing') && !sea[0].keys.includes('range'));
 check('unrated players are still on the roster', names(sea[2].rows).includes('Blank'));
 check('someone with no club is on no roster', !sea.some((s) => names(s.rows).includes('Gone')));
-check('a two-way player falls under DH', same(rosterSections(board, 'LAD', { key: 'ovr', dir: -1 }).map((s) => s.title), ['Designated hitters']));
+check('a two-way player falls under DH and Pitchers', same(rosterSections(board, 'LAD', { key: 'ovr', dir: -1 }).map((s) => [s.title, names(s.rows)]),
+  [['Designated hitters', ['Ohtani']], ['Pitchers', ['Ohtani']]]));
 check('a mark opens the roster', isRoster({ ...INITIAL_VIEW, ...teamPatch(scaleless, 'SEA') }));
 check('the same mark closes it', !isRoster({ ...openClubPatch('SEA'), ...teamPatch(openClubPatch('SEA'), 'SEA') }));
 check('with other filters a mark is one more filter', !isRoster({ ...two, ...teamPatch(two, 'SEA') }));

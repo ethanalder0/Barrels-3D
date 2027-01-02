@@ -1704,6 +1704,19 @@ A card shows the last season with games in it (`season_phase.latest_played`):
 the one under way, or until Opening Day the one before. Player search's ratings
 go by the same, so they match the card.
 
+### Two-way players
+
+MLB lists one (`primaryPosition` TWP: Ohtani). His card has a Hitting /
+Pitching switch. `/api/player/<id>` sends his hitting where any hitter's would
+be and his pitching in `pitching` (`app._pitching_side`), and
+`src/data/twoWay.js` hands the card one side in the shape of an ordinary
+hitter's or pitcher's. Both sides show his WAR from each and together. His
+pitching WAR is asked for by name, because the sabermetrics board lists only
+qualified pitchers. A list opens his card on its own side (`openPlayer(id,
+side)`), and so does a comparison. In a game he pitches and bats in, the box
+score lists him as the DH, so the snapshot goes by `twoWay` rather than that
+day's position to keep his pitching lines.
+
 ### The look
 
 A perforated stamp, 388x606, navy and gold on cream — built to its own design
@@ -1893,7 +1906,9 @@ quality allowed, the least repeatable thing a pitcher controls.
    payload as `rank`, and the hide rule still reads the percentile band.
    **Team numbers** (`team_numbers`): Hitting, Starters and Relievers are the
    club's average Overall in each part, weighted by plate appearances or
-   batters faced, so 50 is an average lineup, rotation or bullpen. Team
+   batters faced, so 50 is an average lineup, rotation or bullpen. A two-way
+   player who has pitched is two rows on the board, so his bat counts in
+   Hitting and his arm in Starters. Team
    Overall weighs them by the runs a point of each is worth over a season
    (`TEAM_WEIGHTS`: 57% / 25% / 18%, steady within a point in every season
    2016–2026), so a point of Team Overall is about 22 runs, two wins.

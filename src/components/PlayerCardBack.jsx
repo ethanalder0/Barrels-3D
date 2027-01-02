@@ -5,6 +5,8 @@ import RatingsWheel, { GROUP_STYLES, groupStyle, valueOf } from './RatingsWheel.
 import SprayField from './SprayField.jsx';
 import HitChart from './HitChart.jsx';
 import StrikeoutChart from './StrikeoutChart.jsx';
+import SideSwitch from './SideSwitch.jsx';
+import { twoWayWar } from '../data/twoWay.js';
 import { isPitcherRow, playerLine, positionLabel } from '../data/playerSearch.js';
 
 /* ---------------------------------------------------------------------------
@@ -57,6 +59,7 @@ export default function PlayerCardBack({
   units,
   scale = 'pct',
   onScale,
+  onSide,
   compare = null,
   comparingWith = null,
   onCompare,
@@ -79,6 +82,7 @@ export default function PlayerCardBack({
   const saber = player.sabermetrics ?? null;
   const season = player.season ?? {};
   const pitching = player.seasonPitching ?? {};
+  const tonight = player.gamePitching ?? null;
   const batted = player.batted ?? {};
   const seasonOnly = player.scope === 'season';
 
@@ -110,6 +114,8 @@ export default function PlayerCardBack({
         </header>
 
         <div className="pcard__body bk">
+          {player.bothSides && <TwoWaySection player={player} onSide={onSide} />}
+
           <RatingsSection
             ratings={ratings}
             note={player.ratingsNote}
@@ -148,6 +154,24 @@ export default function PlayerCardBack({
 
           {player.isPitcher ? (
             <>
+              {/* His own line in the game on screen, once he has pitched in it. */}
+              {!seasonOnly && tonight && (
+                <Section label="Pitching this game">
+                  <Tiles
+                    cells={[
+                      [tonight.ip, 'IP'],
+                      [tonight.h, 'H'],
+                      [tonight.r, 'R'],
+                      [tonight.er, 'ER'],
+                      [tonight.bb, 'BB'],
+                      [tonight.k, 'K'],
+                      [tonight.pitches, 'Pitches'],
+                      [tonight.strikes, 'Strikes'],
+                    ]}
+                  />
+                </Section>
+              )}
+
               <Section label="Season pitching">
                 <Tiles
                   cells={[
@@ -372,6 +396,33 @@ export default function PlayerCardBack({
         </footer>
       </div>
     </div>
+  );
+}
+
+/* A two-way player's switch, and the one number that takes both sides: his WAR.
+   It reads the same on either side, so the card never passes off half of what
+   he is worth as all of it. */
+function TwoWaySection({ player, onSide }) {
+  const rows = twoWayWar(player.bothSides);
+  return (
+    <section className="pcard__section">
+      <SideSwitch pitching={player.isPitcher} onSide={onSide} className="sideswitch--back" />
+      {rows.length > 0 && (
+        <div className="valuestrip valuestrip--pitcher" aria-label="WAR from hitting, pitching and both">
+          {rows.map((r) => [
+            ['Hitting', r.hitting],
+            ['Pitching', r.pitching],
+            ['Total', r.total],
+          ].map(([label, value]) => (
+            <div key={`${r.season}-${label}`} className="valuestrip__part">
+              <span className="valuestrip__label">{label}</span>
+              <span className="valuestrip__runs">{value.toFixed(1)}</span>
+              <span className="valuestrip__note">{r.projected ? `Projected ${r.season} WAR` : `${r.season} WAR`}</span>
+            </div>
+          )))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -738,7 +789,7 @@ function SimilarSection({ player, similar, scale, comparingWith, onCompare }) {
   const grade = scale === 'grade';
   /* Anyone can be compared, not just the five. Same side of the ball only: a
      hitter and a pitcher share no ratings, so the wheels would have nothing to
-     outline. A two-way player's card is his hitting, so he counts as a hitter. */
+     outline. Search knows a two-way player by his hitting, so he is found there. */
   const pitcher = Boolean(player.isPitcher);
   const accept = useMemo(
     () => (row) => isPitcherRow(row) === pitcher && String(row.id) !== String(player.id),

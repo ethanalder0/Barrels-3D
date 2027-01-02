@@ -168,6 +168,15 @@ def get_sabermetrics(group: str, sort_stat: str, season: int, limit: int = 10) -
     return (stats[0].get("splits") if stats else []) or []
 
 
+def get_person_sabermetrics(person_id: int, season: int, group: str) -> dict:
+    """One player's sabermetric line for a season, qualified or not; {} if he has none."""
+    resp = session().get(f"{BASE}/v1/people/{person_id}/stats", timeout=TIMEOUT,
+                         params={"stats": "sabermetrics", "group": group, "season": season})
+    resp.raise_for_status()
+    splits = [s for block in resp.json().get("stats") or [] for s in block.get("splits") or []]
+    return (splits[0].get("stat") if splits else None) or {}
+
+
 def get_season_stats_all(stats: str, season: int, group: str = "hitting",
                          extra: dict | None = None) -> list[dict]:
     """Every player's line of one stat type for a season, not just the qualified.

@@ -20,6 +20,7 @@ import {
   OVERALL_TIERS,
 } from './playerSearch.js';
 import { isStandIn } from './headshots.js';
+import { hasTwoSides, sideOf, sideView, twoWayWar } from './twoWay.js';
 
 let failures = 0;
 
@@ -142,6 +143,27 @@ check('the tiers meet without a gap', overallTier(54).label === 'Average' && ove
 check('the bottom tier takes anything', overallTier(12).label === 'Replacement level' && overallTier(-3).label === 'Replacement level');
 check('no Overall, no tier', overallTier(null) === null && overallTier('—') === null);
 check('tiers run high to low', OVERALL_TIERS.every((t, i) => i === 0 || t.min < OVERALL_TIERS[i - 1].min));
+
+// A two-way player's card: his hitting, with his pitching beside it.
+const both = {
+  name: 'Two', twoWay: true, isPitcher: false, ratingsSeason: 2026, ratings: { kind: 'hitter' }, running: { sprintSpeed: 27 },
+  sabermetrics: { war: 3.68654 }, forecast: { season: 2027, war: 4.7 }, seasonPitching: { era: '1.79' },
+  pitching: { ratings: { kind: 'pitcher' }, arsenal: [1], sabermetrics: { war: 2.94026 }, forecast: { kind: 'pitcher', season: 2027, war: 1.9 } },
+};
+const arm = sideView(both, 'pitching');
+check('his card opens on his hitting', sideView(both).ratings.kind === 'hitter' && sideOf(both) === 'hitting');
+check('the other side is a pitcher\'s card', arm.isPitcher && arm.ratings.kind === 'pitcher' && arm.forecast.kind === 'pitcher'
+  && arm.arsenal.length === 1 && arm.seasonPitching.era === '1.79');
+check('with none of his hitting on it', arm.running === null && arm.sabermetrics.war === 2.94026);
+check('on the mound only, it opens on his pitching', sideView({ ...both, isPitcher: true }).ratings.kind === 'pitcher');
+check('and can still be turned to his hitting', sideView({ ...both, isPitcher: true }, 'hitting').isPitcher === false);
+check('hitting ratings are never shown as pitching', sideView({ ...both, pitching: null }, 'pitching').ratings === null);
+check('his WAR adds up', JSON.stringify(twoWayWar(both)) === JSON.stringify([
+  { season: 2026, projected: false, hitting: 3.7, pitching: 2.9, total: 6.6 },
+  { season: 2027, projected: true, hitting: 4.7, pitching: 1.9, total: 6.6 }]), JSON.stringify(twoWayWar(both)));
+check('half a WAR is not called a total', twoWayWar({ ...both, sabermetrics: null, forecast: null }).length === 0);
+const one = { name: 'One', twoWay: false, isPitcher: true };
+check('everyone else has one side', sideView(one, 'hitting') === one && !hasTwoSides(one) && hasTwoSides(both) && twoWayWar(one).length === 0);
 
 console.log(failures ? `\n${failures} FAILED` : '\nall checks passed\n');
 if (failures) process.exit(1);

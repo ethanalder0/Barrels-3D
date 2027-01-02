@@ -57,7 +57,7 @@ export default function StatsTable({ rows, sheet, columns, sort, onSort }) {
           {rows.map((player) => {
             const stats = sheet[player.id] ?? {};
             return (
-              <tr key={player.id} className="stable__row" onClick={() => actions.openPlayer(player.id)}>
+              <tr key={player.id} className="stable__row" onClick={() => actions.openPlayer(player.id, player.isPitcher ? 'pitching' : 'hitting')}>
                 <th scope="row" className="stable__who">
                   <button type="button" className="ptable__name">
                     {player.name}

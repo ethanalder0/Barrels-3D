@@ -85,7 +85,7 @@ export default function BoxScore() {
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <PlayerName playerId={r.id} name={r.name}>
+                      <PlayerName playerId={r.id} name={r.name} side={tab === 'batting' ? 'hitting' : 'pitching'}>
                         <span className="statable__name">{r.name}</span>
                         {r.pos && <span className="statable__pos">{r.pos}</span>}
                       </PlayerName>

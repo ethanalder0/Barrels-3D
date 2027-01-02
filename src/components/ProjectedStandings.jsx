@@ -296,7 +296,7 @@ function ClubBreakdown({ standings, abbr, frozenOn, onBack }) {
           </thead>
           <tbody>
             {c.hitters.map((h) => (
-              <tr key={h.id} onClick={() => actions.openPlayer(h.id)}>
+              <tr key={h.id} onClick={() => actions.openPlayer(h.id, 'hitting')}>
                 <th scope="row">
                   <button type="button" className="ptable__name">
                     {h.name}
@@ -338,7 +338,7 @@ function ClubBreakdown({ standings, abbr, frozenOn, onBack }) {
           </thead>
           <tbody>
             {c.pitchers.map((p) => (
-              <tr key={p.id} onClick={() => actions.openPlayer(p.id)}>
+              <tr key={p.id} onClick={() => actions.openPlayer(p.id, 'pitching')}>
                 <th scope="row">
                   <button type="button" className="ptable__name">
                     {p.name}

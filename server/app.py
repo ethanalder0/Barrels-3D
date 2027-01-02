@@ -357,8 +357,11 @@ def _teams(season: int) -> dict:
     return teams
 
 
+SABER_KEYS = {"hitting": ("war", "wRcPlus", "woba"), "pitching": ("war", "fip", "xfip", "eraMinus")}
+
+
 def _sabermetrics(season: int) -> dict:
-    """personId -> {war, wrcPlus, woba} or {war, fip, xfip, eraMinus}.
+    """group -> personId -> {war, wRcPlus, woba} (hitting) or {war, fip, xfip, eraMinus} (pitching).
 
     These are the supporting numbers on the back of a card. Note the pool: the
     sabermetrics endpoint serves QUALIFIED players only and ignores a larger
@@ -370,26 +373,46 @@ def _sabermetrics(season: int) -> dict:
     if hit and now - hit[0] < SABER_TTL:
         return hit[1]
 
-    index: dict[str, dict] = {}
+    index: dict[str, dict] = {group: {} for group in SABER_KEYS}
     try:
-        for group, keys in (("hitting", ("war", "wRcPlus", "woba")),
-                            ("pitching", ("war", "fip", "xfip", "eraMinus"))):
+        for group, keys in SABER_KEYS.items():
             for split in mlb_api.get_sabermetrics(group, keys[0], season, limit=250):
                 pid = str(((split.get("player") or {}).get("id")) or "")
                 stat = split.get("stat") or {}
                 if not pid:
                     continue
-                index.setdefault(pid, {}).update(
-                    {k: stat.get(k) for k in keys if stat.get(k) is not None})
+                index[group][pid] = {k: stat.get(k) for k in keys if stat.get(k) is not None}
     except Exception as exc:
         # Supporting stats only: a failure here costs two lines on the back of
         # the card, so serve whatever we already had and carry on.
         sys.stderr.write(f"[sabermetrics] {season} failed ({type(exc).__name__}); "
                          f"{'serving cache' if hit else 'continuing without'}\n")
-        return hit[1] if hit else {}
+        return hit[1] if hit else {group: {} for group in SABER_KEYS}
 
     _saber_cache[season] = (now, index)
     return index
+
+
+def _pitching_side(person: dict, season: int, base: int) -> dict | None:
+    """The pitching half of a two-way player's card: what a pitcher's card has
+    where his own has his hitting. None when he has no pitching to show.
+
+    He rarely throws enough innings to qualify, which the sabermetrics board
+    asks for, so his WAR and FIP are asked for by name.
+    """
+    pid = person["id"]
+    side = ratings_mod.profile(pid, True, season)
+    side["forecast"] = forecast_pitching_mod.forecast(pid, person.get("birthDate"), base)
+    if not (side["ratings"] or side["statcast"] or (side["forecast"] or {}).get("fipMinus") is not None):
+        return None
+    side["sabermetrics"] = _sabermetrics(season)["pitching"].get(str(pid))
+    if side["sabermetrics"] is None:
+        try:
+            stat = mlb_api.get_person_sabermetrics(pid, season, "pitching")
+            side["sabermetrics"] = {k: stat[k] for k in SABER_KEYS["pitching"] if stat.get(k) is not None} or None
+        except Exception as exc:
+            sys.stderr.write(f"[sabermetrics] {pid} {season} pitching failed ({type(exc).__name__})\n")
+    return side
 
 
 def _game_statcast(game_pk: int):
@@ -872,7 +895,7 @@ def _player(person_id: int, season: int) -> dict | None:
     # and season line and says why the bars are missing, rather than the whole
     # request failing.
     card.update(ratings_mod.profile(person_id, card["isPitcher"], season))
-    card["sabermetrics"] = _sabermetrics(season).get(str(person_id))
+    card["sabermetrics"] = _sabermetrics(season)["pitching" if card["isPitcher"] else "hitting"].get(str(person_id))
     # The projection the Projections page shows for him: the coming season all
     # winter, and from Opening Day this season's, as it stood that day, with
     # what he has done since (season_phase.projection_base). wRC+, PA and WAR
@@ -883,6 +906,8 @@ def _player(person_id: int, season: int) -> dict | None:
     except Exception:
         base = season
     card["forecast"] = project.forecast(person_id, person.get("birthDate"), base)
+    # A two-way player's card is his hitting, with his pitching beside it.
+    card["pitching"] = _pitching_side(person, season, base) if card["twoWay"] else None
     _remember(_player_cache, key, card)
     return card
 

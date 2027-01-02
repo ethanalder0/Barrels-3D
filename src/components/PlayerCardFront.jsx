@@ -1,5 +1,6 @@
 import PlayerHeadshot from './PlayerHeadshot.jsx';
 import { IconClose } from './Icons.jsx';
+import SideSwitch from './SideSwitch.jsx';
 import { SHORT_LABELS, valueOf } from './RatingsWheel.jsx';
 import { OVERALL_TIERS, overallTier, playerLine, positionLabel } from '../data/playerSearch.js';
 
@@ -25,6 +26,7 @@ export default function PlayerCardFront({
   nameId = 'playercard-name',
   loadingRatings,
   scale = 'pct',
+  onSide,
   onFlip,
   onClose,
 }) {
@@ -91,6 +93,10 @@ export default function PlayerCardFront({
               ))}
             </ul>
           </div>
+        )}
+
+        {player.bothSides && (
+          <SideSwitch pitching={player.isPitcher} onSide={onSide} className="sideswitch--front" />
         )}
 
         <button type="button" className="pcard__flip pcard__flip--front" onClick={onFlip}>

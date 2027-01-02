@@ -110,7 +110,7 @@ export default function LeaderboardScreen() {
               />
 
               <span className="leaderfull__id">
-                <PlayerName playerId={row.playerId} name={row.name} className="leaderfull__name" />
+                <PlayerName playerId={row.playerId} name={row.name} side={group?.id} className="leaderfull__name" />
                 <span className="leaderfull__team">
                   <TeamLogo abbr={row.teamAbbr} size={14} />
                   {row.teamName || row.teamAbbr || '—'}

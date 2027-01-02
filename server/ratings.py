@@ -1615,13 +1615,14 @@ TEAM_WEIGHTS = {"hitting": 0.57, "starters": 0.25, "relievers": 0.18}
 RUNS_PER_TEAM_POINT = 22
 
 
-def team_numbers(rows: list[dict], played: dict, attributes: dict) -> dict:
+def team_numbers(rows: list[dict], attributes: dict) -> dict:
     """{club: its Overall, Hitting, Starters, Relievers and every rating}, from board rows.
 
     Hitting is the average Overall of a club's rated hitters, weighted by plate
     appearances; Starters and Relievers the same for its pitchers in each role,
-    by batters faced. A plain average counts a September call-up the same as an
-    everyday starter. Team Overall is the three, weighted by TEAM_WEIGHTS;
+    by batters faced: each row's `pt`. A plain average counts a September
+    call-up the same as an everyday starter. A two-way player is two rows, so
+    his bat counts in Hitting and his arm in Starters, each by its own time. Team Overall is the three, weighted by TEAM_WEIGHTS;
     Pitching, kept for the report, is Starters and Relievers the same way.
 
     Anyone who has not played this season carries no weight, so he is not
@@ -1629,7 +1630,7 @@ def team_numbers(rows: list[dict], played: dict, attributes: dict) -> dict:
     """
     clubs: dict[str, dict] = {}
     for row in rows:
-        weight = played.get(row["id"]) or 0
+        weight = row.get("pt") or 0
         if not row.get("team") or weight <= 0:
             continue
         club = clubs.setdefault(row["team"], {"hitting": [], "starters": [], "relievers": [], "ratings": {}})
@@ -1667,6 +1668,8 @@ def team_numbers(rows: list[dict], played: dict, attributes: dict) -> dict:
 def player_board(people: list[dict], season_year: int) -> dict:
     """Every player's ratings and every club's numbers, for the Players page.
 
+    A two-way player who has pitched is two rows, a hitter and a pitcher.
+
     The browser filters this itself, so a slider answers without a request per
     move. Each number is the one on that player's card, from the same rate().
 
@@ -1681,17 +1684,17 @@ def player_board(people: list[dict], season_year: int) -> dict:
                                     statcast.history(season_year - 2))
     rows = []
     for person in people:
-        pitcher = person.get("pos") == "P"
-        model = pitchers if pitcher else hitters
-        row = _board_row(person, model, PITCHER_ATTRIBUTES if pitcher else HITTER_ATTRIBUTES)
-        # Playing time this season, for the page's Regulars switch: plate
-        # appearances for a hitter, batters faced for a pitcher.
-        if pitcher:
-            row["pt"] = round(((sc.pitching.get(person["id"]) or {}).get("pitches") or 0) / 3.9)
-        else:
-            row["pt"] = (sc.batting.get(person["id"]) or {}).get("pa") or 0
-        rows.append(row)
-        time.sleep(0.001)
+        pitches = (sc.pitching.get(person["id"]) or {}).get("pitches") or 0
+        both = person.get("pos") == "TWP" and pitches > 0
+        for pitcher in (False, True) if both else (person.get("pos") == "P",):
+            model = pitchers if pitcher else hitters
+            row = _board_row(person, model, PITCHER_ATTRIBUTES if pitcher else HITTER_ATTRIBUTES)
+            # Playing time this season, for the page's Regulars switch and the
+            # team numbers: plate appearances for a hitter, batters faced for a
+            # pitcher.
+            row["pt"] = round(pitches / 3.9) if pitcher else (sc.batting.get(person["id"]) or {}).get("pa") or 0
+            rows.append(row)
+            time.sleep(0.001)
     attributes = {"hitter": _attribute_list(HITTER_ATTRIBUTES),
                   "pitcher": _attribute_list(PITCHER_ATTRIBUTES)}
     return {
@@ -1699,7 +1702,7 @@ def player_board(people: list[dict], season_year: int) -> dict:
         "attributes": attributes,
         "groups": GROUPS,
         "players": rows,
-        "teams": team_numbers(rows, _time_played(sc), attributes),
+        "teams": team_numbers(rows, attributes),
     }
 
 

@@ -6,6 +6,9 @@
    is rated here: every player number is the one on his card, and every team
    number was worked out by server/ratings.py.
 
+   A two-way player is two rows with one id, a hitter and a pitcher, so each
+   pool, and a club's roster, lists the side that belongs in it.
+
    A view is everything the page is currently showing. `pool` is null only on a
    club's roster, which lists hitters and pitchers together.
 --------------------------------------------------------------------------- */
@@ -269,11 +272,14 @@ export function passes(player, filter, scale) {
   return filter.op === 'max' ? value <= want : value >= want;
 }
 
+/* A two-way player bats as the DH. */
+const playsAt = (player, pos) => player.pos === pos || (pos === 'DH' && player.pos === 'TWP');
+
 function inBase(board, player, view, pool, pos) {
   if (pool === 'pitchers' ? !player.isPitcher : player.isPitcher) return false;
   if (pool === 'pitchers' && (view.role ?? 'SP') !== 'all' && player.role !== view.role) return false;
   if (!fitsPlayingTime(board, player, view.pt ?? 'all')) return false;
-  if (pos !== 'All' && player.pos !== pos) return false;
+  if (pos !== 'All' && !playsAt(player, pos)) return false;
   if (view.team && player.team !== view.team) return false;
   if (pool !== 'pitchers' && view.bats !== 'Any' && player.bats !== view.bats) return false;
   if (view.throws !== 'Any' && player.throws !== view.throws) return false;

@@ -546,6 +546,16 @@ try:
     assert nobody["ovr"] is None and nobody["r"] == [], "no data still lists him, unrated"
     assert row["pt"] == (cur.batting.get(top_id) or {}).get("pa"), "a hitter's playing time is his PA"
     assert nobody["pt"] == 0
+    # A two-way player who has pitched is a hitter and a pitcher, and his arm
+    # counts for his club. One who has not pitched is a hitter only.
+    board = ratings.player_board([{"id": ptop, "name": "Two", "team": "SEA", "pos": "TWP"},
+                                  {"id": top_id, "name": "Bat", "team": "SEA", "pos": "TWP"}], 2026)
+    assert [(r["id"], r["kind"]) for r in board["players"]] == \
+        [(ptop, "hitter"), (ptop, "pitcher"), (top_id, "hitter")], board["players"]
+    arm = board["players"][1]
+    assert arm["ovr"] == [pt["overall"]["pct"], pt["overall"]["grade"]] and arm["role"] == pt["overall"]["role"]
+    assert arm["pt"] == round(cur.pitching[ptop]["pitches"] / 3.9), "his batters faced, not his PA"
+    assert board["teams"]["SEA"]["starterCount"] + board["teams"]["SEA"]["relieverCount"] == 1
     assert ratings.playing_time(2026) == {}, "nothing in the Savant cache here, and it must not fetch"
     payload = ratings.profile(999999, is_pitcher=True, season_year=2026)
     assert payload["ratings"] is None and "No 2026" in payload["ratingsNote"]
@@ -647,8 +657,11 @@ print("the bat's direction adjustment: pulled air, pulled grounders, ground ball
 attrs = {"hitter": [{"key": "speed"}, {"key": "range"}], "pitcher": [{"key": "stuff"}]}
 
 
+played = {"1": 300, "2": 100, "4": 100, "5": 150, "6": 50, "7": 600, "8": 500}
+
+
 def _row(pid, team, kind, ovr, r, role=None):
-    return {"id": pid, "team": team, "kind": kind, "ovr": ovr, "r": r, "role": role}
+    return {"id": pid, "team": team, "kind": kind, "ovr": ovr, "r": r, "role": role, "pt": played.get(pid, 0)}
 
 
 rows = [
@@ -661,8 +674,7 @@ rows = [
     _row("7", None, "hitter", [99, 80], [[99, 80], 0]),       # no club: in nobody's numbers
     _row("8", "TEX", "hitter", [50, 50], [[50, 50], 0]),      # no pitchers: no Overall
 ]
-played = {"1": 300, "2": 100, "4": 100, "5": 150, "6": 50, "7": 600, "8": 500}
-got = ratings.team_numbers(rows, played, attrs)
+got = ratings.team_numbers(rows, attrs)
 assert set(got) == {"SEA", "TEX"}, got
 sea = got["SEA"]
 assert sea["hitting"] == [70.0, 56.2], sea["hitting"]    # (80*300 + 40*100) / 400
@@ -679,6 +691,11 @@ assert sea["ratings"]["speed"] == [66.0, 55.0, 3], sea["ratings"]["speed"]
 assert sea["ratings"]["range"] == [70.0, 55.0, 1], sea["ratings"]["range"]
 assert sea["ratings"]["stuff"] == [60.0, 52.5, 2], sea["ratings"]["stuff"]
 assert got["TEX"]["hitting"] == [50.0, 50.0] and got["TEX"]["overall"] is None
+# A two-way player: two rows, one id, each side by its own playing time.
+two = ratings.team_numbers(rows + [{**_row("9", "SEA", "hitter", [100, 80], [None, None]), "pt": 400},
+                                   {**_row("9", "SEA", "pitcher", [90, 70], [None], "SP"), "pt": 50}], attrs)["SEA"]
+assert two["hitting"][0] == 85.0 and two["starters"][0] == 67.5, two   # (70*400 + 100*400)/800, (60*150 + 90*50)/200
+assert two["hitters"] == 3 and two["starterCount"] == 2
 print("team numbers are weighted by playing time and by the runs a point is worth OK")
 
 # --- who plays for whom ------------------------------------------------------

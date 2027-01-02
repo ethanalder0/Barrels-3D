@@ -102,7 +102,7 @@ export default function Bouncebacks({ data }) {
             </thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.id} className="ptable__row" onClick={() => actions.openPlayer(r.id)}>
+                <tr key={r.id} className="ptable__row" onClick={() => actions.openPlayer(r.id, hitting ? 'hitting' : 'pitching')}>
                   <td className="projections__rank">{i + 1}</td>
                   <td className="ptable__who">
                     <PlayerHeadshot playerId={r.id} name={r.name} teamAbbr={r.team} size={36} variant="spot" />

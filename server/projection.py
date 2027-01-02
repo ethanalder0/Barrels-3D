@@ -845,6 +845,9 @@ def _players(feed: dict, at_bats: list[dict]) -> dict:
             # position.code '1' is the pitcher slot. A pitcher's .000 batting
             # line is noise, so the card shows their pitching numbers instead.
             is_pitcher = position.get("code") == "1" or position.get("abbreviation") == "P"
+            # A two-way player on the mound and in the lineup is the DH here, so
+            # he goes by his own position and keeps his pitching either way.
+            two_way = is_two_way(bio)
             hits = batted.get(pid) or []
             speeds = [h["launchSpeed"] for h in hits if h.get("launchSpeed") is not None]
             dists = [h["totalDistance"] for h in hits if h.get("totalDistance") is not None]
@@ -867,6 +870,7 @@ def _players(feed: dict, at_bats: list[dict]) -> dict:
                 "birthplace": _birthplace(bio),
                 "mlbDebut": bio.get("mlbDebutDate"),
                 "isPitcher": is_pitcher,
+                "twoWay": two_way,
                 "season": {
                     "avg": season.get("avg", "—"),
                     "obp": season.get("obp", "—"),
@@ -885,7 +889,7 @@ def _players(feed: dict, at_bats: list[dict]) -> dict:
                     "bb": season_pitching.get("baseOnBalls", 0),
                     "whip": season_pitching.get("whip", "—"),
                     "sv": season_pitching.get("saves", 0),
-                } if is_pitcher else None,
+                } if is_pitcher or two_way else None,
                 "gamePitching": {
                     "ip": game_pitching.get("inningsPitched", "0.0"),
                     "h": game_pitching.get("hits", 0),
@@ -895,7 +899,8 @@ def _players(feed: dict, at_bats: list[dict]) -> dict:
                     "k": game_pitching.get("strikeOuts", 0),
                     "pitches": (game_pitching.get("numberOfPitches")
                                 or game_pitching.get("pitchesThrown") or 0),
-                } if is_pitcher and game_pitching else None,
+                    "strikes": game_pitching.get("strikes", 0),
+                } if (is_pitcher or two_way) and game_pitching else None,
                 "batted": {
                     "battedBalls": len(hits),
                     "avgExitVelo": round(sum(speeds) / len(speeds), 1) if speeds else None,
@@ -1006,6 +1011,11 @@ def _season_club(person: dict, is_pitcher: bool, teams: dict) -> dict:
     return {}
 
 
+def is_two_way(person: dict) -> bool:
+    """MLB lists him as a two-way player: his card has a hitting and a pitching side."""
+    return (person.get("primaryPosition") or {}).get("abbreviation") == "TWP"
+
+
 def player_card(person: dict, teams: dict | None = None) -> dict:
     """A player card for someone outside the current game.
 
@@ -1045,6 +1055,7 @@ def player_card(person: dict, teams: dict | None = None) -> dict:
         "birthplace": _birthplace(person),
         "mlbDebut": person.get("mlbDebutDate"),
         "isPitcher": is_pitcher,
+        "twoWay": is_two_way(person),
         "season": {
             "avg": batting.get("avg", "—"),
             "obp": batting.get("obp", "—"),
@@ -1063,7 +1074,7 @@ def player_card(person: dict, teams: dict | None = None) -> dict:
             "bb": pitching.get("baseOnBalls", 0),
             "whip": pitching.get("whip", "—"),
             "sv": pitching.get("saves", 0),
-        } if is_pitcher else None,
+        } if is_pitcher or is_two_way(person) else None,
         "gamePitching": None,
         "batted": {"battedBalls": 0, "avgExitVelo": None, "hardHitPct": None, "maxDistance": None},
         "spray": [],

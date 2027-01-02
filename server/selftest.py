@@ -296,6 +296,26 @@ assert card_club(minors, [110]) == ("Orioles", "BAL")
 assert card_club(minors, [None, 135, 158]) == ("Padres", "SD"), "traded: the total, then the latest club"
 assert card_club(minors, [None, 135, 158], "pitching", "P") == ("Padres", "SD")
 assert card_club(minors, []) == ("Syracuse Mets", None), "no big-league season: where he is"
+# --- a two-way player: his pitching is kept whatever he is listed as that day
+pitched = {"inningsPitched": "6.0", "hits": 1, "runs": 0, "earnedRuns": 0, "baseOnBalls": 3, "strikeOuts": 6,
+           "numberOfPitches": 87, "strikes": 54}
+def in_game(primary, listed, line):
+    feed = {"gameData": {"players": {"ID1": {"primaryPosition": {"abbreviation": primary}}}},
+            "liveData": {"boxscore": {"teams": {"home": {"players": {"ID1": {
+                "person": {"id": 1}, "position": {"abbreviation": listed}, "stats": {"pitching": line},
+                "seasonStats": {"pitching": {"era": "1.79", "wins": 8, "losses": 2}}}}}}}}}
+    return projection._players(feed, [])["1"]
+dh = in_game("TWP", "DH", pitched)
+assert dh["twoWay"] and not dh["isPitcher"], "pitching and batting, he is the DH"
+assert dh["gamePitching"]["k"] == 6 and dh["gamePitching"]["strikes"] == 54 and dh["seasonPitching"]["record"] == "8-2"
+assert in_game("TWP", "P", pitched)["isPitcher"] and in_game("TWP", "DH", {})["gamePitching"] is None
+mop_up = in_game("SS", "SS", pitched)
+assert not mop_up["twoWay"] and mop_up["seasonPitching"] is None and mop_up["gamePitching"] is None
+card = projection.player_card({"id": 1, "primaryPosition": {"abbreviation": "TWP"}, "stats": [
+    {"group": {"displayName": "pitching"}, "splits": [{"stat": {"era": "1.79", "strikeOuts": 95}}]}]})
+assert card["twoWay"] and not card["isPitcher"] and card["seasonPitching"]["k"] == 95
+print("a two-way player keeps both his lines OK")
+
 print("card club: minor-league assignments show the big-league club OK")
 
 print("\nAll assertions passed.")

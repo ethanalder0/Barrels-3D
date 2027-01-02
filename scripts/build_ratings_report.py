@@ -111,7 +111,7 @@ def club_numbers(season: int, hitters_model, pitchers_model, team_ids) -> tuple[
 
     A player traded midseason is a row for each club, weighted by his time there.
     Time is the site's unit: plate appearances for a hitter, pitches over 3.9
-    for a pitcher, the larger of the two for a two-way player."""
+    for a pitcher. A two-way player is a row for each, as on the Players page."""
     time = {}  # (team id, person id) -> [plate appearances, pitches / 3.9]
     for tid in team_ids:
         for s in stints(season, tid, "hitting"):
@@ -119,20 +119,19 @@ def club_numbers(season: int, hitters_model, pitchers_model, team_ids) -> tuple[
         for s in stints(season, tid, "pitching"):
             time.setdefault((tid, str(s["player"]["id"])), [0, 0])[1] += (s["stat"].get("numberOfPitches") or 0) / 3.9
     people = mlb_api.get_people(sorted({pid for _, pid in time}))
-    rated, rows, played, pa = {}, [], {}, {}
+    rated, rows, pa = {}, [], {}
     for (tid, pid), (plate, pitched) in time.items():
         pos = (people.get(pid) or {}).get("pos") or ("P" if pitched > plate else "DH")
-        pitcher = pos == "P"
-        if pid not in rated:
-            model = pitchers_model if pitcher else hitters_model
-            rated[pid] = ratings._board_row({"id": pid, "pos": pos}, model,
-                                            ratings.PITCHER_ATTRIBUTES if pitcher else ratings.HITTER_ATTRIBUTES)
-        key = f"{pid}@{tid}"
-        rows.append({**rated[pid], "id": key, "team": tid})
-        played[key] = pitched if pitcher else max(plate, pitched)
-        if not pitcher and plate:
-            pa.setdefault(tid, {})[pid] = plate
-    return ratings.team_numbers(rows, played, ATTRIBUTES), pa
+        for pitcher in (False, True) if pos == "TWP" else (pos == "P",):
+            if (pid, pitcher) not in rated:
+                model = pitchers_model if pitcher else hitters_model
+                rated[pid, pitcher] = ratings._board_row(
+                    {"id": pid, "pos": pos}, model,
+                    ratings.PITCHER_ATTRIBUTES if pitcher else ratings.HITTER_ATTRIBUTES)
+            rows.append({**rated[pid, pitcher], "team": tid, "pt": pitched if pitcher else plate})
+            if not pitcher and plate:
+                pa.setdefault(tid, {})[pid] = plate
+    return ratings.team_numbers(rows, ATTRIBUTES), pa
 
 
 def models(season: int, current: bool):

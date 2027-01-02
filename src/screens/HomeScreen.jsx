@@ -181,6 +181,7 @@ function LeaderBoard({ groupId, category }) {
             <PlayerName
               playerId={row.playerId}
               name={row.name}
+              side={groupId}
               className="board__name"
               title={row.teamName ? `${row.name}, ${row.teamName}` : row.name}
             />

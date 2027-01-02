@@ -24,13 +24,14 @@ export default function Scorebug() {
         {matchup?.batter && (
           <p className="scoreband__matchup">
             <span className="scoreband__kicker">At bat</span>
-            <PlayerName playerId={matchup.batterId} name={matchup.batter} className="scoreband__who" />
+            <PlayerName playerId={matchup.batterId} name={matchup.batter} side="hitting" className="scoreband__who" />
             {matchup.pitcher && (
               <>
                 <span className="scoreband__vs">vs</span>
                 <PlayerName
                   playerId={matchup.pitcherId}
                   name={matchup.pitcher}
+                  side="pitching"
                   className="scoreband__who"
                 />
               </>

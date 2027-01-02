@@ -112,7 +112,7 @@ export default function PlayersTable({ board, keys, rows, view, scale, onSort })
           {rows.map((player) => {
             const overall = overallOf(player, scale);
             return (
-              <tr key={player.id} className="ptable__row" onClick={() => actions.openPlayer(player.id)}>
+              <tr key={player.id} className="ptable__row" onClick={() => actions.openPlayer(player.id, player.isPitcher ? 'pitching' : 'hitting')}>
                 <td className="ptable__who">
                   <MiniWheel attributes={player.attrs} scale={scale} />
                   <span className="ptable__id">

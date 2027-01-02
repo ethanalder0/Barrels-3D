@@ -4052,6 +4052,32 @@
   outline-offset: -2px;
 }
 
+/* A two-way player's Hitting / Pitching: on the photo, and atop the stats. */
+.sideswitch--front {
+  position: absolute;
+  left: 12px;
+  bottom: 11px;
+  z-index: 2;
+  border: 0;
+  background: var(--card-paper);
+}
+
+.sideswitch--front button {
+  padding: 9px 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sideswitch--back {
+  display: flex;
+}
+
+.sideswitch--back button {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
 .ratingtags {
   list-style: none;
   display: flex;

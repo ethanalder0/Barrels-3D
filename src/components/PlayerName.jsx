@@ -13,6 +13,7 @@ import { useAppState } from '../state/AppState.jsx';
  *
  * `children` overrides the rendered text while keeping `name` for the
  * accessible label, which is how the at-bat rail shows just a surname.
+ * `side` ('hitting' | 'pitching') is the side a two-way player's card opens on.
  */
 export default function PlayerName({
   playerId,
@@ -20,6 +21,7 @@ export default function PlayerName({
   children,
   className = '',
   title,
+  side,
   ...rest
 }) {
   const { actions } = useAppState();
@@ -37,7 +39,7 @@ export default function PlayerName({
     <button
       type="button"
       className={`linkish playername ${className}`.trim()}
-      onClick={() => actions.openPlayer(String(playerId))}
+      onClick={() => actions.openPlayer(String(playerId), side)}
       aria-label={name ? `${name}, player card` : 'Player card'}
       title={title}
       {...rest}

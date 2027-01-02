@@ -8,6 +8,7 @@ import { teamVars } from '../data/teamStyle.js';
 import PlayerCardFront from './PlayerCardFront.jsx';
 import PlayerCardBack from './PlayerCardBack.jsx';
 import CardReplay from './CardReplay.jsx';
+import { hasTwoSides, sideOf, sideView } from '../data/twoWay.js';
 import { pushRecent } from '../data/playerSearch.js';
 import { readScale, saveScale } from '../data/ratingScale.js';
 
@@ -46,7 +47,12 @@ export default function PlayerCard() {
 
   // [left, right]: the card you are on, and the one you are comparing it with.
   const [slots, setSlots] = useState([openId ?? null, null]);
-  useEffect(() => setSlots([openId ?? null, null]), [openId]);
+  // id -> 'hitting' | 'pitching', for the two-way players whose side was picked.
+  const [sides, setSides] = useState({});
+  useEffect(() => {
+    setSlots([openId ?? null, null]);
+    setSides(openId && state.playerCardSide ? { [openId]: state.playerCardSide } : {});
+  }, [openId, state.playerCardSide]);
   const [left, right] = slots;
 
   const [scale, setScale] = useState(readScale);
@@ -60,7 +66,9 @@ export default function PlayerCard() {
   const isOpen = Boolean(left);
 
   const compareFrom = useCallback(
-    (fromId, otherId) => {
+    (fromId, otherId, fromSide) => {
+      // Compared with a pitcher, a two-way player is his pitching.
+      if (otherId) setSides((s) => ({ ...s, [otherId]: fromSide }));
       setSlots(([l, r]) => {
         const same = (x, y) => x != null && String(x) === String(y);
         if (!otherId || same(otherId, l) || same(otherId, r)) return [l, r];
@@ -88,7 +96,13 @@ export default function PlayerCard() {
   if (!isOpen) return null;
 
   const ids = [left, right].filter(Boolean);
-  const merged = Object.fromEntries(ids.map((id) => [id, mergePlayer(players[id], loaded[id])]));
+  const merged = Object.fromEntries(
+    ids.map((id) => {
+      const both = mergePlayer(players[id], loaded[id]);
+      const view = sideView(both, sides[id]);
+      return [id, view && hasTwoSides(both) ? { ...view, bothSides: both } : view];
+    }),
+  );
 
   return (
     <div
@@ -115,7 +129,8 @@ export default function PlayerCard() {
               units={state.settings.units}
               scale={scale}
               onScale={changeScale}
-              onCompare={(otherId) => compareFrom(id, otherId)}
+              onSide={(next) => setSides((s) => ({ ...s, [id]: next }))}
+              onCompare={(otherId) => compareFrom(id, otherId, sideOf(merged[id]))}
               onClose={isLeft ? actions.closePlayer : closeRight}
               onBack={isLeft ? null : closeRight}
             />
@@ -148,7 +163,7 @@ function landscapeFit(card) {
 }
 
 /** One card in its slot: its own face, its own loading state. */
-function CardSlot({ id, side, player, entry, other, comparingWith, units, scale, onScale, onCompare, onClose, onBack }) {
+function CardSlot({ id, side, player, entry, other, comparingWith, units, scale, onScale, onSide, onCompare, onClose, onBack }) {
   const [face, setFace] = useState('front');
   const [replay, setReplay] = useState(null); // the hit on the replay face
   const [phase, setPhase] = useState(null);
@@ -236,7 +251,8 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
   }
 
   const showingBack = face === 'back';
-  const compare = other?.ratings?.version === 2 ? other : null;
+  // A hitter and a pitcher share no ratings, so there is no outline to draw.
+  const compare = other?.ratings?.version === 2 && other.ratings.kind === player.ratings?.kind ? other : null;
 
   return (
     <div className="pcards__slot" data-id={id} data-side={side} data-replaying={replay != null || undefined}>
@@ -264,6 +280,7 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
                   nameId={`playercard-name-${id}`}
                   loadingRatings={loadingRatings}
                   scale={scale}
+                  onSide={onSide}
                   onFlip={flip}
                   onClose={onClose}
                 />
@@ -275,6 +292,7 @@ function CardSlot({ id, side, player, entry, other, comparingWith, units, scale,
                   units={units}
                   scale={scale}
                   onScale={onScale}
+                  onSide={onSide}
                   compare={compare}
                   comparingWith={comparingWith}
                   onCompare={onCompare}
@@ -379,6 +397,7 @@ function mergePlayer(inGame, entry) {
     birthplace: inGame.birthplace || fetched.birthplace,
     mlbDebut: inGame.mlbDebut || fetched.mlbDebut,
     teamAbbr: inGame.teamAbbr || fetched.teamAbbr,
+    twoWay: inGame.twoWay || fetched.twoWay,
     // `scope: 'season'` is what tells the back to drop the game-only blocks.
     // This player IS in a game, so it must not survive the merge.
     scope: undefined,

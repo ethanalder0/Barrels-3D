@@ -57,6 +57,7 @@ const initialState = {
   highlights: null,
   highlightRuns: 0,
   playerCardId: fromAddress.playerCardId ?? null, // non-null → player modal is open
+  playerCardSide: null, // the side a two-way player's card opens on
   // Which leaderboard the full-page view is showing, as { groupId, categoryId }.
   // Set by expanding one of the home page's top-five boards.
   leaderboard: fromAddress.leaderboard ?? null,
@@ -232,7 +233,7 @@ function reducer(state, action) {
     case 'setPitching':
       return { ...state, pitching: { ...state.pitching, ...action.patch } };
     case 'openPlayer':
-      return { ...state, playerCardId: action.playerId };
+      return { ...state, playerCardId: action.playerId, playerCardSide: action.side ?? null };
     case 'closePlayer':
       return { ...state, playerCardId: null };
     case 'setSetting':
@@ -316,7 +317,8 @@ export function AppStateProvider({ children }) {
       setRuns: (patch) => dispatch({ type: 'setRuns', patch }),
       setScoring: (patch) => dispatch({ type: 'setScoring', patch }),
       setPitching: (patch) => dispatch({ type: 'setPitching', patch }),
-      openPlayer: (playerId) => dispatch({ type: 'openPlayer', playerId }),
+      // side: 'hitting' | 'pitching', for a two-way player picked from a list of one.
+      openPlayer: (playerId, side) => dispatch({ type: 'openPlayer', playerId, side }),
       closePlayer: () => dispatch({ type: 'closePlayer' }),
       setSetting: (key, value) => dispatch({ type: 'setSetting', key, value }),
       toggleFavorite: (abbr) => dispatch({ type: 'toggleFavorite', abbr }),
