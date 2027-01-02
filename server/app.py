@@ -227,6 +227,12 @@ def _season(query) -> int:
     return season
 
 
+def _played_season(query) -> int:
+    """The season a card or the league leaders show: the ?season= asked for, or the
+    latest with games in it."""
+    return _season(query) if query.get("season") else season_phase.latest_played(_baseball_today())
+
+
 def _today() -> str:
     return datetime.now().astimezone().strftime("%Y-%m-%d")
 
@@ -833,7 +839,7 @@ def _warm(season: int) -> None:
             _home_runs(make, _baseball_today())  # a few seconds, and the first thing anyone sees
         except Exception as exc:
             sys.stderr.write(f"[home-runs] {make.__name__} warm-up failed: {type(exc).__name__}\n")
-    ratings_mod.warm(season)
+    ratings_mod.warm(season_phase.latest_played(_baseball_today()))
     BOARD.get(season)
     forecast_mod.warm(season)
     forecast_war_mod.warm(season)
@@ -1003,7 +1009,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(payload)
 
             if path == "/api/leaders":
-                season = _season(query)
+                season = _played_season(query)
                 # ?per=50 opens a category's full board. Clamped rather than
                 # rejected: an out-of-range page size is not worth a 400.
                 per = int((query.get("per") or [LEADERS_DEFAULT])[0])
@@ -1032,7 +1038,7 @@ class Handler(BaseHTTPRequestHandler):
                 ids = [i for i in (query.get("ids") or [""])[0].split(",") if i.isdigit()]
                 if not ids or len(ids) > SUMMARY_MAX_IDS:
                     return self._json({"error": f"ids must be 1-{SUMMARY_MAX_IDS} player ids"}, status=400)
-                return self._json({"summaries": _player_summaries(ids, _season(query))})
+                return self._json({"summaries": _player_summaries(ids, _played_season(query))})
 
             if path == "/api/players/ratings":
                 season = _season(query)
@@ -1143,7 +1149,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if path.startswith("/api/player/"):
                 person_id = int(path.rsplit("/", 1)[1])
-                card = _player(person_id, _season(query))
+                card = _player(person_id, _played_season(query))
                 if not card:
                     return self._json({"error": "player not found"}, status=404)
                 return self._json(card)

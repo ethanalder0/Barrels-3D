@@ -1659,6 +1659,9 @@ these move once a day at most, and an upstream blip should not empty the page.
 Each board carries a **See top 50** footer that opens that category as its own
 page: fifty names, each with a headshot, each one click from their card.
 
+With no `?season=`, the leaders are the last season played, as on a player
+card: from New Year to Opening Day that is last year's.
+
 `/api/leaders` takes `?per=` (default 5, clamped to 50). The board is always
 *built* at fifty and sliced per request, so the home page's five and the full
 page's fifty come out of one cache entry and one set of upstream calls —
@@ -1696,6 +1699,10 @@ The card has two faces. The front is deliberately thin — headshot, identity,
 four ability bars, an overall — and everything statistical is on the back,
 reached with one control in the footer. Both faces are always in the DOM, so
 the hidden one carries `inert` and the focus trap skips it.
+
+A card shows the last season with games in it (`season_phase.latest_played`):
+the one under way, or until Opening Day the one before. Player search's ratings
+go by the same, so they match the card.
 
 ### The look
 

@@ -109,6 +109,14 @@ def phase(today: date) -> dict:
     return _out("upcoming", year if today.month < 4 else year + 1, None)
 
 
+def latest_played(today: date) -> int:
+    """The season a player's numbers come from on `today`: the one under way, or
+    until Opening Day the last one played. The calendar year is not it: from New
+    Year to Opening Day that season has no games, and every card would be blank."""
+    now = phase(today)
+    return now["season"] - 1 if now["mode"] == "upcoming" else now["season"]
+
+
 def _out(mode: str, season: int, dates: dict | None) -> dict:
     iso = lambda d: d.isoformat() if d else None  # noqa: E731
     dates = dates or {}

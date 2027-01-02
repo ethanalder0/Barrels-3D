@@ -7,9 +7,13 @@ odds. No network: MLB's dates are stubbed.
 
 from __future__ import annotations
 
+import json
 import random
+import threading
+import urllib.request
 from datetime import date
 
+import app
 import live_standings as ls
 import preseason
 import season_phase as sp
@@ -47,6 +51,37 @@ try:
     assert sp.projection_base(2027, date(2027, 1, 10)) == 2026, "a card can't project from a season not begun"
     assert sp.projection_base(2027, date(2027, 11, 5)) == 2027, "after the World Series: 2028 from 2027"
     assert sp.projection_base(2023, date(2027, 7, 1)) == 2023, "an old card projects the season after it"
+    # And its numbers are from the last season with games in it, not the calendar year.
+    def latest(day):
+        return sp.latest_played(date.fromisoformat(day))
+
+    assert latest("2026-12-31") == latest("2027-01-01") == latest("2027-03-24") == 2026, "New Year changes nothing"
+    assert latest("2027-03-25") == latest("2027-10-30") == latest("2027-11-05") == 2027, "from Opening Day on"
+    sp.season_dates = lambda season: None
+    assert latest("2027-02-01") == 2026 and latest("2027-06-01") == 2027, "MLB's dates unreadable"
+    sp.season_dates = DATES.get
+    real_today, app._baseball_today = app._baseball_today, lambda: date(2027, 1, 2)
+    try:
+        assert app._played_season({}) == 2026 and app._played_season({"season": ["2024"]}) == 2024
+        # The pages that ask for no season get that one: cards, search and the leaders.
+        asked = []
+        real = app._leaders, app._player, app._player_summaries
+        app._leaders = lambda season: (asked.append(season) or {"season": season, "groups": []}, 0.0)
+        app._player = lambda pid, season: asked.append(season) or {"id": pid}
+        app._player_summaries = lambda ids, season: asked.append(season) or {}
+        server = app.Server(("127.0.0.1", 0), app.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for path in ("leaders", "leaders?per=50", "player/1", "players/summary?ids=1", "leaders?season=2024"):
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/api/{path}", timeout=10) as r:
+                    json.load(r)
+        finally:
+            server.shutdown()
+            server.server_close()
+            app._leaders, app._player, app._player_summaries = real
+        assert asked == [2026, 2026, 2026, 2026, 2024], asked
+    finally:
+        app._baseball_today = real_today
 finally:
     sp.season_dates = real_dates
 print("the page turns live on Opening Day and back after the World Series OK")
